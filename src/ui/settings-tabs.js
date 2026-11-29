@@ -31,6 +31,7 @@ export function bindSettingsTabs({ document, dialog }) {
 
     const slot = document.getElementById('sr-backlog-settings-slot');
     const connections = document.getElementById('sr-backlog-connections-slot');
+    const modelSettings = document.getElementById('sr-backlog-model-settings');
     const diagnostics = document.getElementById('sr-backlog-diagnostics-tools');
     diagnostics.classList.add('sr-backlog-surface');
     const diagnosticsPanel = document.getElementById('sr-backlog-diagnostics-panel');
@@ -60,8 +61,8 @@ export function bindSettingsTabs({ document, dialog }) {
     }
     function connectionCard(title) {
         const card = document.createElement('section');
-        card.className = 'sr-settings-card';
-        const heading = document.createElement('h3');
+        card.className = 'sr-connection-pane';
+        const heading = document.createElement('h4');
         heading.textContent = title;
         card.append(heading);
         connections.append(card);
@@ -138,13 +139,16 @@ export function bindSettingsTabs({ document, dialog }) {
             const text = toggle.querySelector('span');
             if (text) {
                 const previous = text.textContent;
-                text.textContent = '백로그 사용';
+                text.textContent = '100로그 사용';
                 restore.push(() => { text.textContent = previous; });
             }
             placeholder.hidden = true;
         }
 
-        const profiles = connectionCard('백로그 연결 프로필');
+        const jevLabel = source.querySelector('label[for="hundredlog-jev-provider"]');
+        if (jevLabel) moveFields(jevLabel.closest('section'), jevLabel, connectionCard('JEV 검수 연결'));
+
+        const profiles = connectionCard('연결 프로필');
         for (const node of [
             source.querySelector('label[for="hundredlog-extraction-profile"]'),
             document.getElementById('hundredlog-extraction-profile')?.closest('.hundredlog-profile-row'),
@@ -152,12 +156,10 @@ export function bindSettingsTabs({ document, dialog }) {
         ]) move(node, profiles);
         if (profiles.children.length === 1) profiles.remove();
 
-        const jevLabel = source.querySelector('label[for="hundredlog-jev-provider"]');
-        if (jevLabel) moveFields(jevLabel.closest('section'), jevLabel, connectionCard('백로그 JEV 검수 연결'));
         const embeddingLabel = source.querySelector('label[for="hundredlog-embedding-provider"]');
         if (embeddingLabel) {
             const section = embeddingLabel.closest('section');
-            const card = connectionCard('백로그 임베딩 연결');
+            const card = connectionCard('임베딩 연결');
             const last = section.querySelector('.hundredlog-developer-actions');
             const children = [...section.children];
             const start = children.indexOf(embeddingLabel);
@@ -166,6 +168,7 @@ export function bindSettingsTabs({ document, dialog }) {
                 move(child, card);
             }
         }
+        modelSettings.hidden = connections.childElementCount === 0;
         const cleanup = document.getElementById('hundredlog-cleanup-threshold');
         const collection = cleanup?.closest('.hundredlog-settings-block');
         const cleanupField = cleanup?.closest('.hundredlog-number-field');
@@ -192,6 +195,7 @@ export function bindSettingsTabs({ document, dialog }) {
         for (const action of restore.reverse()) action();
         restore.length = 0;
         connections.replaceChildren();
+        modelSettings.hidden = true;
         delete diagnosticsPanel.dataset.nativeDiagnostics;
         placeholder.hidden = false;
         status.hidden = false;

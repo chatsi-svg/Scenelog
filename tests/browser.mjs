@@ -235,28 +235,28 @@ try{
             await page.waitForFunction(async value=>{
                 try {
                     const report=JSON.parse(await navigator.clipboard.readText());
-                    return report['씬판독기']?.reportVersion===4 && JSON.stringify(report['백로그'])===JSON.stringify(value);
+                    return report['씬판독기']?.reportVersion===4 && JSON.stringify(report['100로그'])===JSON.stringify(value);
                 } catch {return false;}
             },expected);
         }
-        await checkCombined('백로그 진단 연결 대기');
+        await checkCombined('100로그 진단 연결 대기');
         assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),true);
         await page.evaluate(()=>{
-            window.SceneLogHundredlogDiagnostics={report:()=> '백로그 테스트 진단'};
+            window.SceneLogHundredlogDiagnostics={report:()=> '100로그 테스트 진단'};
             window.dispatchEvent(new Event('scenelog-100log-diagnostics'));
         });
         await page.locator('#sr-backlog-diagnostics-panel').evaluate(node=>node.open=true);
-        assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'백로그 테스트 진단');
+        assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'100로그 테스트 진단');
         assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),false);
-        await checkCombined(['백로그 테스트 진단']);
+        await checkCombined(['100로그 테스트 진단']);
         await page.locator('#sr-backlog-copy-diagnostics').click();
-        await page.waitForFunction(async()=>await navigator.clipboard.readText()==='백로그 테스트 진단');
+        await page.waitForFunction(async()=>await navigator.clipboard.readText()==='100로그 테스트 진단');
         await page.evaluate(()=>{
             window.SceneLogHundredlogDiagnostics={report:()=>{throw new Error('PRIVATE_DIAGNOSTIC');}};
             window.dispatchEvent(new Event('scenelog-100log-diagnostics'));
         });
-        assert.equal(await page.locator('#sr-backlog-diagnostics-status').textContent(),'백로그 진단 조회 실패');
-        await checkCombined('백로그 진단 조회 실패');
+        assert.equal(await page.locator('#sr-backlog-diagnostics-status').textContent(),'100로그 진단 조회 실패');
+        await checkCombined('100로그 진단 조회 실패');
         assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'');
         await page.locator('[data-sr-tab="flow"]').click();
         assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
@@ -592,7 +592,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.waitForFunction(()=>document.getElementById('sr-character-modal').hidden);
     assert.ok(store.characters.npcs.some(entry=>entry.name==='Rosa Valentine'&&entry.npcRole==='ally'));
     await page.locator('#sr-settings-button').click();assert.equal(await page.locator('#sr-memory-charm').isDisabled(),true);assert.equal(await page.locator('#sr-memory-lorebook').isDisabled(),true);assert.equal(await page.locator('#sr-memory-reserved').isHidden(),true);assert.equal(await page.locator('.sr-developer-lock > summary').textContent(),'개발자 모드');
-    assert.equal(await page.locator('.sr-connection-card').evaluate(element=>element.tagName),'SECTION','all key settings stay visible');
+    assert.equal(await page.locator('#sr-scene-model-settings').evaluate(element=>element.tagName),'SECTION','all key settings stay visible');
     await page.locator('#sr-reasoner-profile').selectOption('test-profile');
     await page.locator('#sr-continuity-enabled').check();
     await page.locator('[data-sr-tab="flow"]').click();

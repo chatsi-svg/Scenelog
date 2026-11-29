@@ -47,7 +47,7 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
                     <label for="hundredlog-jev-provider">JEV 서비스</label>
                     <select id="hundredlog-jev-provider"><option>TypeSafe</option></select>
                 </section>
-                <section class="hundredlog-diagnostics">백로그 오류 원본</section>
+                <section class="hundredlog-diagnostics">100로그 오류 원본</section>
             </div>`;
         source.querySelector('#hundredlog-auto-memory').addEventListener('change', event => {
             window.mockBacklogEnabled = event.target.checked;

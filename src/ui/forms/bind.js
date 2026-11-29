@@ -81,17 +81,17 @@ function bindForm() {
             record: deps.emotionStorage?.view(record) || record,
             chat: deps.getContext().chat, fingerprint: deps.stableFingerprint,
         });
-        let backlog = '백로그 진단 연결 대기';
+        let backlog = '100로그 진단 연결 대기';
         try {
             const service = deps.window.SceneLogHundredlogDiagnostics;
             if (service) {
                 const report = service.report();
-                backlog = typeof report === 'string' && report.trim() ? report.split(/\r?\n/) : '백로그 진단 조회 실패';
+                backlog = typeof report === 'string' && report.trim() ? report.split(/\r?\n/) : '100로그 진단 조회 실패';
             }
-        } catch { backlog = '백로그 진단 조회 실패'; }
+        } catch { backlog = '100로그 진단 조회 실패'; }
         await deps.copyText(JSON.stringify({
             '씬판독기': {...scene, ...vaultDiagnosticReport(deps.window)},
-            '백로그': backlog,
+            '100로그': backlog,
         }, null, 2));
         notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬로그');
     })(),'전체 진단 로그를 복사하지 못했습니다.'));

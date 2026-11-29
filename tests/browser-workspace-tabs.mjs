@@ -29,7 +29,7 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await page.locator('#scene-reader-wand').innerText(), '씬로그');
     assert.equal(await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').innerText(), '씬로그');
     assert.equal(await page.locator('#scene-reader-quick-button').getAttribute('aria-label'), '씬로그');
-    assert.deepEqual(await page.locator('[data-sr-workspace]').allTextContents(), ['씬판독기', '백로그']);
+    assert.deepEqual(await page.locator('[data-sr-workspace]').allTextContents(), ['씬판독기', '100로그']);
     assert.equal(await page.locator('.sr-header p').count(), 0);
     assert.equal(await page.locator('#sr-scene-description').isVisible(), true);
     assert.deepEqual(await page.locator('[data-sr-tab]').allTextContents(), ['판독 결과', '전개 설정', '갈등용 진행', '인물 판정']);

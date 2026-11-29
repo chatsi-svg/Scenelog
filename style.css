@@ -918,7 +918,7 @@
 #scene-reader-dialog .sr-backlog-cleanup-field { gap: 4px; flex-wrap: nowrap; }
 #scene-reader-dialog .sr-backlog-collection-card .hundredlog-number-field input { width: 42px; flex: 0 0 42px; padding-inline: 4px; }
 #scene-reader-dialog .sr-backlog-cleanup-field .menu_button { margin-inline-start: 8px; padding-inline: 5px; white-space: nowrap; }
-#scene-reader-dialog #sr-backlog-connections-slot .sr-settings-card > .hundredlog-label { margin: 0; }
+#scene-reader-dialog #sr-backlog-connections-slot .sr-connection-pane > .hundredlog-label { margin: 0; }
 /* Closed details use normal block flow; space each field explicitly when opened. */
 #scene-reader-dialog #sr-injection-placement > label { display: block; margin: 10px 0 5px; }
 #scene-reader-dialog #sr-injection-placement > select { display: block; }
@@ -963,3 +963,5 @@
 @media (max-width: 380px) {
     #scene-reader-dialog[data-large-text="true"] .sr-backlog-collection-card .hundredlog-setting-grid > label { grid-template-columns: minmax(0, 1fr); row-gap: 5px; }
 }
+
+#scene-reader-dialog #sr-backlog-connections-slot .sr-connection-pane > h4 { margin: 0; }

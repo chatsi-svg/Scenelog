@@ -87,11 +87,16 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             const room = await rect('#sr-room-link');
             const story = await rect('#sr-shared-storage .sr-action-row button:last-child');
             assert.ok(Math.abs(room.y - story.y) < 1 && story.x > room.right, 'room and story actions share a row');
-            const connectionGaps = await page.locator('#sr-backlog-connections-slot .sr-settings-card').evaluateAll(cards => cards.flatMap(card => {
+            assert.equal(await page.locator('#sr-scene-model-settings > h3').innerText(), '씬판독기 모델-키 설정');
+            assert.equal(await page.locator('#sr-backlog-model-settings > h3').innerText(), '100로그 모델-키 설정');
+            assert.deepEqual(await page.locator('#sr-backlog-connections-slot > .sr-connection-pane > h4').allTextContents(), ['JEV 검수 연결', '연결 프로필', '임베딩 연결']);
+            assert.equal(await page.locator('#scene-reader-dialog').evaluate(node => node.textContent.includes('백로그')), false);
+            const connectionGaps = await page.locator('#sr-backlog-connections-slot .sr-connection-pane').evaluateAll(cards => cards.flatMap(card => {
                 const label = card.querySelector(':scope > .hundredlog-label');
-                return label ? [label.getBoundingClientRect().top - card.querySelector('h3').getBoundingClientRect().bottom] : [];
+                return label ? [label.getBoundingClientRect().top - card.querySelector('h4').getBoundingClientRect().bottom] : [];
             }));
-            assert.ok(connectionGaps.length >= 2 && connectionGaps.every(gap => gap <= 9), 'backlog service labels stay close to headings');
+            assert.ok(connectionGaps.length >= 2 && connectionGaps.every(gap => gap <= 9), 'backlog service labels stay close to headings: ' + connectionGaps.join(','));
+            if (width === 390) await page.locator('#sr-backlog-model-settings').screenshot({ path: path.join(root, `artifacts/ui-100log-models-${theme}.png`) });
             await page.locator('#sr-settings-tab-scene').click();
             await page.locator('#sr-injection-placement').evaluate(node => { node.open = true; });
             const placementGaps = await page.locator('#sr-injection-placement > label').evaluateAll(labels => labels.map(label => label.nextElementSibling.getBoundingClientRect().top - label.getBoundingClientRect().bottom));

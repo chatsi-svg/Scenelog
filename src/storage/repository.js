@@ -28,7 +28,7 @@ const {storagePost:rawStoragePost} = createStorageHttp(selectCapabilities(servic
 const sharedDeps=selectCapabilities(services,['noteDiagnostic','stateChatKey','getContext','queueWrite','window','chatRecords','stableFingerprint']);
 sharedDeps.post=rawStoragePost;
 sharedDeps.connectBacklogStory=async choice=>{
-    if (globalThis.hundredlogGenerationInterceptor) throw new Error('이야기 연결에는 씬로그 내장 백로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
+    if (globalThis.hundredlogGenerationInterceptor) throw new Error('이야기 연결에는 씬로그 내장 100로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
     const {connectBacklogStory}=await import('../vendor/100log/index.js');
     await connectBacklogStory(choice);
 };

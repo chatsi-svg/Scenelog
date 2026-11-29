@@ -17,7 +17,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
         const detail = document.querySelector('#sr-current-status-panel [data-status-id="backlog"] small');
         if (!detail) return;
         const activity = document.getElementById('hundredlog-activity');
-        const text = activity?.textContent.trim() || '백로그 연결 대기 중';
+        const text = activity?.textContent.trim() || '100로그 연결 대기 중';
         if (detail.textContent !== text) detail.textContent = text;
     }
     function sync() {
@@ -54,7 +54,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
         backlog.className = 'sr-status-row';
         backlog.dataset.statusId = 'backlog';
         const label = document.createElement('span');
-        label.textContent = '백로그 상태';
+        label.textContent = '100로그 상태';
         const caption = document.createElement('b');
         caption.textContent = '최근 작업';
         backlog.append(label, caption, document.createElement('small'));

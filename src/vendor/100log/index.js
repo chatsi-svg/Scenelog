@@ -848,19 +848,19 @@ export async function connectBacklogStory(choice) {
     await initializeFileStorage();
     const ctx=context();
     if (ctx.groupId) return;
-    if (String(ctx.chatId) !== choice.targetRoom) throw new Error('백로그를 연결할 채팅이 바뀌었어요.');
+    if (String(ctx.chatId) !== choice.targetRoom) throw new Error('100로그를 연결할 채팅이 바뀌었어요.');
     const root=characterData(true);
-    if (!root) throw new Error('백로그 캐릭터를 확인하지 못했어요.');
+    if (!root) throw new Error('100로그 캐릭터를 확인하지 못했어요.');
     const receipts = settings().storyLinkReceipts ??= {};
     const receipt = JSON.stringify([root.uuid,choice.targetRoom]);
     if (receipts[receipt] === choice.operationId) return;
     const previousReceipt = receipts[receipt];
-    if (memoryScopeWorking()) throw new Error('백로그 작업이 끝난 뒤 이야기 연결을 다시 시도해 주세요.');
+    if (memoryScopeWorking()) throw new Error('100로그 작업이 끝난 뒤 이야기 연결을 다시 시도해 주세요.');
     memoryScopeChanging=true;
     const previous=roomScope(root,choice.targetRoom);
     try {
         await clearLegacyPrompt();
-        if (String(context().chatId)!==choice.targetRoom) throw new Error('백로그를 연결할 채팅이 바뀌었어요.');
+        if (String(context().chatId)!==choice.targetRoom) throw new Error('100로그를 연결할 채팅이 바뀌었어요.');
         applyStoryChoice(root,choice,ctx);
         receipts[receipt]=choice.operationId;
         await fileStorage.save();

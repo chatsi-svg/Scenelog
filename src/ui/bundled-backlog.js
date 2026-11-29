@@ -15,9 +15,9 @@ export function startBacklog() {
         });
         try { await engine; }
         catch (error) {
-            console.error('[씬로그] 백로그 초기화 실패', error);
+            console.error('[씬로그] 100로그 초기화 실패', error);
             const status = document.getElementById('sr-backlog-enabled-placeholder');
-            if (status) status.textContent = '내장 백로그를 시작하지 못했어요. 실리태번 파일 저장소 연결을 확인하고 새로고침해 주세요.';
+            if (status) status.textContent = '내장 100로그를 시작하지 못했어요. 실리태번 파일 저장소 연결을 확인하고 새로고침해 주세요.';
         }
     };
     if (ready) ctx.eventSource.on(ready, () => { void start(); });

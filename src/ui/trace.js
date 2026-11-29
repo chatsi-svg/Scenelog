@@ -25,11 +25,11 @@ export function createTraceView({hub,document,copyText,clearDiagnostics=()=>hub.
         const button = document.getElementById('sr-backlog-copy-diagnostics');
         try {
             const report = backlogReport();
-            status.textContent = report === null ? '백로그 진단 연결 대기' : '백로그 현재 상태와 마지막 오류';
-            output.textContent = report ?? '백로그 확장의 진단 연결을 확인해 주세요.';
+            status.textContent = report === null ? '100로그 진단 연결 대기' : '100로그 현재 상태와 마지막 오류';
+            output.textContent = report ?? '100로그 확장의 진단 연결을 확인해 주세요.';
             button.disabled = report === null;
         } catch {
-            status.textContent = '백로그 진단 조회 실패';
+            status.textContent = '100로그 진단 조회 실패';
             output.textContent = '';
             button.disabled = true;
         }
@@ -59,7 +59,7 @@ export function createTraceView({hub,document,copyText,clearDiagnostics=()=>hub.
                 if (report !== null) await copyText(report);
             } catch {
                 const status = document.getElementById('sr-backlog-diagnostics-status');
-                if (status) status.textContent = '백로그 진단을 복사하지 못했습니다.';
+                if (status) status.textContent = '100로그 진단을 복사하지 못했습니다.';
             }
         });
         document.getElementById('sr-clear-diagnostics')?.addEventListener('click',()=>{clearDiagnostics();render();notify('진단 기록을 비웠어요. 현재 판독 상태와 리롤 기록은 그대로예요.');});

@@ -112,10 +112,10 @@ export function createSharedService(deps,router) {
             const targetRoom=String(deps.getContext().chatId);
             let backlogChoice;
             if (!deps.getContext().groupId) {
-                if(globalThis.hundredlogGenerationInterceptor)throw fail('BACKLOG_STANDALONE_ACTIVE','이야기 연결에는 씬로그 내장 백로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
+                if(globalThis.hundredlogGenerationInterceptor)throw fail('BACKLOG_STANDALONE_ACTIVE','이야기 연결에는 씬로그 내장 100로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
                 const rooms=(await catalog(ownerRef(chatKey),true)).rooms;
                 const sourceKey=rooms.find(room=>room.chatRef===selected.activeChatRef)?.chatKey;
-                if(mode==='continue' && !sourceKey)throw fail('BACKLOG_SOURCE_MISSING','이어받을 백로그 방을 찾지 못했습니다.');
+                if(mode==='continue' && !sourceKey)throw fail('BACKLOG_SOURCE_MISSING','이어받을 100로그 방을 찾지 못했습니다.');
                 backlogChoice={operationId,mode,targetRoom,sourceRoom:mode==='continue'?sourceKey.slice(sourceKey.indexOf('|chat:')+6):targetRoom};
             }
             const backupId=await backup(operationId,signal);assert();
