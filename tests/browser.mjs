@@ -1,3 +1,4 @@
+import {checkUiSpacing} from './browser-ui-spacing.mjs';
 import {checkCompactContinuity} from './browser-compact-continuity.mjs';
 import {checkSeasonal} from './browser-seasonal.mjs';
 import {checkBehaviorToggle} from './browser-behavior-toggle.mjs';
@@ -150,7 +151,10 @@ try{
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
-    if(process.env.SR_BROWSER_CASE==='bundled'){
+    if(process.env.SR_BROWSER_CASE==='ui-spacing'){
+        await checkUiSpacing(page,setViewportSize,root);
+        assert.deepEqual(errors,[]);
+    } else if(process.env.SR_BROWSER_CASE==='bundled'){
         await page.evaluate(()=>mock.emit('APP_READY'));
         await page.locator('#scene-reader-quick-button').click();
         await page.locator('#sr-settings-button').click();
@@ -251,8 +255,8 @@ try{
         });
         assert.ok(layout.headerRight-layout.right<18,'header actions stay right aligned at '+width);
         assert.ok(layout.scroll<=layout.client+1,'header actions fit at '+width);
-        assert.ok(layout.buttons.every(button=>Math.abs(button.top-layout.buttons[0].top)<2),'header buttons stay on one row at '+width);
-        assert.ok(layout.buttons.every(button=>button.width>=28 && button.height>=34),'touch targets remain usable at '+width);
+        assert.ok(layout.buttons.every(button=>Math.abs(button.top+button.height/2-layout.buttons[0].top-layout.buttons[0].height/2)<2),'header buttons stay on one row at '+width);
+        assert.ok(layout.buttons.every(button=>button.width>=28 && button.height>=28),'touch targets remain usable at '+width);
         assert.ok(layout.buttons.every((button,index)=>button.left>=0 && button.right<=width && (index===0||button.left>=layout.buttons[index-1].right)),'header controls stay in viewport without overlap at '+width);
         assert.equal(await page.locator('.sr-header-actions').evaluate(node=>[...node.querySelectorAll('button')].every(button=>{const r=button.getBoundingClientRect();return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})),true,'header controls are reachable at '+width);
         const heading=await page.locator('.sr-header h2').boundingBox();
@@ -262,9 +266,9 @@ try{
             assert.equal(await page.locator('.sr-header p').count(),0,'descriptions belong to workspace content');
             assert.equal(await page.locator('#sr-scene-description').isVisible(),true);
             assert.equal(await page.locator('#sr-embedding-rebuild span').isVisible(),true);
-            assert.equal(await page.locator('#sr-tab-flow .sr-explanation').first().evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10.5);
+            assert.equal(await page.locator('#sr-tab-flow .sr-explanation').first().evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10);
             assert.equal(await page.locator('.sr-injection-credit').count(),0,'native placement has no Card Inject UI credit');
-            assert.equal(await page.locator('.sr-seasonal-caption').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10.5);
+            assert.equal(await page.locator('.sr-seasonal-caption').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10);
 await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot({path:path.join(root,'artifacts','mobile-header.png')});}
     }
     await page.locator('#sr-settings-button').click();

@@ -42,5 +42,7 @@ export function bindWorkspaceTabs({ document, dialog }) {
     });
     document.getElementById('sr-settings-button')?.addEventListener('click', () => {
         sceneDescription.hidden = true;
+        // Settings is a sibling of the scene workspace; release its flex height.
+        scenePanel.hidden = true;
     });
 }
