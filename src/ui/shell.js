@@ -36,7 +36,7 @@ function createWandEntry() {
     wrapper.className = 'extension_container interactable';
     wrapper.id = 'scene-reader-wand';
     wrapper.tabIndex = 0;
-    wrapper.innerHTML = `<div class="list-group-item flex-container flexGap5 interactable" tabindex="0" title="씬판독기 열기"><img class="extensionsMenuExtensionButton sr-wand-mascot" src="${deps.MASCOT_ICON_URL}" width="20" height="20" alt="">씬판독기</div>`;
+    wrapper.innerHTML = `<div class="list-group-item flex-container flexGap5 interactable" tabindex="0" title="씬로그 열기"><img class="extensionsMenuExtensionButton sr-wand-mascot" src="${deps.MASCOT_ICON_URL}" width="20" height="20" alt="">씬로그</div>`;
     deps.document.getElementById('extensionsMenu')?.append(wrapper);
     wrapper.addEventListener('click', openSceneReader);
     wrapper.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') openSceneReader(); });
@@ -48,7 +48,7 @@ function createExtensionSettings() {
     if (!host) return;
     const section = deps.document.createElement('details');
     section.id = 'scene-reader-extension-settings';
-    section.innerHTML = '<summary>씬판독기</summary><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬판독기 사용</span></label><button id="sr-extension-open" type="button" class="menu_button">씬판독기 열기</button></div>';
+    section.innerHTML = '<summary>씬로그</summary><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬판독기 사용</span></label><button id="sr-extension-open" type="button" class="menu_button">씬로그 열기</button></div>';
     host.append(section);
     section.querySelector('#sr-extension-open').addEventListener('click', openSceneReader);
 }
@@ -75,8 +75,8 @@ function createQuickEntry() {
     button.className = 'interactable';
     button.tabIndex = 0;
     button.setAttribute('role', 'button');
-    button.setAttribute('aria-label', '씬판독기 열기');
-    button.title = '씬판독기';
+    button.setAttribute('aria-label', '씬로그 열기');
+    button.title = '씬로그';
     const icon = deps.document.createElement('img');
     icon.src = deps.MASCOT_ICON_URL; icon.alt = ''; icon.width = 26; icon.height = 26;
     button.append(icon);

@@ -79,11 +79,6 @@ function bindForm() {
         notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬판독기');
     })(),'전체 진단 로그를 복사하지 못했습니다.'));
     deps.dialog.addEventListener('click', (event) => { if (event.target === deps.dialog) deps.dialog.close(); });
-    deps.dialog.querySelectorAll('[data-sr-tab]').forEach((button) => button.addEventListener('click', () => {
-        const target = button.dataset.srTab;
-        deps.dialog.querySelectorAll('[data-sr-tab]').forEach((item) => item.classList.toggle('active', item === button));
-        deps.dialog.querySelectorAll('.sr-tab-panel').forEach((panel) => panel.classList.toggle('active', panel.id === `sr-tab-${target}`));
-    }));
     deps.document.getElementById('sr-settings-button')?.addEventListener('click', () => {
         void deps.retrievalSecretState();
         deps.dialog.querySelectorAll('[data-sr-tab]').forEach((item) => item.classList.remove('active'));
@@ -101,7 +96,10 @@ function bindForm() {
         const selected = Object.keys(SEASONAL_OPTIONS).filter(option => deps.document.getElementById(`sr-season-${option}`)?.checked);
         deps.runUiTask(deps.savePreference('seasonalReferences', selected).then(deps.setFormValues));
     });
-    deps.document.getElementById('sr-advanced-enabled')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('advancedEnabled', event.target.checked).then(deps.setFormValues)));
+    deps.document.getElementById('sr-advanced-enabled')?.addEventListener('change', ({ target }) => {
+        deps.document.getElementById('sr-advanced-settings-content').hidden = !target.checked;
+        deps.runUiTask(deps.savePreference('advancedEnabled', target.checked).finally(deps.setFormValues));
+    });
     deps.document.getElementById('sr-advanced-style')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('advancedStyle', event.target.value)));
     for (const key of Object.keys(deps.ADVANCED_ELEMENTS)) deps.document.getElementById(`sr-advanced-${key}`)?.addEventListener('change', () => {
         const selected = Object.keys(deps.ADVANCED_ELEMENTS).filter((item) => deps.document.getElementById(`sr-advanced-${item}`)?.checked);

@@ -1,5 +1,5 @@
 {
-  "display_name": "씬판독기 Hub",
+  "display_name": "씬로그",
   "loading_order": 110,
   "requires": [],
   "optional": [],
@@ -7,7 +7,7 @@
   "js": "index.js",
   "css": "style.css",
   "author": "bongbong11",
-  "version": "0.2.50",
+  "version": "0.2.51",
   "homePage": "https://github.com/chatsi-svg/Scenelog",
   "auto_update": true,
   "minimum_client_version": "1.18.0",

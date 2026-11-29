@@ -34,16 +34,18 @@
 #scene-reader-quick-button:hover,
 #scene-reader-quick-button:focus-visible { opacity: 1; }
 #scene-reader-quick-button img { display: block; width: 26px; height: 26px; object-fit: contain; pointer-events: none; }
-#scene-reader-dialog .sr-shell { display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr); grid-template-areas:"header" "migration" "workspace" "tabs" "main"; height: 100%; min-height: 0; }
+#scene-reader-dialog .sr-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#scene-reader-dialog .sr-shell > :is(header, nav, .sr-migration-row) { position: static; flex: none; width: 100%; box-sizing: border-box; }
 #scene-reader-dialog .sr-header { grid-area:header; }
 #scene-reader-dialog .sr-migration-row { grid-area:migration; }
 #scene-reader-dialog .sr-tabs { grid-area:tabs; }
+#scene-reader-dialog #sr-advanced-settings-content[hidden],
 #scene-reader-dialog .sr-tabs[hidden] { display: none !important; }
 #scene-reader-dialog .sr-workspace-tabs { grid-area: workspace; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 7px 11px; border-bottom: 1px solid var(--SmartThemeBorderColor); }
 #scene-reader-dialog .sr-workspace-tabs button { min-height: 34px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: .9rem; cursor: pointer; }
 #scene-reader-dialog .sr-workspace-tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent); border-color: var(--SmartThemeBorderColor); font-weight: 700; }
 #scene-reader-dialog .sr-workspace-tabs button:focus-visible { outline: 2px solid var(--SmartThemeQuoteColor); outline-offset: 1px; }
-#scene-reader-dialog .sr-workspace-scene-panel { display: contents; }
+#scene-reader-dialog .sr-workspace-scene-panel { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
 #scene-reader-dialog .sr-workspace-scene-panel[hidden] { display: none !important; }
 #scene-reader-dialog .sr-workspace-description { margin: 0; padding: 10px 13px; font-size: .82rem; line-height: 1.5; opacity: .75; }
 #scene-reader-dialog .sr-workspace-description[hidden] { display: none !important; }
@@ -53,7 +55,7 @@
 #scene-reader-dialog .sr-backlog-surface { min-width: 0; }
 #scene-reader-dialog .sr-backlog-surface [hidden] { display: none !important; }
 #scene-reader-dialog #sr-tab-backlog .hundredlog-panel:empty { display: none; }
-#scene-reader-dialog .sr-main { grid-area:main; }
+#scene-reader-dialog .sr-main { flex: 1 1 0; min-width: 0; }
 #scene-reader-dialog .sr-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 15px 10px; border-bottom: 1px solid var(--SmartThemeBorderColor); }
 #scene-reader-dialog .sr-header h2 { margin: 0; }
 #scene-reader-dialog .sr-header h2 { display: flex; align-items: center; gap: 6px; font-size: 1.2rem; }

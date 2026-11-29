@@ -210,7 +210,7 @@ try{
     assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false,'trace starts hidden for ordinary users');
     assert.equal(await page.locator('#sr-copy-debug').isVisible(),true,'whole diagnostic copy remains accessible');
     assert.equal(await page.locator('.sr-size-bar, .sr-size-caption').count(),0,'no dedicated resize footer');
-    assert.equal(await page.locator('#scene-reader-wand').innerText(),'씬판독기');
+    assert.equal(await page.locator('#scene-reader-wand').innerText(),'씬로그');
     await page.waitForFunction(()=>document.querySelector('#scene-reader-wand img')?.naturalWidth>0);
     assert.equal(await page.locator('#scene-reader-wand img').getAttribute('src'),await page.locator('#scene-reader-quick-button img').getAttribute('src'));
     await page.evaluate(()=>localStorage.setItem('scene-reader-owner-unlocked-v1','yes'));

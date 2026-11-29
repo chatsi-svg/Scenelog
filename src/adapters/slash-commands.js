@@ -24,7 +24,7 @@ export function registerSlashCommands(deps) {
         return json({[key]:Boolean(deps.settings[key])});
     };
     const definitions=[
-        {name:'srh-open',help:'씬판독기 창을 엽니다.',run:()=>{deps.openSceneReader();return '';}},
+        {name:'srh-open',help:'씬로그 창을 엽니다.',run:()=>{deps.openSceneReader();return '';}},
         {name:'srh-judge',help:'지금 판독 버튼과 동일하게 판독·주입 준비가 끝날 때까지 기다립니다. 채팅 답변을 생성하지 않습니다. 입력창이 슬래시 명령이면 RP 입력으로 읽지 않습니다.',run:async()=>{
             const text=String(deps.document.getElementById('send_textarea')?.value||'').trim();
             const result=await deps.hub.commands.dispatch('judge',{force:true,pendingUserText:text.startsWith('/')?'':text,trigger:'slash'});

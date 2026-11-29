@@ -3,7 +3,13 @@ import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 export async function checkWorkspaceTabs(page, setViewportSize, root) {
+    const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.display_name, '씬로그');
     await page.locator('#scene-reader-quick-button').click();
+    assert.equal(await page.locator('.sr-header h2').innerText(), '씬로그');
+    assert.equal(await page.locator('#scene-reader-wand').innerText(), '씬로그');
+    assert.equal(await page.locator('#scene-reader-extension-settings > summary').innerText(), '씬로그');
+    assert.equal(await page.locator('#scene-reader-quick-button').getAttribute('aria-label'), '씬로그');
     assert.deepEqual(await page.locator('[data-sr-workspace]').allTextContents(), ['씬판독기', '백로그']);
     assert.equal(await page.locator('.sr-header p').count(), 0);
     assert.equal(await page.locator('#sr-scene-description').isVisible(), true);
@@ -15,6 +21,15 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
         child: document.querySelector('.sr-tabs').getBoundingClientRect().top,
     }));
     assert.ok(position.top <= position.child);
+    await page.locator('[data-sr-tab="characters"]').click();
+    for (const id of ['sr-profile-emotion', 'sr-emotion-now']) {
+        const control = page.locator('#' + id);
+        assert.ok(await control.isVisible());
+        assert.ok(await control.evaluate(node => {
+            const rect = node.getBoundingClientRect();
+            return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }), id + ' must be reachable on entry');
+    }
     await page.locator('[data-sr-tab="flow"]').click();
     assert.equal(await page.locator('#sr-advanced-settings-content').isVisible(), false);
     await page.locator('#sr-advanced-enabled').check();

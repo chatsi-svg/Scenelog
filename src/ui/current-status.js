@@ -23,7 +23,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
         if(button){button.dataset.tone=state.tone;button.title=`현재 상태 · ${TITLES[state.tone]}`;button.setAttribute('aria-label',button.title);button.setAttribute('aria-expanded',String(open));}
         const quick=document.getElementById('scene-reader-quick-button');
         if(quick){
-            quick.dataset.srHealth=state.tone;quick.title=state.tone==='error'?'씬판독기 열기 · 확인할 문제가 있습니다':'씬판독기';quick.setAttribute('aria-label',quick.title);
+            quick.dataset.srHealth=state.tone;quick.title=state.tone==='error'?'씬로그 열기 · 확인할 문제가 있습니다':'씬로그';quick.setAttribute('aria-label',quick.title);
             const icon=quick.querySelector('img'),url=state.tone==='error'?MASCOT_ERROR_URL:MASCOT_ICON_URL;
             if(icon && icon.src!==url)icon.src=url;
         }
