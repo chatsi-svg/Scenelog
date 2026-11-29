@@ -163,7 +163,7 @@
 #scene-reader-dialog input:not([type="checkbox"]),
 #scene-reader-dialog select,
 #scene-reader-dialog textarea { background-color: var(--SmartThemeBlurTintColor, var(--SmartThemeBotMesBlurTintColor)); border-color: var(--SmartThemeBorderColor); }
-#scene-reader-dialog input[type="checkbox"] { display: inline-block !important; position: static !important; transform: none !important; flex: 0 0 18px; width: 18px !important; min-width: 18px; height: 18px !important; margin: 0 7px 0 0; appearance: auto; -webkit-appearance: checkbox; accent-color: var(--SmartThemeQuoteColor); opacity: 1 !important; visibility: visible !important; pointer-events: auto; }
+#scene-reader-dialog input[type="checkbox"] { display: inline-block !important; position: static !important; transform: none !important; box-sizing: border-box; font-size: inherit; flex: 0 0 auto; width: clamp(12px, 1em, 14px) !important; min-width: clamp(12px, 1em, 14px); max-width: clamp(12px, 1em, 14px); height: clamp(12px, 1em, 14px) !important; min-height: 0; max-height: clamp(12px, 1em, 14px); margin: 0; padding: 0; appearance: auto; -webkit-appearance: checkbox; accent-color: var(--SmartThemeQuoteColor); opacity: 1 !important; visibility: visible !important; pointer-events: auto; }
 #scene-reader-dialog .checkbox_label { pointer-events: auto; cursor: pointer; }
 #scene-reader-dialog .sr-chip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 #scene-reader-dialog .sr-world-list { display: grid; gap: 6px; }
@@ -512,7 +512,6 @@
 #scene-reader-dialog .sr-opportunity-controls { grid-column: 1 / -1; }
 #scene-reader-dialog .sr-opportunity-controls .checkbox_label { min-height: 44px; }
 #scene-reader-dialog .sr-opportunity-controls select { min-height: 44px; }
-#scene-reader-dialog .sr-opportunity-controls .sr-grid-2 { margin-top: 8px; }
 #scene-reader-dialog .sr-opportunity-controls select:disabled { opacity: .5; }
 #scene-reader-dialog .sr-injection-credit { display: inline; margin-inline-start: 5px; font-size: max(10px, calc(9px * var(--sr-text-scale, 1))); font-weight: 400; opacity: .82; line-height: 1.3; }
 
@@ -580,13 +579,11 @@
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) { font-size: max(10px, calc(.82rem * var(--sr-text-scale, 1))); }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) label:not(.checkbox_label):not(.menu_button) { font-size: max(10px, calc(.86rem * var(--sr-text-scale, 1))); line-height: 1.3; }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) .checkbox_label { min-height: 30px; margin-block: 0; gap: 5px; font-size: max(10px, calc(.86rem * var(--sr-text-scale, 1))); line-height: 1.3; }
-    #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) .checkbox_label input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) select.text_pole { min-height: 28px; height: 28px; margin: 0; padding: 2px 6px; font-size: max(10px, calc(.75rem * var(--sr-text-scale, 1))); line-height: 1.2; }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) .sr-settings-card { gap: 4px; }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) h3 { font-size: max(10px, calc(.86rem * var(--sr-text-scale, 1))); }
     #scene-reader-dialog :is(#sr-tab-flow, #sr-tab-advanced, #sr-tab-conflict) .menu_button { min-height: 28px; padding: 3px 7px; font-size: max(10px, calc(.75rem * var(--sr-text-scale, 1))); }
-    #scene-reader-dialog #sr-tab-flow .sr-opportunity-controls .sr-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 2px; }
-    #scene-reader-dialog #sr-tab-flow .sr-opportunity-controls .sr-grid-2 label { display: block; margin-bottom: 3px; }
+    #scene-reader-dialog #sr-tab-flow .sr-opportunity-controls .sr-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #scene-reader-dialog #sr-tab-results .sr-summary-item strong,
     #scene-reader-dialog #sr-tab-results .sr-roll-card span { font-size: max(10px, calc(.82rem * var(--sr-text-scale, 1))); }
     #scene-reader-dialog #sr-tab-results .sr-summary-grid > .sr-empty-small { grid-column: 1 / -1; }
@@ -828,14 +825,6 @@
     margin: 0;
     padding: 0;
 }
-#scene-reader-dialog .sr-tab-panel .checkbox_label input[type="checkbox"] {
-    flex: 0 0 16px;
-    width: 16px !important;
-    min-width: 16px;
-    height: 16px !important;
-    margin: 0;
-    padding: 0;
-}
 #scene-reader-dialog .sr-tab-panel .checkbox_label > span { flex: 0 1 auto; margin: 0; padding: 0; }
 #scene-reader-dialog .sr-injection-settings > label:not(.checkbox_label) { margin: 8px 0 5px; font-weight: 600; }
 #scene-reader-dialog .sr-injection-settings > summary + label { margin-top: 0; }
@@ -936,3 +925,25 @@
 #scene-reader-dialog #sr-injection-placement > :is(#sr-scene-slot-controls, #sr-world-slot-controls, #sr-character-position, #sr-character-macro-panel, #sr-preset-slots-refresh, #sr-clean-legacy-injection) { margin-top: 8px; }
 #scene-reader-dialog #sr-injection-placement .sr-placement-help { margin-top: 8px; }
 #scene-reader-dialog #sr-injection-placement > .sr-help { margin-block: 6px; }
+
+/* Block-flow cards use the same label and field rhythm as grouped controls. */
+#scene-reader-dialog .sr-control-card > label:not(.checkbox_label) { margin: 0 0 5px; }
+#scene-reader-dialog .sr-control-card > .checkbox_label { margin-bottom: 8px; }
+#scene-reader-dialog .sr-control-card > :is(select, input, textarea) + :is(label, .sr-grid-2),
+#scene-reader-dialog .sr-settings-collapsible > :is(select, textarea) + label:not(.checkbox_label) { margin-top: 10px; }
+#scene-reader-dialog .sr-control-card .sr-grid-2 > div { align-content: start; row-gap: 5px; }
+#scene-reader-dialog .sr-control-card .sr-grid-2 > div > label { display: block; margin: 0; }
+#scene-reader-dialog .sr-control-card .sr-help { margin: 6px 0 0; }
+
+/* The extension's auxiliary dialogs use the same compact checkbox size. */
+:is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"] {
+    box-sizing: border-box;
+    font-size: inherit;
+    flex: 0 0 auto;
+    width: clamp(12px, 1em, 14px) !important;
+    min-width: clamp(12px, 1em, 14px);
+    height: clamp(12px, 1em, 14px) !important;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}

@@ -24,6 +24,18 @@ export async function checkUiSpacing(page, setViewportSize, root) {
         const { x, y, width, height, bottom, right } = node.getBoundingClientRect();
         return { x, y, width, height, bottom, right };
     });
+    const checkCheckboxSizes = async () => {
+        const boxes = await page.locator('#scene-reader-dialog input[type="checkbox"]:visible').evaluateAll(nodes => nodes.map(node => {
+            const box = node.getBoundingClientRect();
+            const label = node.closest('label') || node.parentElement;
+            return { width: box.width, height: box.height, font: parseFloat(getComputedStyle(label).fontSize) };
+        }));
+        assert.ok(boxes.length > 0);
+        for (const box of boxes) {
+            assert.ok(box.width >= 12 && box.width <= 14 && Math.abs(box.width - box.height) < 1, 'checkbox stays small and square');
+            assert.ok(box.width <= box.font + 2, 'checkbox follows label text size');
+        }
+    };
     for (const theme of ['light', 'dark']) {
         await page.evaluate(theme => {
             const values = theme === 'light'
@@ -44,6 +56,7 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             }
             for (const name of ['shared', 'scene', 'backlog']) {
                 await page.locator('#sr-settings-tab-' + name).click();
+                await checkCheckboxSizes();
                 assert.equal(await page.locator('#sr-settings-' + name).evaluate(node => node.scrollWidth > node.clientWidth + 2), false, name + ' must fit horizontally');
             }
             await page.locator('#sr-settings-tab-shared').click();
@@ -107,7 +120,25 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             const padding = await page.locator('.hundredlog-range-row code').first().evaluate(node => ({ x: parseFloat(getComputedStyle(node).paddingLeft), y: parseFloat(getComputedStyle(node).paddingTop) }));
             assert.ok(padding.x >= 8 && padding.y >= 6, 'saved tags need breathing room');
             await page.locator('#sr-workspace-scene').click();
+            await page.locator('[data-sr-tab="flow"]').click();
+            await checkCheckboxSizes();
+            const mode = await rect('#sr-spontaneous-mode');
+            const chanceLabels = ['sr-advanced-style', 'sr-appearance-chance'];
+            for (const id of chanceLabels) {
+                const label = await rect(`label[for="${id}"]`), field = await rect('#' + id);
+                assert.ok(Math.abs(label.y - mode.bottom - 10) < 1, 'probability row has 10px separation from previous select');
+                assert.ok(Math.abs(field.y - label.bottom - 5) < 1, 'probability label has 5px space before select');
+            }
+            for (const id of ['sr-relationship-pace', 'sr-resolution-pace']) {
+                const label = await rect(`label[for="${id}"]`), field = await rect('#' + id);
+                assert.ok(Math.abs(field.y - label.bottom - 5) < 1, 'paired flow fields share label spacing');
+            }
+            if (width === 390) {
+                await page.locator('.sr-opportunity-controls').scrollIntoViewIfNeeded();
+                await page.screenshot({ path: path.join(root, `artifacts/ui-probability-${theme}.png`) });
+            }
             await page.locator('[data-sr-tab="characters"]').click();
+            await checkCheckboxSizes();
             const summary = await rect('.sr-injection-settings > summary');
             const label = await rect('label[for="sr-character-volume"]');
             assert.ok(label.y - summary.bottom <= 9, 'injection fields must start close to the summary');
