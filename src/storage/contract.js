@@ -19,7 +19,7 @@ export const STATE_DB_STORE = 'chat-snapshots';
 export const STATE_HISTORY_LIMIT = 12;
 export const OWNER_UNLOCK_STORAGE = 'scene-reader-owner-unlocked-v1';
 export const OWNER_PROMPT_STORAGE = 'scene-reader-owner-prompt-v1';
-export const OWNER_PASSWORD_HASH = 'cb5ec39967a4c59c8b08b4396291761f404f51bcf23d42b4cff47011169feab2';
+export const OWNER_PASSWORD_HASH = '39fc1a167edd36664f4d0fdf869c6ec8d9681018ffff05ba2dc30fb9dce81e4b';
 export const DEFAULTS = {
     enabled: true,
     autoJudge: true,
