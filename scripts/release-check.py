@@ -51,7 +51,7 @@ files = sorted(root.glob('*.js')) + sorted((root/'src').rglob('*.js'))
 for file in files:
     for spec in re.findall(r"(?:from\s+|import\s*)['\"]([^'\"]+)['\"]", file.read_text(encoding='utf-8')):
         if not spec.startswith('.'): continue
-        dependency = (file.parent/spec).resolve()
+        dependency = (file.parent/spec.partition('?')[0]).resolve()
         if dependency.is_relative_to(root):
             assert dependency.is_file(), (file.relative_to(root),spec)
 assert not list((root/'downloads').glob('scene-reader-hub-v*.zip'))
