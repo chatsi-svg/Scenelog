@@ -75,8 +75,25 @@ function bindForm() {
 
     deps.document.getElementById('sr-close')?.addEventListener('click', () => deps.dialog.close());
     deps.document.getElementById('sr-copy-debug')?.addEventListener('click', () => deps.runUiTask((async () => {
-        await deps.copyText(JSON.stringify({...wholeDiagnosticReport({execution:deps.executionDebugReport(),judgment:deps.record()?.lastJudgment,record:deps.emotionStorage?.view(deps.record())||deps.record(),chat:deps.getContext().chat, fingerprint:deps.stableFingerprint}),...vaultDiagnosticReport(deps.window)},null,2));
-        notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬판독기');
+        const record = deps.record();
+        const scene = wholeDiagnosticReport({
+            execution: deps.executionDebugReport(), judgment: record?.lastJudgment,
+            record: deps.emotionStorage?.view(record) || record,
+            chat: deps.getContext().chat, fingerprint: deps.stableFingerprint,
+        });
+        let backlog = '백로그 진단 연결 대기';
+        try {
+            const service = deps.window.SceneLogHundredlogDiagnostics;
+            if (service) {
+                const report = service.report();
+                backlog = typeof report === 'string' && report.trim() ? report.split(/\r?\n/) : '백로그 진단 조회 실패';
+            }
+        } catch { backlog = '백로그 진단 조회 실패'; }
+        await deps.copyText(JSON.stringify({
+            '씬판독기': {...scene, ...vaultDiagnosticReport(deps.window)},
+            '백로그': backlog,
+        }, null, 2));
+        notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬로그');
     })(),'전체 진단 로그를 복사하지 못했습니다.'));
     deps.dialog.addEventListener('click', (event) => { if (event.target === deps.dialog) deps.dialog.close(); });
     deps.document.getElementById('sr-settings-button')?.addEventListener('click', () => {

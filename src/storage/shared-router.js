@@ -28,6 +28,7 @@ export function createSharedRouter(deps) {
         if(!link){remember(chatKey,{legacy:clone(data),v2Active:data.storageV2?.active===true,sessionRevision:data.storageV2?.sessionRevision||0,charactersRevision:data.storageV2?.charactersRevision||0});changed();return data;}
         if(!object(link)||link.schemaVersion!==1||link.chatRef!==chatRef(chatKey)||link.ownerRef!==ownerRef(chatKey))throw fail('SHARED_LINK_INVALID','채팅의 이야기 연결을 확인하지 못했습니다. 원본 복구를 사용해 주세요.');
         const started=epoch;
+        if(link.backlogChoice && chatKey===deps.stateChatKey()) await deps.connectBacklogStory?.(link.backlogChoice);
         let story=await required('storyline',link.storylineId,{fresh:true});
         if(story.pendingHandoff && story.pendingHandoff.operationId===link.handoffOperation && story.pendingHandoff.chatRef===link.chatRef && story.pendingHandoff.epoch===link.epoch) {
             // Finish only after the target room pointer is durable. A failed

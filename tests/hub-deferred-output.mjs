@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {setup} from './hub-post-output.mjs';
 import {createDeferredPostOutputExecutor} from '../src/headless/deferred-post-output.js';
 import {createDeferredOutputApplication} from '../src/storage/deferred-output.js';
-import {createDeferredPostOutputBridge,DEFERRED_OUTPUT_CAPABILITIES} from '../src/adapters/deferred-post-output.js';
+import {createDeferredPostOutputBridge,DEFERRED_OUTPUT_CAPABILITIES} from './fixtures/legacy-app/deferred-post-output.js';
 import {createOutputEvents} from '../src/lifecycle/output.js';
 import {HUB_VERSION} from '../src/version.js';
 const copy=value=>structuredClone(value);

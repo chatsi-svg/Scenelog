@@ -1,11 +1,13 @@
-import { createFileStorage } from './file-storage.js?v=1.10.23';
-import { compactConfig, shortSignature, pruneDeletedRoomProgress, renameRoom } from './retention.js?v=1.10.23';
-import { roomScope, selectedMemoryStore, separateRoomMemory, resetRoomMemory, resetCharacterMemory, resetSharedMemory, memoryCopySources } from './memory-scope.js?v=1.10.23';
+import {runPluginStage} from '../../shared/plugin-stage.js';
+import {rememberChange} from './source-mutations.js';
+import { createFileStorage } from './file-storage.js?v=plugin1';
+import { compactConfig, shortSignature, pruneDeletedRoomProgress, renameRoom } from './retention.js?v=scenelog-story1';
+import { applyStoryChoice, roomScope, selectedMemoryStore, separateRoomMemory, resetRoomMemory, resetCharacterMemory, resetSharedMemory, memoryCopySources } from './memory-scope.js?v=scenelog-story1';
 import { createNativeReview } from './native-review.js?v=1.10.23';
-import { retryCapacityOperations, evictOldestMemories, normalizeMemoryLimit } from './memory-engine.js?v=1.10.23';
+import { retryCapacityOperations, evictOldestMemories, normalizeMemoryLimit } from './memory-engine.js?v=scenelog-sources1';
 import { availableSupportingEvidence, normalizeAliases, canonicalName, linkAlias, resolveFactNames, normalizeSupportingEvidence, addRejectedMemory } from './continuity-tools.js?v=1.10.23';
-import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, parseMemoryOperations, applyMemoryOperations, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, memoryInjection, pruneToRecentWindow, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=1.10.23';
-import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, packEmbedding, unpackEmbedding, rankFactsByVectors, readContradictions, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
+import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, pruneToRecentWindow, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=scenelog-sources1';
+import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, packEmbedding, unpackEmbedding, rankFactsByVectors, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
 import { diagnostic, diagnosticError, traceDiagnostic, traceGeneration, diagnosticFetch, diagnosticReport, clearDiagnostics, subscribeDiagnostics } from './diagnostics.js?v=1.10.23';
 import { normalizeKnowledgeEvidence, KNOWLEDGE_LABELS, COMMITMENT_LABELS, commitmentState } from './core.js?v=1.10.23';
 
@@ -91,6 +93,7 @@ let previousFocus = null;
 let memoryRun = null;
 let memoryTimer = null;
 let sourceMutationTimer = null;
+let pendingDeletion = null;
 let memoryPending = false;
 let memoryPendingKey = null;
 let memoryForcePending = false;
@@ -839,6 +842,38 @@ function ensureCharacterUuid(ctx = context()) {
     }
     if (registryChanged) scheduleStorageSave();
     return uuid;
+}
+
+export async function connectBacklogStory(choice) {
+    await initializeFileStorage();
+    const ctx=context();
+    if (ctx.groupId) return;
+    if (String(ctx.chatId) !== choice.targetRoom) throw new Error('백로그를 연결할 채팅이 바뀌었어요.');
+    const root=characterData(true);
+    if (!root) throw new Error('백로그 캐릭터를 확인하지 못했어요.');
+    const receipts = settings().storyLinkReceipts ??= {};
+    const receipt = JSON.stringify([root.uuid,choice.targetRoom]);
+    if (receipts[receipt] === choice.operationId) return;
+    const previousReceipt = receipts[receipt];
+    if (memoryScopeWorking()) throw new Error('백로그 작업이 끝난 뒤 이야기 연결을 다시 시도해 주세요.');
+    memoryScopeChanging=true;
+    const previous=roomScope(root,choice.targetRoom);
+    try {
+        await clearLegacyPrompt();
+        if (String(context().chatId)!==choice.targetRoom) throw new Error('백로그를 연결할 채팅이 바뀌었어요.');
+        applyStoryChoice(root,choice,ctx);
+        receipts[receipt]=choice.operationId;
+        await fileStorage.save();
+    } catch(error) {
+        if (previousReceipt === undefined) delete receipts[receipt];
+        else receipts[receipt]=previousReceipt;
+        if (root.chatMemoryScopes && roomScope(root,choice.targetRoom)?.storyOperation === choice.operationId) {
+            if (previous) root.chatMemoryScopes[choice.targetRoom]=previous;
+            else delete root.chatMemoryScopes[choice.targetRoom];
+        }
+        throw error;
+    } finally { memoryScopeChanging=false; }
+    if ($id('key') && String(context().chatId)===choice.targetRoom) render();
 }
 
 function sourceChatId(ctx = context()) {
@@ -1728,6 +1763,26 @@ function renderContent() {
     const currentFacts = value?.facts.filter(isCurrent) ?? [];
     const working = busy || extracting || translating;
     renderMemoryScope(value, working || normalGenerating || Boolean(memoryRun));
+    const pendingPanel = $id('pending-proposals');
+    if (pendingPanel) {
+        const list = $id('proposal-list');
+        list.replaceChildren();
+        pendingPanel.hidden = !value?.candidates?.length;
+        for (const proposal of value?.candidates ?? []) {
+            const row = document.createElement('div');
+            const approve = makeButton('승인', async () => {
+                if (data(false) !== value || !value.candidates.includes(proposal) || memoryScopeWorking()) return;
+                try {
+                    approveFact(value,proposal,proposal.replacesId);
+                    value.candidates = value.candidates.filter(item => item !== proposal);
+                    await save();
+                } catch(error) { status(error.message); }
+                render();
+            });
+            row.append(document.createTextNode(String(proposal.text || '')),approve);
+            list.append(row);
+        }
+    }
     renderCollectionOptions(value, working);
     renderCollectionRanges(working || normalGenerating);
     renderCollectionExclusions(value, working);
@@ -1826,7 +1881,7 @@ function renderContent() {
             const controls = document.createElement('div'); controls.className = 'hundredlog-actions';
             controls.append(makeButton('수정 저장', async () => {
                 if (data(false) !== value || !input.value.trim()) return;
-                fact.text = input.value.trim(); fact.pinned = true; delete fact.translatedKo;
+                fact.text = input.value.trim(); fact.origin = 'manual'; fact.pinned = true; delete fact.translatedKo;
                 await save(); render(); status('수정한 기억을 잠갔어요. AI가 자동으로 바꾸지 않아요.');
             }), makeButton('취소', () => render()));
             editor.append(input, controls); item.replaceChildren(editor);
@@ -1969,6 +2024,14 @@ async function runAutomaticCleanup(value, ctx, profileId, sameChat, job = null, 
     value.lastCleanupSignature = cleanupSignature(value.facts, ctx, rows);
     const state = chatState(value, ctx, false);
     if (result.changes.length && state?.autoMemory) {
+        const changes=[];
+        for(const change of result.changes){
+            const action=actions.find(a=>a.action==='archive' && a.id===change.id && Number.isInteger(a.sourceId) && a.evidence);
+            if(!action)continue;
+            const receipt=rememberChange(change.before,change.after,{sourceId:action.sourceId,sourceChatId:sourceChatId(ctx),sourceText:action.evidence,sourceSignature:messageSignature(ctx.chat[action.sourceId])});
+            if(receipt)changes.push(receipt);
+        }
+        if(changes.length)state.sourceChanges=[...(state.sourceChanges || []),...changes].slice(-100);
         const auto = state.autoMemory;
         recordMemoryBatch(state, { rows: sources, start: auto.cursor, offset: auto.offset,
             nextCursor: auto.cursor, nextOffset: auto.offset, changes: result.changes });
@@ -2011,7 +2074,7 @@ function memoryDue(value = data(false), ctx = context()) {
     if (!visible.some(message => message.is_user) && visible.length <= 1) return false;
     const auto = initializeAuto(chatState(value, ctx), ctx.chat);
     if (auto.offset > 0) return true;
-    return completedAssistantCount(ctx, auto.cursor) >= positiveInteger(settings().analysisInterval, 1);
+    return completedAssistantCount(ctx, Math.max(auto.cursor,Math.min(ctx.chat.length,auto.cadenceCursor || 0))) >= positiveInteger(settings().analysisInterval, 1);
 }
 
 function scheduleMemory({ force = false } = {}) {
@@ -2084,17 +2147,25 @@ async function processSourceMutation({ queueCollection = true } = {}) {
         render();
         return { changed: true, compacted: true, ...compacted };
     }
-    const changed = reconcileMemory(value, state, ctx.chat, sourceChatId(ctx));
+    const deletion=pendingDeletion?.key===key ? pendingDeletion : null;
+    const changed = reconcileMemory(value, state, ctx.chat, sourceChatId(ctx),deletion);
+    pendingDeletion=null;
     if (changed) {
         await save();
         if (chatKey(context()) !== key || data(false) !== value) return { changed: false, compacted: false };
         render();
-        if (queueCollection) scheduleMemory({ force: true });
+        if (queueCollection) scheduleMemory();
     }
     return { changed, compacted: false };
 }
 
-function queueSourceMutation() {
+function queueSourceMutation(index, eventType) {
+    if(activeReviewJob && !activeReviewJob.publishing)stopReviewJob();
+    if(eventType === 'MESSAGE_DELETED'){
+        const key=chatKey(context());
+        const old=pendingDeletion?.key===key ? pendingDeletion : null;
+        pendingDeletion={key,deleted:(old?.deleted || 0)+1};
+    }
     memoryEpoch++;
     activeCollectionJob?.controller.abort(reviewCancelledError());
     if (sourceMutationTimer !== null) clearTimeout(sourceMutationTimer);
@@ -2182,10 +2253,12 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
             for (const row of contextRows) if (!tracked.some((item) => item.id === row.id)) tracked.push({ id: row.id, signature: row.signature });
             const progress = recentWindowProgress(ctx.chat.slice(0, end), start);
             setCollectionStatus(`최근 ${RECENT_MESSAGE_LIMIT}개 대화 ${reviewOnly ? '누락 재확인' : '수집'} 중 · ${progress.completed}/${progress.total} · 규칙 ${changed}개 반영`);
-            let parsed = { operations: [], rejected: 0 };
+            const snapshot = () => JSON.stringify([value.facts, value.nameAliases, value.rejectedMemories]);
+            const before = snapshot();
+            let raw = '';
             if (rows.length) {
                 const request = reviewOnly ? omissionReviewRequest : memoryRequest;
-                const raw = await traceDiagnostic(reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx, request(value.facts.map(fact => ({ ...fact, supportingEvidence: availableSupportingEvidence(fact, ctx.chat, currentSourceChatId, recentWindowStart(ctx.chat), messageSignature) })), rows, contextRows, settings().collectionIntensity, value.collectionPreferences, { nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories, sourceChatId:currentSourceChatId }), profileId, job), { count: rows.length });
+                raw = await traceDiagnostic(reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx, request(value.facts.map(fact => ({ ...fact, supportingEvidence: availableSupportingEvidence(fact, ctx.chat, currentSourceChatId, recentWindowStart(ctx.chat), messageSignature) })), rows, contextRows, settings().collectionIntensity, value.collectionPreferences, { nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories, sourceChatId:currentSourceChatId }), profileId, job), { count: rows.length });
                 if (!sameChat()) return;
                 if (tracked.some(({ id, signature }) => messageSignature(context().chat[id]) !== signature)) {
                     memoryPending = true;
@@ -2193,17 +2266,25 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                     setCollectionStatus('대화가 수정되어 바뀐 내용으로 다시 정리할게요.');
                     return;
                 }
-                parsed = await traceDiagnostic('규칙 파싱', () => parseMemoryOperations(raw, rows, value.facts.map(fact => resolveFactNames(fact, value.nameAliases)), currentSourceChatId, contextRows, { collectorOnly: true }));
-                proposedCount += parsed.proposed || 0; structuralRejected += parsed.rejected;
-
             }
             if (!sameChat()) return;
-            // Apply only after the request and source checks succeed.
-            const staged = { facts: JSON.parse(JSON.stringify(value.facts)), nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories };
-            const result = applyMemoryOperations(staged, parsed.operations, currentSourceChatId, settings());
-            capacityDeferred.push(...result.capacityDeferred);
+            const {parsed, facts, receipts, result} = await traceDiagnostic('규칙 파싱 및 반영', () =>
+                runPluginStage('backlog-memory', {
+                    raw, rows, contextRows, sourceChatId: currentSourceChatId, facts: value.facts,
+                    nameAliases: value.nameAliases, rejectedMemories: value.rejectedMemories,
+                    autoEvict: settings().autoEvict, memoryLimit: settings().memoryLimit,
+                }, ctx.getRequestHeaders(), job?.controller.signal));
             if (!sameChat()) return;
-            value.facts = staged.facts;
+            if (before !== snapshot() || tracked.some(({id, signature}) => messageSignature(context().chat[id]) !== signature)) {
+                memoryPending = true;
+                memoryPendingKey = key;
+                return;
+            }
+            proposedCount += parsed.proposed || 0;
+            structuralRejected += parsed.rejected;
+            capacityDeferred.push(...result.capacityDeferred);
+            if(receipts.length)state.sourceChanges=[...(state.sourceChanges || []),...receipts].slice(-100);
+            value.facts = facts;
             value.aliasSuggestions ??= [];
             for (const suggestion of parsed.aliasSuggestions || []) {
                 if (canonicalName(suggestion.alias, value.nameAliases) === canonicalName(suggestion.canonical, value.nameAliases)) continue;
@@ -2335,7 +2416,7 @@ export function installMemoryHooks(ctx = context()) {
             if (sourceMutationTimer !== null) { clearTimeout(sourceMutationTimer); sourceMutationTimer = null; }
             const mutation = await processSourceMutation({ queueCollection: false });
             if (mutation.changed && !mutation.compacted) {
-                memoryPending = true; memoryForcePending = true; memoryPendingKey = chatKey(context());
+                memoryPending = true; memoryPendingKey = chatKey(context());
             }
             // Pending work is resumed by the generation-end/render hooks.
             await clearLegacyPrompt();
@@ -2358,7 +2439,7 @@ export function installMemoryHooks(ctx = context()) {
         if (memoryPending) scheduleMemory();
     });
     on('GENERATION_STOPPED', async () => { normalGenerating = false; stopReviewJob(); await clearLegacyPrompt(); if (memoryPending) scheduleMemory(); });
-    for (const event of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(event, queueSourceMutation);
+    for (const event of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(event, index => queueSourceMutation(index,event));
 }
 
 function recentChat(ctx, excludeLast = false) {
@@ -2391,11 +2472,12 @@ async function judge(draft, facts, speaker, job = null, stage = 'JEV 답변 검�
             for (const batch of batches) {
                 const body = await requestJev(batch.state, batch.questions, child);
                 checkReviewJob(child);
-                found.push(...readContradictions(batch, body.answers));
-                found.uncertain += batch.tasks.filter((_task, index) => {
-                    const answer = body.answers?.[`q${index}`];
-                    return answer?.choice === 'unclear' || (['contradiction', 'knowledge_leak'].includes(answer?.choice) && Number(answer?.confidence) < .78);
-                }).length;
+                const report = await runPluginStage('backlog-review', {
+                    tasks: batch.tasks, speaker: batch.state.speaker, answers: body.answers,
+                }, context().getRequestHeaders(), controller.signal);
+                checkReviewJob(child);
+                found.push(...report.issues);
+                found.uncertain += report.uncertain;
             }
             return found;
         })()]);
@@ -2684,8 +2766,13 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
     if (nativeReview?.current()?.receiving) { abort(true); status('받은 답변을 검수 중이에요. 중단한 뒤 새로 전송해 주세요.'); return; }
     stopReviewJob();
     await clearLegacyPrompt();
-    if (!config.autoMemory || !chatKey(ctx)) return;
+    if (!chatKey(ctx)) return;
     const owner = data(false);
+    const injectionState = chatState(owner,ctx,false);
+    if (injectionState?.lastInjection) { delete injectionState.lastInjection; scheduleStorageSave(); }
+    if (!config.autoMemory) return;
+    const sourceState=chatState(owner,ctx,false);
+    if(sourceState && reconcileMemory(owner,sourceState,ctx.chat,sourceChatId(ctx),pendingDeletion?.key===chatKey(ctx)?pendingDeletion:null)) scheduleStorageSave();
     const confirmed = owner?.facts.filter(fact => fact.active && isCurrent(fact)) ?? [];
     if (!confirmed.length) return;
     const useReview = Boolean(config.reviewEnabled && nativeReview && apiKey());
@@ -2712,13 +2799,21 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
         }
         checkReviewJob(job);
         if (chatKey(context()) !== job.key) throw reviewCancelledError();
-        job.activeContext = memoryInjection(selected, recentChat(ctx, mode === 'swipe'), job.selectionStats ? selected.length : MAX_FACTS, true);
+        const recent = recentChat(ctx, mode === 'swipe');
+        job.activeContext = await runPluginStage('backlog-injection', {
+            facts: selected, recent, limit: job.selectionStats ? selected.length : MAX_FACTS,
+        }, ctx.getRequestHeaders(), job.controller.signal);
+        checkReviewJob(job);
+        if (chatKey(context()) !== job.key || recentChat(context(), mode === 'swipe') !== recent)
+            throw reviewCancelledError();
         if (typeof ctx.setExtensionPrompt !== 'function') throw new Error('실리태번의 사실 주입 기능을 찾지 못했어요.');
         // IN_CHAT=1, depth=0, SYSTEM=0. Native prompt assembly still includes
         // the user's preset, lorebooks and other extension injections normally.
         await ctx.setExtensionPrompt('100log-context', job.activeContext, 1, 0, false, 0);
         checkReviewJob(job);
         if (chatKey(context()) !== job.key) throw reviewCancelledError();
+        const injectionRecord = chatState(owner);
+        if (injectionRecord) { injectionRecord.lastInjection = job.activeContext; scheduleStorageSave(); }
         if (useReview) {
             nativeReview.arm(job);
             globalThis.sillyRelayReplies?.expectReview?.('hundredlog', relayReviewCheckpoint(job));
@@ -2904,7 +2999,7 @@ export async function main() {
     installMemoryHooks(ctx);
     if ($id('key')) { registerDeveloperTitle($id('title')); /* SceneLog supplies the launcher. */ return; }
     installStorageHooks(ctx);
-    const response = await diagnosticFetch(new URL('./settings.html?v=1.10.23', import.meta.url), { credentials: 'same-origin' });
+    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-story1', import.meta.url), { credentials: 'same-origin' });
     if (!response.ok) throw new Error(`설정 화면 파일을 읽지 못했어요 (${response.status}).`);
     const html = await response.text();
     // Keep the panel mounted for event bindings, but expose it only through the wand.
@@ -3270,3 +3365,14 @@ export async function main() {
     await fileStorage.save();
 }
 
+
+export async function settleServerTurn() {
+    while (busy || extracting || normalGenerating || memoryRun || memoryTimer !== null || translating) {
+        if(memoryRun) await memoryRun;
+        else await new Promise(resolve=>setTimeout(resolve,120));
+    }
+    if(storageTimer) { clearTimeout(storageTimer); storageTimer=null; }
+    if(fileStorage.ready) await fileStorage.save();
+}
+
+export function serverTurnEnabled() { return Boolean(fileStorage.ready && fileStorage.value.autoMemory); }

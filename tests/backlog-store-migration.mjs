@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp, mkdir, writeFile, readFile, readdir, rm, access} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import store from '../server-plugin/100log-store.cjs';
+
+test('readback retires only the migrated plugin snapshot and retries do not duplicate writes', async t => {
+    const user = await mkdtemp(path.join(tmpdir(), 'scenelog-migration-'));
+    t.after(() => rm(user, {recursive:true, force:true}));
+    const root = path.join(user, 'plugin'), folder = path.join(root, 'backlog');
+    const files = path.join(user, 'files');
+    await mkdir(folder,{recursive:true});
+    await mkdir(files);
+    const single = path.join(folder,'current.json'), standalone = path.join(files,'100log-data-v1.json');
+    const old = {schema:1, format:'100LOG', revision:'v1', data:{enabled:true, characterStores:{a:{facts:['A']}, b:{facts:['B']}}}};
+    await writeFile(single,JSON.stringify(old));
+    await writeFile(standalone,JSON.stringify({...old, revision:'standalone'}));
+    const handlers = new Map();
+    store.registerBacklogStore({post:(p,h)=>handlers.set(p,h)}, {safeRoot:()=>root,storageHandler:fn=>fn});
+    const call = (name,body={}) => handlers.get('/100log/store/'+name)({user:{directories:{root:user,files}},body},{json:value=>value});
+    assert.deepEqual(await call('read'),old);
+    await assert.rejects(access(single),{code:'ENOENT'});
+    assert.equal(JSON.parse(await readFile(standalone)).revision,'standalone');
+    const next = structuredClone(old);
+    next.revision='v2';
+    next.data.characterStores.a.facts.push('C');
+    const write = () => call('write',{expected:'v1', document:next});
+    await Promise.all([write(),write()]);
+    assert.deepEqual(await call('read'),next);
+    assert.equal((await readdir(path.join(folder,'characters'))).length,2);
+    await assert.rejects(call('write',{expected:'v1',document:{...old,revision:'v2'}}),{code:'BACKLOG_CONFLICT'});
+    await writeFile(single,JSON.stringify(old));
+    assert.deepEqual(await call('read'),next);
+    assert.deepEqual(JSON.parse(await readFile(single)),old);
+});

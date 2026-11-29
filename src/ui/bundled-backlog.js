@@ -1,4 +1,4 @@
-let engine;
+let engine, loaded;
 export function startBacklog() {
     const ctx = globalThis.SillyTavern.getContext();
     const ready = (ctx.eventTypes ?? ctx.event_types)?.APP_READY;
@@ -10,6 +10,7 @@ export function startBacklog() {
         document.head.append(css);
         engine = import('../vendor/100log/index.js').then(async module => {
             await module.main();
+            loaded=module;
             return module;
         });
         try { await engine; }
@@ -26,3 +27,10 @@ export async function runBundledBacklog(...args) {
     const module = await engine;
     if (module) await module.beforeGenerate(...args);
 }
+
+export async function settleBundledBacklog() {
+    const module=await engine;
+    if(module) await module.settleServerTurn();
+}
+
+export const backlogTurnEnabled=()=>Boolean(loaded?.serverTurnEnabled());

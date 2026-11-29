@@ -12,6 +12,14 @@ function resultLabel(row) {
 export function createCurrentStatusView({hub,document,getScope=()=>'',getContinuityEnabled=()=>true}) {
     const model=createCurrentStatusModel({getContinuityEnabled});
     let sequence=0,scope=getScope(),open=false,bound=null,boundDialog=null;
+    let activityObserver;
+    function refreshBacklog() {
+        const detail = document.querySelector('#sr-current-status-panel [data-status-id="backlog"] small');
+        if (!detail) return;
+        const activity = document.getElementById('hundredlog-activity');
+        const text = activity?.textContent.trim() || '백로그 연결 대기 중';
+        if (detail.textContent !== text) detail.textContent = text;
+    }
     function sync() {
         const snapshot=hub.snapshot(),nextScope=getScope();
         if(scope!==nextScope){scope=nextScope;model.reset();sequence=snapshot.events.at(-1)?.sequence || sequence;}
@@ -30,7 +38,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
         const panel=document.getElementById('sr-current-status-panel');
         if(!panel)return;
         panel.hidden=!open;
-        if(!open)return;
+        if(!open){activityObserver?.disconnect();return;}
         const title=document.createElement('strong');title.textContent=TITLES[state.tone];
         const note=document.createElement('p');note.className='sr-status-note';note.textContent='실제 주입은 전송 요청에서, 연속성 추론은 분석 실행 결과로 확인합니다. 자세한 분석 내용은 아래 연속성 추론에서 확인하세요.';
         const rows=document.createElement('div');rows.className='sr-status-rows';
@@ -42,7 +50,19 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
             const detail=document.createElement('small');detail.textContent=row.message;
             item.append(label,result,detail);rows.append(item);
         }
+        const backlog = document.createElement('div');
+        backlog.className = 'sr-status-row';
+        backlog.dataset.statusId = 'backlog';
+        const label = document.createElement('span');
+        label.textContent = '백로그 상태';
+        const caption = document.createElement('b');
+        caption.textContent = '최근 작업';
+        backlog.append(label, caption, document.createElement('small'));
+        rows.append(backlog);
         panel.replaceChildren(title,note,rows);
+        refreshBacklog();
+        activityObserver ??= new MutationObserver(refreshBacklog);
+        activityObserver.observe(document.body,{childList:true,characterData:true,subtree:true});
     }
     function togglePanel() {
         open=!open;render();
@@ -50,6 +70,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
     }
     function closePanel() {open=false;render();}
     function unbind() {
+        activityObserver?.disconnect();
         bound?.removeEventListener('click',togglePanel);
         boundDialog?.removeEventListener('toggle',render);
         boundDialog?.removeEventListener('close',closePanel);

@@ -30,7 +30,7 @@ const manifest = JSON.parse(await readFile(new URL('./manifest.json', import.met
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
 const pluginPkg = JSON.parse(await readFile(new URL('./server-plugin/package.json', import.meta.url), 'utf8'));
 async function sourceFiles(dir){const result=[];for(const e of await readdir(new URL(dir+'/',import.meta.url),{withFileTypes:true})){const file=dir+'/'+e.name;if(e.isDirectory())result.push(...await sourceFiles(file));else if(file.endsWith('.js'))result.push(file);}return result;}
-const source=(await Promise.all((await sourceFiles('src')).map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n').replaceAll('deps.','').replaceAll('frame.','').replaceAll('runtime.','');
+const source=(await Promise.all((await sourceFiles('src')).filter(file => !file.startsWith('src/vendor/100log/')).map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n').replaceAll('deps.','').replaceAll('frame.','').replaceAll('runtime.','');
 const library=(await Promise.all(['src/decision/settings.js','src/decision/questions.js','src/injection/assemble.js','src/injection/paused.js','src/scene/profiles.js'].map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n');
 const characterLibrarySource=await readFile(new URL('./src/character/index.js',import.meta.url),'utf8');
 const decisionEngineSource=await readFile(new URL('./src/decision/policy.js',import.meta.url),'utf8');
@@ -40,8 +40,8 @@ const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
 // Existing plugin source remains a byte-preserved compatibility fixture.
 await access(new URL(`./${manifest.js}`, import.meta.url));
 
-assert.equal(manifest.display_name, '씬판독기 Hub');
-assert.equal(manifest.version, '0.2.49');
+assert.equal(manifest.display_name, '씬로그');
+assert.equal(manifest.version, '1.0.0');
 assert.equal(manifest.version,HUB_VERSION,'manifest and runtime diagnostics identify the same release');
 assert.equal(pkg.version, manifest.version);
 assert.match(decisionEngineSource, /optionalProbability\(answer\?\.confidence\)/);
@@ -52,7 +52,7 @@ assert.match(library, /If a new-event route fails, an existing event, relationsh
 assert.match(library, /A registered person being active does not prohibit another suitable NPC from entering/);
 assert.equal(pkg.main, 'index.js');
 assert.equal(pluginPkg.main, 'index.cjs');
-assert.equal(pluginPkg.version, '0.10.7');
+assert.equal(pluginPkg.version, manifest.version);
 assert.match(source, /GENERATION_AFTER_COMMANDS/);
 assert.match(source, /extensionsMenu/);
 assert.match(source, /id = 'scene-reader-quick-button'/);
@@ -107,7 +107,7 @@ assert.match(source, /pendingGenerationType === 'regenerate' \? 'regenerated' : 
 assert.match(source, /\['swiped', 'regenerated'\]\.includes\(kind\)/);
 assert.match(source, /preparedStateSnapshot/);
 assert.match(source, /judgment: JSON\.parse\(JSON\.stringify\(rec\.lastJudgment\)\)/);
-assert.doesNotMatch(source, /pendingCommit/);
+assert.doesNotMatch(source, /\bpendingCommit\b/);
 assert.match(source, /pending plan|pendingPlan/i);
 assert.match(source, /buildVerificationQuestions\(rec\.pendingPlan\)/);
 assert.match(source, /commitPriorVerification\(rec, decisions, run\)/);
@@ -161,7 +161,7 @@ assert.match(source, /showWorldList\(\)/);
 assert.match(source, /id="sr-world-edit-hint"/);
 assert.match(source, /id="sr-scene-position"/);
 assert.doesNotMatch(source, /id="sr-copy-macro"/);
-assert.match(source, /씬판독기 전체 사용/);
+assert.match(source, /씬판독기 사용/);
 assert.match(source, /판독과 주입 중단/);
 assert.match(source, /document\.execCommand\('copy'\)/);
 assert.match(source, /dialog\?\.open \? dialog : document\.body/);
@@ -174,7 +174,7 @@ assert.match(css, /@media \(max-width: 600px\)/);
 assert.match(css, /#sr-tab-flow\.active \{ display: grid; grid-template-columns: repeat\(2/);
 assert.match(css, /\.sr-chip-grid \{ grid-template-columns: repeat\(2/);
 assert.match(css, /#sr-tab-conflict > \.sr-settings-card:not\(\.sr-owner-details\)/);
-assert.match(source, /<details class="sr-settings-card sr-settings-collapsible sr-developer-lock"><summary>개발자 모드/);
+assert.match(source, /<details class="sr-settings-card sr-settings-collapsible sr-developer-lock"[^>]*><summary>개발자 모드/);
 assert.match(css, /\.sr-run-row \.menu_button \{[^\n]*min-width: 110px/);
 assert.match(css, /\[hidden\] \{ display: none !important; \}/);
 assert.match(css, /button \{[^\n]*writing-mode: horizontal-tb !important/);

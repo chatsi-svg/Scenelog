@@ -1,6 +1,6 @@
 {
-  "name": "sillytavern-scene-reader-hub",
-  "version": "0.2.60",
+  "name": "sillytavern-scenelog",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "main": "index.js",

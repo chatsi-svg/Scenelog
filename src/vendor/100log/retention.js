@@ -31,7 +31,7 @@ export function compactMemoryStore(value) {
     if (!value || typeof value !== 'object') return;
     value.facts = (value.facts ?? []).filter(current);
     for (const row of value.rejectedMemories ?? []) if (row.sourceSignature) delete row.sourceText;
-    value.candidates = []; // Obsolete approval queue; automatic collection has replaced it.
+    value.candidates ??= []; // Pending proposals are distinct from approved facts.
     const ids = new Set(value.facts.map(fact => fact.id));
     for (const fact of value.facts) {
         normalizeCurrentMemory(fact);
@@ -63,6 +63,7 @@ export function compactConfig(config) {
 export function forgetFactCopies(value, id, text) {
     if (value.embeddingIndex?.entries) delete value.embeddingIndex.entries[id];
     for (const state of [...Object.values(value.chats ?? {}), value]) {
+        if (state.sourceChanges) state.sourceChanges=state.sourceChanges.filter(change=>change.id!==id && change.replacement!==id);
         if (state.autoMemory?.journal) for (const entry of state.autoMemory.journal) {
             entry.changes = (entry.changes ?? []).filter(change => change.id !== id);
             for (const change of entry.changes) for (const snapshot of [change.before, change.after]) {

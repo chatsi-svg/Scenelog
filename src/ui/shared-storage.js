@@ -63,7 +63,7 @@ export function createSharedStorageUi(deps) {
         catch(error){deps.notify(error.message);return;}
         if(state.status==='active'||state.status==='archived') {
             const panel=create('이야기 연결',state.status==='archived'?'이야기는 다른 방에서 이어지고 있어요. 이 방에는 당시 기록이 남아 있어요.':'이 방은 이미 이전 이야기를 이어가고 있어요. 그대로 대화하면 됩니다.');
-            panel.append(node('p','이 방의 현재 진행을 유지하면서 별개의 이야기로 나눠요. 다른 방의 진행은 바뀌지 않아요.','sr-help sr-explanation'),
+            panel.append(node('p','이 방의 현재 진행을 유지하면서 별개의 이야기로 나눠요. 백로그 기억도 독립해요. 과거 메시지에서 만든 방에 독립 기억이 없으면 그 방 대화부터 다시 수집해요.','sr-help sr-explanation'),
                 button('현재 진행에서 분기',()=>deps.service.connect({storylineId:state.source.storylineId,mode:'branch'})));
             if(state.status==='active') {
                 const management=node('details','','sr-settings-collapsible');
@@ -95,9 +95,9 @@ export function createSharedStorageUi(deps) {
         const select=node('select','','text_pole');select.id='sr-story-select';
         for(const story of [...data.stories].reverse()){const option=node('option',story.title);option.value=story.id;select.append(option);}
         const label=node('label','가져올 이야기');label.append(select);panel.append(label);
-        panel.append(node('p','이전 진행과 전개 선택을 그대로 가져와요. 이후 이야기는 이 방에서 이어집니다.','sr-help sr-explanation'),
+        panel.append(node('p','이전 진행과 전개 선택을 그대로 가져와요. 백로그 기억도 이어받고, 수집 진도는 이 방에서 새로 기록해요.','sr-help sr-explanation'),
             button('이어가기',()=>deps.service.connect({storylineId:select.value,mode:'continue'})),
-            node('p','인물 자료와 기본 전개 설정만 가져와 새로 시작해요. 이전 사건·감정·금고 정보는 가져오지 않아요.','sr-help sr-explanation'),
+            node('p','인물 자료와 기본 전개 설정만 가져와 새로 시작해요. 백로그 기억도 빈 상태로 시작해요. 이전 사건·감정·금고 정보는 가져오지 않아요.','sr-help sr-explanation'),
             button('새 이야기 시작',()=>deps.service.connect({storylineId:select.value,mode:'new'})),
             button('나중에 선택',async()=>{await deps.service.defer();close();}));show();
         const remove=node('details');remove.append(node('summary','이야기 정리'),button('선택한 이야기 삭제…',()=>showStoryDeletion(select.value),true));panel.append(remove);

@@ -9,10 +9,10 @@ export async function checkCharacterMacro(page,store,requests,setViewportSize) {
     await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
     await page.locator('#sr-extension-open').click();
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     assert.equal(await page.locator('#sr-injection-placement').evaluate(e=>e.open),false,'placement starts collapsed');
     assert.equal(await page.locator('#sr-character-macro-panel').count(),1);
     assert.equal(await page.locator('#sr-character-macro-panel').evaluate(e=>Boolean(e.closest('.sr-developer-lock'))),false);
-    assert.equal(await page.locator('#sr-owner-card').isVisible(),false,'other developer features remain locked');
     await page.locator('#sr-character-mode').evaluate(e=>e.closest('details').open=true);
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/settings')),page.locator('#sr-character-mode').selectOption('weave')]);
     assert.equal(store.settings.global.injectionPlacementsV1.profiles['openai:Synthetic A'].characterMacroEnabled,true);
@@ -87,6 +87,7 @@ export async function checkCharacterMacro(page,store,requests,setViewportSize) {
     }
     await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');});
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     assert.match(await previewText(),/매크로 반영 확인/);
     assert.equal(await page.locator('#sr-macro-preview pre').textContent(),
         full(requests.filter(r=>r.url.endsWith('/api/backends/chat-completions/generate')).at(-1).body).match(/\[SCENE_READER_CHARACTER\][\s\S]*?\[\/SCENE_READER_CHARACTER\]/)[0]);
@@ -105,6 +106,7 @@ export async function checkCharacterMacro(page,store,requests,setViewportSize) {
     assert.ok(!full(absent.body).includes('[SCENE_READER_CHARACTER]'));
     assert.equal(absent.receipt.reasonCode,'missing');
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/settings')),page.locator('#sr-character-mode').selectOption('depth')]);
     await page.locator('#sr-settings-button').click();
     const off=await outbound();

@@ -16,7 +16,23 @@ export function attachStorageMaintenance({document,host,service,chatKey,notify})
     const help=node('p','현재 캐릭터의 불필요한 이전 자료와, 어느 방에서도 쓰지 않는 저장 조각을 정리해요. 다른 방의 자료·백업·이어갈 이야기는 유지해요. 수동을 선택하면 ‘지금 정리’를 누를 때만 정리합니다.');help.className='sr-help sr-explanation';
     const status=node('p','정리 설정을 확인하고 있어요.');status.id='sr-storage-cleanup-status';status.setAttribute('role','status');
     const start=node('button','지금 정리');start.type='button';start.className='menu_button';start.id='sr-storage-cleanup-start';
-    host.append(help,label,status,start);
+    const usage=node('p','백로그 용량 확인 중');
+    usage.className='sr-help';
+    const measure=async()=>{
+        try {
+            const headers=document.defaultView.SillyTavern.getContext().getRequestHeaders();
+            const response=await fetch('/api/plugins/scene-reader-jev/100log/store/usage',{method:'POST',headers,body:'{}'});
+            if(!response.ok)throw new Error();
+            const {bytes,legacyBytes,settingsBytes,characters}=await response.json();
+            const size=n=>n>=1048576?(n/1048576).toFixed(2)+' MB':Math.ceil(n/1024)+' KB';
+            usage.textContent='백로그 현재 저장량 '+size(bytes)+' · 공통 설정·목록 '+size(settingsBytes)+' · 이관 원본 '+size(legacyBytes);
+            const list=node('ul');
+            for(const row of characters)list.append(node('li',row.name+' · '+size(row.bytes)));
+            usage.after(list);
+        } catch {usage.textContent='백로그 용량을 확인하지 못했어요.';}
+    };
+    host.append(help,usage,label,status,start);
+    void measure();
     const live=()=>!disposed&&chatKey()===startKey&&host.open;
     function render(state){
         if(!live())return;select.value=state.mode;status.textContent=maintenanceText(state);start.disabled=state.status==='running'||state.requested||busy;

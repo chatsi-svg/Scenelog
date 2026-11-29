@@ -1,3 +1,4 @@
+import {reconcileSources, rememberChange} from './source-mutations.js';
 import { boundJournal } from './retention.js?v=1.10.9';
 import { canonicalName, resolveFactNames, normalizeAliases, normalizeSupportingEvidence, appendSupportingEvidence, rejectedMemoryMatch, aliasSuggestions } from './continuity-tools.js?v=1.10.9';
 import { MAX_FACTS, RECENT_MESSAGE_LIMIT, newId, approveFact, setKnowledge, normalizeKnowledge, normalizeKnowledgeEvidence, advanceCommitment, commitmentState, pickFacts, recentWindowStart, isVisibleChatMessage } from './core.js?v=1.10.9';
@@ -615,7 +616,7 @@ export function parseMemoryOperations(raw, rows, facts, sourceChatId = '', conte
             const quote = compact(proof.evidence);
             if (!row || !proof.reason.trim() || !quote || !compact(row.text).includes(quote)
                 || (quote.length < 4 && quote !== compact(row.text))) delete knowledgeEvidence[name];
-            else { proof.verified = false; proof.manual = false; proof.sourceChecked = true; proof.sourceChatId = sourceChatId; }
+            else { proof.verified = false; proof.manual = false; proof.sourceChecked = true; proof.sourceChatId = sourceChatId; proof.sourceSignature = row.signature; }
         }
         if (['knowledge', 'confirm'].includes(action)) {
             // A patch cannot remove unmentioned people or rewrite the underlying event.
@@ -688,61 +689,86 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
         const resolved = resolveFactNames(op, value.nameAliases); op.knowledge = resolved.knowledge; op.knowledgeEvidence = resolved.knowledgeEvidence;
         if (op.needsJevValidation && !op.jevValidated) { skip(op, 'approval'); continue; }
         const prior = value.facts.find((fact) => fact.id === op.id);
-        if (op.action !== 'add' && (!prior || !isCurrent(prior) || !prior.active || prior.pinned || prior.origin === 'manual')) { skip(op, prior?.pinned || prior?.origin === 'manual' ? 'protected' : 'unavailable', prior); continue; }
-        if (['add', 'update'].includes(op.action) && rejectedMemoryMatch(op, value.rejectedMemories, sourceChatId)) { skip(op, 'user_rejected', prior); continue; }
-        if (['knowledge', 'confirm'].includes(op.action)) {
-            let patched = false;
-            const knowledge = { ...normalizeKnowledge(prior.knowledge) };
-            const evidence = { ...normalizeKnowledgeEvidence(prior.knowledgeEvidence, prior.knowledge) };
-            for (const [name, status] of Object.entries(normalizeKnowledge(op.knowledge))) {
-                const proof = op.knowledgeEvidence?.[name];
-                if (!proof?.sourceChecked || proof.status !== status || evidence[name]?.manual) continue;
-                if (knowledge[name] === status && JSON.stringify(evidence[name]) === JSON.stringify(proof)) continue;
-                if (evidence[name]?.sourceChatId === proof.sourceChatId && Number.isInteger(evidence[name]?.sourceId) && proof.sourceId < evidence[name].sourceId) continue;
-                const group = Object.keys(knowledge).filter(key => canonicalName(key, value.nameAliases) === name);
-                if (!group.length && !(name in knowledge) && Object.keys(knowledge).length >= 24) continue;
-                if (group.some(key => evidence[key]?.manual || (evidence[key]?.sourceChatId === proof.sourceChatId && Number.isInteger(evidence[key]?.sourceId) && proof.sourceId < evidence[key].sourceId))) continue;
-                for (const key of group.length ? group : [name]) { knowledge[key] = status; evidence[key] = proof; }
-                patched = true;
-            }
-            if (op.action === 'confirm') patched = appendSupportingEvidence(prior, { sourceId:op.sourceId, sourceChatId, evidence:op.sourceText, reason:op.reason, sourceSignature:op.sourceSignature, sourceChecked:true }) || patched;
-            if (!patched) { skip(op, 'unchanged', prior); continue; }
-            prior.knowledge = knowledge; prior.knowledgeEvidence = evidence;
-            updated++; continue;
-        }
-        if (['add', 'update'].includes(op.action)) {
-            if (op.action === 'add') {
-                const duplicate = value.facts.find((fact) => compact(fact.text).toLowerCase() === compact(op.text).toLowerCase());
-                if (duplicate) { skip(op, 'duplicate', duplicate); continue; }
-                if (options.autoEvict) {
-                    evicted += evictOldestMemories(value, limit - 1, sourceChatId, op.sourceId).evicted;
-                    if (value.facts.filter(fact => fact.active && isCurrent(fact)).length >= limit) { skip(op, 'protected_capacity'); continue; }
+        const previous = prior && options.sourceChanges ? copy(prior) : null;
+        try {
+            if (op.action !== 'add' && (!prior || !isCurrent(prior) || !prior.active || prior.pinned || prior.origin === 'manual')) { skip(op, prior?.pinned || prior?.origin === 'manual' ? 'protected' : 'unavailable', prior); continue; }
+            if (['add', 'update'].includes(op.action) && rejectedMemoryMatch(op, value.rejectedMemories, sourceChatId)) { skip(op, 'user_rejected', prior); continue; }
+            if (['knowledge', 'confirm'].includes(op.action)) {
+                let patched = false;
+                const knowledge = { ...normalizeKnowledge(prior.knowledge) };
+                const evidence = { ...normalizeKnowledgeEvidence(prior.knowledgeEvidence, prior.knowledge) };
+                for (const [name, status] of Object.entries(normalizeKnowledge(op.knowledge))) {
+                    const proof = op.knowledgeEvidence?.[name];
+                    if (!proof?.sourceChecked || proof.status !== status || evidence[name]?.manual) continue;
+                    if (knowledge[name] === status && JSON.stringify(evidence[name]) === JSON.stringify(proof)) continue;
+                    if (evidence[name]?.sourceChatId === proof.sourceChatId && Number.isInteger(evidence[name]?.sourceId) && proof.sourceId < evidence[name].sourceId) continue;
+                    const group = Object.keys(knowledge).filter(key => canonicalName(key, value.nameAliases) === name);
+                    if (!group.length && !(name in knowledge) && Object.keys(knowledge).length >= 24) continue;
+                    if (group.some(key => evidence[key]?.manual || (evidence[key]?.sourceChatId === proof.sourceChatId && Number.isInteger(evidence[key]?.sourceId) && proof.sourceId < evidence[key].sourceId))) continue;
+                    for (const key of group.length ? group : [name]) { knowledge[key] = status; evidence[key] = proof; }
+                    patched = true;
                 }
-                if (value.facts.filter((fact) => isCurrent(fact) && fact.active).length >= MAX_FACTS) { skip(op, 'capacity'); continue; }
+                if (op.action === 'confirm') patched = appendSupportingEvidence(prior, { sourceId:op.sourceId, sourceChatId, evidence:op.sourceText, reason:op.reason, sourceSignature:op.sourceSignature, sourceChecked:true }) || patched;
+                if (!patched) { skip(op, 'unchanged', prior); continue; }
+                prior.knowledge = knowledge; prior.knowledgeEvidence = evidence;
+                updated++; continue;
             }
-            if (prior && prior.text === op.text && JSON.stringify(prior.knowledge ?? {}) === JSON.stringify(op.knowledge)
-                && JSON.stringify(prior.knowledgeEvidence ?? {}) === JSON.stringify(op.knowledgeEvidence ?? {})
-                && (!op.progress || op.progress === commitmentState(prior))) { skip(op, 'unchanged', prior); continue; }
-            const next = { id: newId(), text: op.text, kind: op.kind, scope: 'always', active: true, origin: 'auto', retention: op.retention || memoryRetention(op.kind, op.text, op.reason),
-                sourceChatId, sourceId: op.sourceId, sourceText: op.sourceText, sourceSignature: op.sourceSignature, importance: op.importance,
-                knowledge: normalizeKnowledge(op.knowledge), knowledgeEvidence: normalizeKnowledgeEvidence(op.knowledgeEvidence, op.knowledge), reason: op.reason, createdAt: Date.now() };
-            if (op.kind === 'commitment') next.commitment = advanceCommitment(prior, op, sourceChatId);
-            // Progress belongs to one event: keep its identity; journal stores rollback snapshots.
-            if (prior && (prior.kind === 'commitment' || prior.text === op.text)) {
-                if (prior.text !== next.text) delete prior.supportingEvidence;
-                Object.assign(prior, next, { id: prior.id, createdAt: prior.createdAt || next.createdAt });
-                delete prior.translatedKo;
-                if (prior.summaryCarryover) {
-                    prior.summaryCarryover = false;
-                    delete prior.carryoverStartId; delete prior.carriedAt;
+            if (['add', 'update'].includes(op.action)) {
+                if (op.action === 'add') {
+                    const duplicate = value.facts.find((fact) => compact(fact.text).toLowerCase() === compact(op.text).toLowerCase());
+                    if (duplicate) { skip(op, 'duplicate', duplicate); continue; }
+                    if (options.autoEvict) {
+                        evicted += evictOldestMemories(value, limit - 1, sourceChatId, op.sourceId).evicted;
+                        if (value.facts.filter(fact => fact.active && isCurrent(fact)).length >= limit) { skip(op, 'protected_capacity'); continue; }
+                    }
+                    if (value.facts.filter((fact) => isCurrent(fact) && fact.active).length >= MAX_FACTS) { skip(op, 'capacity'); continue; }
                 }
-                updated++;
-                continue;
-            }
-            if (prior) {
-                next.previousId = prior.id;
-                prior.active = false; prior.archived = 'updated'; prior.supersededBy = next.id;
-                prior.endedAtSourceChatId = sourceChatId; prior.endedAtSourceId = op.sourceId; prior.closedEvidence = op.sourceText;
+                if (prior && prior.text === op.text && JSON.stringify(prior.knowledge ?? {}) === JSON.stringify(op.knowledge)
+                    && JSON.stringify(prior.knowledgeEvidence ?? {}) === JSON.stringify(op.knowledgeEvidence ?? {})
+                    && (!op.progress || op.progress === commitmentState(prior))) { skip(op, 'unchanged', prior); continue; }
+                const next = { id: newId(), text: op.text, kind: op.kind, scope: 'always', active: true, origin: 'auto', retention: op.retention || memoryRetention(op.kind, op.text, op.reason),
+                    sourceChatId, sourceId: op.sourceId, sourceText: op.sourceText, sourceSignature: op.sourceSignature, importance: op.importance,
+                    knowledge: normalizeKnowledge(op.knowledge), knowledgeEvidence: normalizeKnowledgeEvidence(op.knowledgeEvidence, op.knowledge), reason: op.reason, createdAt: Date.now() };
+                if (op.kind === 'commitment') next.commitment = advanceCommitment(prior, op, sourceChatId);
+                // Progress belongs to one event: keep its identity; journal stores rollback snapshots.
+                if (prior && (prior.kind === 'commitment' || prior.text === op.text)) {
+                    if (prior.text !== next.text) delete prior.supportingEvidence;
+                    Object.assign(prior, next, { id: prior.id, createdAt: prior.createdAt || next.createdAt });
+                    delete prior.translatedKo;
+                    if (prior.summaryCarryover) {
+                        prior.summaryCarryover = false;
+                        delete prior.carryoverStartId; delete prior.carriedAt;
+                    }
+                    updated++;
+                    continue;
+                }
+                if (prior) {
+                    next.previousId = prior.id;
+                    prior.active = false; prior.archived = 'updated'; prior.supersededBy = next.id;
+                    prior.endedAtSourceChatId = sourceChatId; prior.endedAtSourceId = op.sourceId; prior.closedEvidence = op.sourceText;
+                    if (prior.summaryCarryover) {
+                        prior.originalSourceText ??= prior.sourceText;
+                        prior.sourceId = op.sourceId; prior.sourceText = op.sourceText; prior.sourceSignature = op.sourceSignature;
+                        prior.summaryCarryover = false;
+                        delete prior.carryoverStartId;
+                        delete prior.carriedAt;
+                    }
+                    updated++;
+                } else added++;
+                value.facts.push(next);
+            } else {
+                if (prior.kind === 'commitment') {
+                    prior.commitment = advanceCommitment(prior, op, sourceChatId);
+                    // Keep the completed event in the current source window, not the old promise window.
+                    prior.originalSourceId ??= prior.sourceId;
+                    prior.originalSourceText ??= prior.sourceText;
+                    prior.sourceId = op.sourceId; prior.sourceChatId = sourceChatId;
+                    prior.sourceText = op.sourceText; prior.sourceSignature = op.sourceSignature;
+                    delete prior.translatedKo;
+                }
+                prior.active = false;
+                prior.archived = op.action === 'complete' ? 'completed' : op.action === 'cancel' ? 'cancelled' : 'past_scene';
+                prior.endedAtSourceChatId = sourceChatId; prior.endedAtSourceId = op.sourceId; prior.closedEvidence = op.sourceText; prior.archiveReason = op.reason;
                 if (prior.summaryCarryover) {
                     prior.originalSourceText ??= prior.sourceText;
                     prior.sourceId = op.sourceId; prior.sourceText = op.sourceText; prior.sourceSignature = op.sourceSignature;
@@ -750,30 +776,13 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
                     delete prior.carryoverStartId;
                     delete prior.carriedAt;
                 }
-                updated++;
-            } else added++;
-            value.facts.push(next);
-        } else {
-            if (prior.kind === 'commitment') {
-                prior.commitment = advanceCommitment(prior, op, sourceChatId);
-                // Keep the completed event in the current source window, not the old promise window.
-                prior.originalSourceId ??= prior.sourceId;
-                prior.originalSourceText ??= prior.sourceText;
-                prior.sourceId = op.sourceId; prior.sourceChatId = sourceChatId;
-                prior.sourceText = op.sourceText; prior.sourceSignature = op.sourceSignature;
-                delete prior.translatedKo;
+                archived++;
             }
-            prior.active = false;
-            prior.archived = op.action === 'complete' ? 'completed' : op.action === 'cancel' ? 'cancelled' : 'past_scene';
-            prior.endedAtSourceChatId = sourceChatId; prior.endedAtSourceId = op.sourceId; prior.closedEvidence = op.sourceText; prior.archiveReason = op.reason;
-            if (prior.summaryCarryover) {
-                prior.originalSourceText ??= prior.sourceText;
-                prior.sourceId = op.sourceId; prior.sourceText = op.sourceText; prior.sourceSignature = op.sourceSignature;
-                prior.summaryCarryover = false;
-                delete prior.carryoverStartId;
-                delete prior.carriedAt;
+        } finally {
+            if(previous){
+                const receipt=rememberChange(previous,prior,{sourceId:op.sourceId,sourceChatId,sourceText:op.sourceText,sourceSignature:op.sourceSignature});
+                if(receipt)options.sourceChanges.push(receipt);
             }
-            archived++;
         }
     }
     if (options.autoEvict) evicted += evictOldestMemories(value, limit, sourceChatId, operations.at(-1)?.sourceId ?? null).evicted;
@@ -847,8 +856,9 @@ export function undoLatestMemoryBatch(value, chatState) {
 }
 
 // Reverse only this extension's unchanged records. Manual edits survive rollbacks.
-export function reconcileMemory(value, chatState, chat, sourceChatId = '') {
+export function reconcileMemory(value, chatState, chat, sourceChatId = '', mutation) {
     const auto = initializeAuto(chatState, chat);
+    if(sourceChatId)return reconcileSources(value,chatState,chat,sourceChatId,messageSignature,auto,mutation);
     const first = auto.journal.findIndex((entry) => entry.sources.some(({ id, signature }) => messageSignature(chat[id]) !== signature));
     if (first < 0) { auto.cursor = Math.min(auto.cursor, chat.length); return false; }
     for (const entry of auto.journal.slice(first).reverse()) {

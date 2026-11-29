@@ -1,6 +1,6 @@
-import {APP_PROTOCOL,supportedApp,validateAppStatus,appError} from './app-execution-protocol.js';
-import {withRequestLifetime} from './request-lifetime.js';
-import {HUB_VERSION} from '../version.js';
+import {APP_PROTOCOL,supportedApp,validateAppStatus,appError} from '../../../src/adapters/app-execution-protocol.js';
+import {withRequestLifetime} from '../../../src/adapters/request-lifetime.js';
+import {HUB_VERSION} from '../../../src/version.js';
 const KEY='sceneReader.appExecution.v1';
 // Native transport is a dedicated main-frame object, never notification channels/postMessage.
 export function createAppExecution({window,document,snapshot,apply,report=()=>{},pollMs=1500,rpcMs=4000}){

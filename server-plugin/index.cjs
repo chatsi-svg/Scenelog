@@ -140,6 +140,9 @@ async function migrateChatIdentity(request, chatKey, legacyChatKey) {
     await scheduleCleanup(files.root,request.user.directories,{collections:changedCharacterCollections(legacyChatKey,previousCharacters,null)});
 }
 async function init(router) {
+    require('./100log-store.cjs').registerBacklogStore(router,{safeRoot,storageHandler});
+    require('./execution.cjs').register(router, safeRoot);
+    require('./turn-routes.cjs').register(router,safeRoot);
     register100logConnections(router, { pathsFor, load: legacyV2.load, save: legacyV2.save, storageHandler, typesafeUrl: UPSTREAM });
     require('./nanogpt-jev.cjs').register(router,{pathsFor,load:legacyV2.load,save:legacyV2.save,storageHandler});
     const getNanoEmbeddingKey=async request=>{
@@ -284,5 +287,5 @@ module.exports = {
     init,
     exit,
     _test: { recordId, validateSnapshot, restoreSnapshot, createSnapshot, listBackups },
-    info: { id: 'scene-reader-jev', name: 'Scene Reader Jev Relay', description: 'Forwards Scene Reader decisions to Jev and stores Scene Reader data under each SillyTavern user data directory.' },
+    info: { id: 'scene-reader-jev', name: '씬로그 서버 플러그인', description: '씬판독기와 백로그의 서버 연결 및 사용자별 저장소를 관리합니다.' },
 };

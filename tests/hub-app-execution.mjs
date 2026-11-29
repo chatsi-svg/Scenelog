@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {createAppExecution} from '../src/adapters/app-execution.js';
+import {createAppExecution} from './fixtures/legacy-app/app-execution.js';
 import {APP_PROTOCOL,APP_CAPABILITIES} from '../src/adapters/app-execution-protocol.js';
 import {HUB_VERSION} from '../src/version.js';
 import {randomUUID} from 'node:crypto';
-import {createAppJudge} from '../src/scene/app-judge.js';
+import {createAppJudge} from './fixtures/legacy-app/app-judge.js';
 function surface(){const data=new Map(),document=new EventTarget(),window=new EventTarget();document.visibilityState='visible';window.self=window;window.top=window;window.location={origin:'https://st.invalid',protocol:'https:'};window.crypto={randomUUID};window.localStorage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};return {window,document,data};}
 function harness(){const env=surface(),packets=[],events=[];let binding='source-a',applied=0,local=0,failSubmit=false,state='completed';
  env.window.SceneReaderExecutionBridge={request:async p=>{packets.push(p);if(p.method==='hello')return {protocol:APP_PROTOCOL,version:1,nonce:p.nonce,origin:p.origin,mainFrame:true,runtimeVersion:HUB_VERSION,scope:'account-a',capabilities:APP_CAPABILITIES};if(p.method==='submit'&&failSubmit)throw Error('PRIVATE');return {protocol:APP_PROTOCOL,version:1,scope:p.scope,jobId:p.jobId,binding:p.binding,state:p.method==='cancel'?'cancelled':p.method==='submit'?'accepted':state};}};

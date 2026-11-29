@@ -1,6 +1,6 @@
 {
-  "name": "scene-reader-jev-plugin",
-  "version": "0.10.8",
+  "name": "scenelog-server-plugin",
+  "version": "1.0.0",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -8,9 +8,24 @@
       "sha256": "1b4a812137143aaa8612c49a7477bbd4f21ad01a14331ef18fd2bdc37c909509"
     },
     {
+      "path": "100log-store.cjs",
+      "bytes": 6637,
+      "sha256": "a9d757bc07d9684597f65e727e6c6c51bcf1c4aaa3a5ccdc99a7328f8efcf77d"
+    },
+    {
+      "path": "execution.cjs",
+      "bytes": 3002,
+      "sha256": "2584e783c16148a2c475fa6fdb169056c2d43a555640eaa167858dca946b42fa"
+    },
+    {
       "path": "index.cjs",
-      "bytes": 20871,
-      "sha256": "2e2197aee8b57320f22cdf3167a7bf1d577e74069f239ff242f19decc46993ef"
+      "bytes": 21065,
+      "sha256": "7105435ca386136f7d4db7a81c19d3eba609fa4500b91015bf7554fd8edbac22"
+    },
+    {
+      "path": "install-worker.cjs",
+      "bytes": 1645,
+      "sha256": "0fb6b0dad2a38b74eff269d29a02108dfceb1165af9f96c7eea14df26b219840"
     },
     {
       "path": "nanogpt-jev.cjs",
@@ -19,8 +34,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 127,
-      "sha256": "e48fca2f2feaeacb58af3d4132c0da3da34564d4990d02095cd69b167e519081"
+      "bytes": 125,
+      "sha256": "3ead52cf9677493932f1fb9840b11ccd6f355b8c699e4befa6dd0c196d8a9976"
     },
     {
       "path": "retrieval/host.cjs",
@@ -46,6 +61,76 @@
       "path": "retrieval-cache.cjs",
       "bytes": 3847,
       "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
+    },
+    {
+      "path": "runtime/adapters/answer-value.js",
+      "bytes": 273,
+      "sha256": "1e726f4612213492e215b26113874c5f5c72d5fa71ab6569225d02013adc25e9"
+    },
+    {
+      "path": "runtime/adapters/jev-answer-normalizer.js",
+      "bytes": 1523,
+      "sha256": "0f14838ef98b92fc695468c898029ff0db72718be13a7aed7b75a33659c4a31e"
+    },
+    {
+      "path": "runtime/character/sexual-conduct.js",
+      "bytes": 14462,
+      "sha256": "c2ac4f0771b28888ad106b5ad033698eef6c9ea00b24af28f5b17ad0ec495118"
+    },
+    {
+      "path": "runtime/decision/answers.js",
+      "bytes": 3650,
+      "sha256": "3e568b3cd5a27ca6f06083ec7a04a7033b77756f1f2da1aedc3dea0768598c4b"
+    },
+    {
+      "path": "runtime/decision/classify.js",
+      "bytes": 1665,
+      "sha256": "3513af38e2c4e6f48e7c0532a212d1b813ce9bd387aa729882e0c96131d70c0b"
+    },
+    {
+      "path": "runtime/decision/opportunity-questions.js",
+      "bytes": 6865,
+      "sha256": "2ae5f076161a25ab5aef211b07f4c334f14a0c077fee54d9cce1ff53e78e62fb"
+    },
+    {
+      "path": "runtime/decision/policy.js",
+      "bytes": 7333,
+      "sha256": "3d6c150a4df7298339e0397c250f0cb79a0241eaa07f5e05d7bd23b805d9ae6f"
+    },
+    {
+      "path": "runtime/package.json",
+      "bytes": 18,
+      "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae"
+    },
+    {
+      "path": "runtime/scene/opportunity-policy.js",
+      "bytes": 6020,
+      "sha256": "0b8bf7455edb1ede46bb137282a49c61e27c44e0b607c983d58af3ccc8e19358"
+    },
+    {
+      "path": "runtime/vendor/100log/continuity-tools.js",
+      "bytes": 7419,
+      "sha256": "f3bc8c2967d009307f01a1f2f2dc3d49118a9b7c06d35625ba54b5bfa62fd15d"
+    },
+    {
+      "path": "runtime/vendor/100log/core.js",
+      "bytes": 28993,
+      "sha256": "35987f103535c317785de20e1042c9807977374843d60ec4135a26d8ea9a7f2d"
+    },
+    {
+      "path": "runtime/vendor/100log/memory-engine.js",
+      "bytes": 88049,
+      "sha256": "7041b75df302cc492a0acc43a255e197c85c3bd460a27370b963c5314b6644d5"
+    },
+    {
+      "path": "runtime/vendor/100log/retention.js",
+      "bytes": 7766,
+      "sha256": "656bb7ea501ede83feec2e5184509fba40a7429c0fa279a615e03182a89a7340"
+    },
+    {
+      "path": "runtime/vendor/100log/source-mutations.js",
+      "bytes": 6045,
+      "sha256": "170b1279f0dcfeddcc67647f0cfa35dc9d5f08822f81aab6d61ac625d7373c0f"
     },
     {
       "path": "storage/backup-archive.cjs",
@@ -186,6 +271,16 @@
       "path": "storage.cjs",
       "bytes": 6702,
       "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
+    },
+    {
+      "path": "turn-routes.cjs",
+      "bytes": 13849,
+      "sha256": "0cbcd7c40ff73e02c96822eaa76d20b99ee4999533c98b59d5bc008a3ac650aa"
+    },
+    {
+      "path": "turn-worker.cjs",
+      "bytes": 4238,
+      "sha256": "91488fe4c19f612ca0babccdd6f203ac02051ec7853e22a89a67028fde6ad2bf"
     },
     {
       "path": "vendor/character-core.mjs",

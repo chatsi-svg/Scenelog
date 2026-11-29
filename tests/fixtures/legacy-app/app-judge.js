@@ -1,8 +1,8 @@
-import {createAppExecution} from '../adapters/app-execution.js';
-import {appError} from '../adapters/app-execution-protocol.js';
-import {sha256Fallback} from '../shared/security.js';
-import {HUB_VERSION} from '../version.js';
-import {isMessageHidden} from '../context/visibility.js';
+import {createAppExecution} from './app-execution.js';
+import {appError} from '../../../src/adapters/app-execution-protocol.js';
+import {sha256Fallback} from '../../../src/shared/security.js';
+import {HUB_VERSION} from '../../../src/version.js';
+import {isMessageHidden} from '../../../src/context/visibility.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 export function createAppJudge(deps,{sourceRevisionKey,verifyAppliedJudgment}){
  async function snapshot(options={}){

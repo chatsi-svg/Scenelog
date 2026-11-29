@@ -1,3 +1,5 @@
+import {createServerTurns,turnSource} from '../adapters/server-turn.js';
+import {settleBundledBacklog,backlogTurnEnabled} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -47,11 +49,12 @@ import {MASCOT_ICON_URL} from '../ui/mascot.js';
 import {MEMORY_REFERENCE_ENABLED} from "../context/memory.js";
 import {createRepository} from '../storage/repository.js';
 import {createOutputLifecycle} from '../app/output-lifecycle.js';
+import {runPluginStage} from '../shared/plugin-stage.js';
 import {createSceneExecution} from '../scene/execution.js';
 import {createUiController} from '../ui/controller.js';
 import {migrateKnowledge, continuityView, assignContinuity} from "../continuity/state-adapter.js";
 import {readCharm, readCharacterLorebooks, mergeMemory, linkedCharacterBooks, memoryStatusText} from "../context/memory.js";
-import {FALLBACKS, applyPolicy, fixedDecision, applyCharacterPolicy, applyRecordRelevance} from "../decision/answers.js";
+import {FALLBACKS, fixedDecision} from "../decision/answers.js";
 import {createVectorRetrieval, RETRIEVAL_PROVIDERS} from '../retrieval/vectors.js';
 import {renderRetrievalProgress} from '../ui/embedding-maintenance.js';
 import {effectiveMap, overrideDecision, deriveDependentDecisions, coordinateDecisions, coordinateActionBudget} from '../scene/coordinator.js';
@@ -163,6 +166,7 @@ let {ownerUnlocked, ownerPrompt, getSavedKey, maskKey} = createOwnerStorage({
     get privateOwnerPrompt() { return runtime.privateOwnerPrompt; }, set privateOwnerPrompt(value) { runtime.privateOwnerPrompt = value; },
     get settings() { return runtime.settings; }, set settings(value) { runtime.settings = value; },
 });
+
 
 let {showActivity, updateActivity} = createActivity({
     get setTimeout() { return (...args) => setTimeout(...args); },
@@ -297,7 +301,6 @@ let {optionsHtml, createDialog, createWandEntry, createExtensionSettings, openSc
 });
 
 let {cachedJudgmentMatches, onLorebookUpdated, onBeforeGeneration, onChatChanged,prepareFallback} = createGenerationLifecycle({
-    get resumePostOutput(){return resumePostOutput;},
     get analysis() { return analysis; },
     checkVisibility:()=>visibility?.check(),
     isStorageBusy:()=>sharedStorage.isBusy(),
@@ -383,9 +386,9 @@ const seasonalDate=createSeasonalDate({
     save:formats=>saveGlobal('seasonalDateFormats',formats),report:(...args)=>noteDiagnostic(...args),
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
+const serverTurns=createServerTurns({context:getContext,enabled:()=>Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
+    notice:text=>notifySceneReaderToast(window,'info',text,'씬로그')});
 let {init} = createStartup({
-    get initPostOutput(){return initPostOutput;},
-    get resumePostOutput(){return resumePostOutput;},
     get analysis() { return analysis; },
     initVisibility:()=>{void visibility.check({notify:false});visibilityAdapter.init();seasonalDate.init(eventSource,event_types);},
     get hub() { return hub; },
@@ -425,7 +428,7 @@ let {init} = createStartup({
     get macroAvailable() { return runtime.macroAvailable; }, set macroAvailable(value) { runtime.macroAvailable = value; },
     get noteDiagnostic() { return noteDiagnostic; },
     get onAssistantOutputChanged() { return onAssistantOutputChanged; },
-    get onBeforeGeneration() { return onBeforeGeneration; },
+    get onBeforeGeneration() { return (...args)=>serverTurns.handles(...args) ? undefined : onBeforeGeneration(...args); },
     get onCharacterMessageReceived() { return onCharacterMessageReceived; },
     get onChatChanged() { return onChatChanged; },
     get onLorebookUpdated() { return onLorebookUpdated; },
@@ -668,7 +671,7 @@ let {emotionStorage, sharedStorage, companionStorage, storagePost, loadReasonerP
 
 
 
-let {initPostOutput,resumePostOutput,onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAssistantOutputChanged, applyStoredInjection, clearInjection, waitForOutputChanges} = createOutputLifecycle({
+let {onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAssistantOutputChanged, applyStoredInjection, clearInjection, waitForOutputChanges} = createOutputLifecycle({
     get loadStateHistory(){return loadStateHistory;},
     get emotionStorage(){return emotionStorage;},
     placement,
@@ -726,7 +729,8 @@ let {initPostOutput,resumePostOutput,onCharacterMessageReceived, onUserMessageSe
     get window() { return window; },
 });
 
-let {resumeAppJudgment, judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
+let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
+    classifyAnswers: (input, signal) => runPluginStage('scene-decisions', input, getRequestHeaders(), signal),
     get emotionStorage(){return emotionStorage;},
     seasonalDate,
     checkVisibility:()=>visibility?.check(),
@@ -740,7 +744,6 @@ let {resumeAppJudgment, judgmentFailureState, sourceRevisionKey, stagedRecord, s
     get vectorRetrieval() { return vectorRetrieval; },
     get addCharacterNeedsQuestions() { return addCharacterNeedsQuestions; },
     get characterCategoryHints() { return characterCategoryHints; },
-    get applyRecordRelevance() { return applyRecordRelevance; },
     get CHARACTER_LIVE_SYSTEM() { return CHARACTER_LIVE_SYSTEM; },
     get FALLBACKS() { return FALLBACKS; },
     get JEV_MODEL() { return jevConnection(runtime.settings).model; },
@@ -748,9 +751,7 @@ let {resumeAppJudgment, judgmentFailureState, sourceRevisionKey, stagedRecord, s
     get StaleRunError() { return StaleRunError; },
     get actionPlanSummary() { return actionPlanSummary; },
 
-    get applyCharacterPolicy() { return applyCharacterPolicy; },
 
-    get applyPolicy() { return applyPolicy; },
     get applyStoredInjection() { return applyStoredInjection; },
     get activeInjectionPayload() { return runtime.activeInjectionPayload; },
     get assignContinuity() { return assignContinuity; },
@@ -992,7 +993,7 @@ hub.commands.register('judge',options=>{presetRequest.preview.clear();return run
 const traceView=createTraceView({hub,document,clearDiagnostics,notify:message=>notifySceneReaderToast(window,'info',message,'씬판독기'),judgmentFailureState,getSettings:()=>runtime.settings,isDeveloperMode:()=>ownerUnlocked(),copyText:value=>copyText(value)});
 const currentStatusView=createCurrentStatusView({hub,document,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled && runtime.settings?.continuityEnabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
 let startupPromise;
-installGenerationInterceptor({window,prepareFallback,ready:()=>startupPromise||Promise.resolve()});
+installGenerationInterceptor({window,prepareFallback,serverTurns,ready:()=>startupPromise||Promise.resolve()});
 const vaultNotice=message=>notifySceneReaderToast(window,'info',message,'씬판독기',{timeOut:1800});
 const vaultLauncher=createVaultLauncher({document,window,notify:vaultNotice});
 const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getContext,record,chatKey:stateChatKey,
@@ -1000,8 +1001,22 @@ const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getC
     hydrate:async()=>{runtime.chatReadyKey='';if(await hydrateServerState())runtime.chatReadyKey=stateChatKey();else throw new Error('저장 상태를 다시 불러오지 못했습니다. 원본 복구나 백업 복원을 사용해 주세요.');},
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
 window.SceneReaderHub=Object.freeze({companionStorage,diagnostics:()=>hub.snapshot(),canUseKnowledgeVault:vaultLauncher.canUse,openKnowledgeVault:vaultLauncher.open});
+if (window.__sceneLogWorker) {
+    window.sceneLogWorkerApi={
+        appReady:false,
+        ready:()=>startupPromise,
+        source:()=>turnSource(getContext().chat),
+        async settle(){
+            await waitForOutputChanges();
+            await Promise.all([...runtime.pendingProfileStateRequests.values()]);
+            await analysis?.completion;
+            await settleBundledBacklog();
+        },
+    };
+}
+if(window.__sceneLogWorker)eventSource.on(event_types.APP_READY,()=>{window.sceneLogWorkerApi.appReady=true;});
 jQuery(() => void (startupPromise=init().then(()=>{
-    void resumeAppJudgment();
+    void serverTurns.init();
     sharedStorageUi.watchDeletions(eventSource,event_types);
     registerSlashCommands({getContext,hub,document,openSceneReader,saveGlobal,setFormValues,invalidateReasonerJobs,clearInjection,updateStatus,diagnosticSnapshot,noteDiagnostic,get settings(){return runtime.settings;}});
 })).catch((error) => {

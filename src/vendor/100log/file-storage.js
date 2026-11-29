@@ -1,6 +1,4 @@
-// SillyTavern's authenticated, per-user files directory. No RP data in settings.json.
-export const FILE_NAME = '100log-data-v1.json';
-export const FILE_URL = `/user/files/${FILE_NAME}`;
+const STORE = '/api/plugins/scene-reader-jev/100log/store';
 const clone = value => JSON.parse(JSON.stringify(value));
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const serial = value => JSON.stringify(value);
@@ -18,12 +16,7 @@ function replace(target, source) {
         else Object.defineProperty(target, key, { value: clone(value), enumerable: true, writable: true, configurable: true });
     }
 }
-function base64(text) {
-    const bytes = new TextEncoder().encode(text);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return btoa(binary);
-}
+
 
 export function createFileStorage({ request = fetch, headers = () => ({}), compact = () => {}, prepare = async () => {}, changed = () => {}, wasMigrated = () => false, markMigrated = () => {} } = {}) {
     let data = null, baseline = '', revision = null, tail = Promise.resolve(), failure = null, unverified = null;
@@ -35,12 +28,11 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
         finally { clearTimeout(timer); }
     }
     async function read() {
-        const response = await timedRequest(`${FILE_URL}?t=${Date.now()}`, { cache: 'no-store', credentials: 'same-origin' });
-        if (response.status === 404) return null;
+        const response = await timedRequest(STORE + '/read', {method:'POST', headers:headers(), body:'{}', credentials:'same-origin'});
         if (!response.ok) throw Object.assign(fail('read_failed'), { status: response.status });
         let body;
         try { body = await response.json(); } catch { throw fail('invalid_file'); }
-        return decode(body);
+        return body === null ? null : decode(body);
     }
     async function write(candidate, expected) {
         // Never silently overwrite a revision from a different browser/device.
@@ -54,8 +46,9 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
         const envelope = { format: '100LOG', schema: 1,
             revision: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, data: candidate };
         unverified = envelope;
-        const response = await timedRequest('/api/files/upload', { method: 'POST', credentials: 'same-origin', headers: headers(),
-            body: JSON.stringify({ name: FILE_NAME, data: base64(serial(envelope)) }) });
+        const response = await timedRequest(STORE + '/write', { method: 'POST', credentials: 'same-origin', headers: headers(),
+            body: JSON.stringify({expected, document:envelope}) });
+        if (response.status === 409) throw fail('conflict');
         if (!response.ok) throw Object.assign(fail('write_failed'), { status: response.status });
         // A 200 alone is not a completed migration. Verify the actual stored bytes/data.
         const verified = await read();

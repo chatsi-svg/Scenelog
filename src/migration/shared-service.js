@@ -109,6 +109,15 @@ export function createSharedService(deps,router) {
             if(baseline.ownerRef!==ownerRef(chatKey))throw fail('SHARED_OWNER_MISMATCH','같은 캐릭터의 이야기만 연결할 수 있습니다.');
             const inheritedPreferences=await preferencesForConnection({mode,story:selected,baseline,currentRecord:deps.record(),catalog:await catalog(ownerRef(chatKey),true),post:rawPost,signal});assert();
             const operationId=digest([chatRef(chatKey),storylineId,mode,selected.revision]);
+            const targetRoom=String(deps.getContext().chatId);
+            let backlogChoice;
+            if (!deps.getContext().groupId) {
+                if(globalThis.hundredlogGenerationInterceptor)throw fail('BACKLOG_STANDALONE_ACTIVE','이야기 연결에는 씬로그 내장 백로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
+                const rooms=(await catalog(ownerRef(chatKey),true)).rooms;
+                const sourceKey=rooms.find(room=>room.chatRef===selected.activeChatRef)?.chatKey;
+                if(mode==='continue' && !sourceKey)throw fail('BACKLOG_SOURCE_MISSING','이어받을 백로그 방을 찾지 못했습니다.');
+                backlogChoice={operationId,mode,targetRoom,sourceRoom:mode==='continue'?sourceKey.slice(sourceKey.indexOf('|chat:')+6):targetRoom};
+            }
             const backupId=await backup(operationId,signal);assert();
             const view=router.views.get(chatKey);
             const originalRef=view?.original || await original(chatKey,operationId,signal);
@@ -140,7 +149,7 @@ export function createSharedService(deps,router) {
             const record=resetRuntime({preferences:inheritedPreferences});
             const local=localCompanions(view?.record || view?.legacy?.chat || deps.record());
             if(Object.keys(local).length)record.companionStores=local;
-            const link={schemaVersion:1,chatRef:chatRef(chatKey),ownerRef:ownerRef(chatKey),storylineId:story.id,baselineId:baseline.id,baselineRevision:baseline.revision,checkpointId:story.headCheckpointId,entryCheckpointId:story.headCheckpointId,epoch:story.pendingHandoff?.epoch || story.epoch,handoffOperation:mode==='continue'?operationId:null,summary:String(summary).slice(0,1800),mode};
+            const link={schemaVersion:1,chatRef:chatRef(chatKey),ownerRef:ownerRef(chatKey),storylineId:story.id,baselineId:baseline.id,baselineRevision:baseline.revision,checkpointId:story.headCheckpointId,entryCheckpointId:story.headCheckpointId,...(backlogChoice?{backlogChoice}:{}),epoch:story.pendingHandoff?.epoch || story.epoch,handoffOperation:mode==='continue'?operationId:null,summary:String(summary).slice(0,1800),mode};
             await register(story,chatKey,mode==='new'?'새 이야기':deps.getContext().chatId,false);assert();
             try{await activate({chatKey,link,originalRef,record,state});}
             catch(error){

@@ -27,6 +27,11 @@ Object.defineProperty(services,'clearStateHistory',{configurable:true,get:()=>cl
 const {storagePost:rawStoragePost} = createStorageHttp(selectCapabilities(services,["noteDiagnostic","STORAGE_API_URL","fetch","getRequestHeaders","pluginError","serverStoreAvailable"]));
 const sharedDeps=selectCapabilities(services,['noteDiagnostic','stateChatKey','getContext','queueWrite','window','chatRecords','stableFingerprint']);
 sharedDeps.post=rawStoragePost;
+sharedDeps.connectBacklogStory=async choice=>{
+    if (globalThis.hundredlogGenerationInterceptor) throw new Error('이야기 연결에는 씬로그 내장 백로그가 필요해요. 별도 100LOG를 끄고 다시 열어 주세요.');
+    const {connectBacklogStory}=await import('../vendor/100log/index.js');
+    await connectBacklogStory(choice);
+};
 const sharedRouter=createSharedRouter(sharedDeps);
 const sharedService=createSharedService(selectCapabilities(services,['noteDiagnostic','stateChatKey','getContext','chatReadyKey','record','characterStore','selectedWorld','loadCustomWorlds','stableFingerprint','clearInjection','invalidateReasonerJobs','isStorageActionBlocked']),sharedRouter);
 const sharedStorage={...sharedService,subscribe:sharedRouter.subscribe,metadata:sharedRouter.metadata};

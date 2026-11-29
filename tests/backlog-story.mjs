@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyStoryChoice, selectedMemoryStore} from '../src/vendor/100log/memory-scope.js';
+import {compactConfig} from '../src/vendor/100log/retention.js';
+test('continue preserves story knowledge independently of room progress, proposals and caches survive normal save',()=>{
+    const root={uuid:'char',facts:[{id:'fact',text:'약속',origin:'manual'}],candidates:[{id:'pending',text:'미확인'}],nameAliases:{A:'B'},rejectedMemories:[{text:'제외'}],chats:{A:{extractionCursor:42,autoMemory:{cursor:42,journal:[]},lastReview:{},lastInjection:'A의 주입'}},embeddingIndex:{entries:{fact:{vector:[1]}}}};
+    const choice={operationId:'move',mode:'continue',targetRoom:'B',sourceRoom:'A'};
+    applyStoryChoice(root,choice,{chatId:'B'});
+    compactConfig({characterStores:{char:root}});
+    const next=selectedMemoryStore(root,'B');
+    assert.equal(next.facts.length,1);
+    for(const key of ['candidates','nameAliases','rejectedMemories','embeddingIndex'])assert.deepEqual(next[key],root[key]);
+    assert.equal(next.chats.B.extractionCursor,0);
+    assert.equal(next.chats.B.lastInjection,undefined);
+    next.facts[0].text='changed';
+    assert.equal(root.facts[0].text,'약속');
+    assert.equal(root.chats.A.extractionCursor,42);
+    assert.equal(applyStoryChoice(root,choice,{chatId:'B'}),false);
+    applyStoryChoice(root,{...choice,operationId:'new',mode:'new',targetRoom:'C'},{chatId:'C'});
+    assert.deepEqual(selectedMemoryStore(root,'C').facts,[]);
+    applyStoryChoice(root,{...choice,operationId:'branch',mode:'branch',targetRoom:'D'},{chatId:'D',chatMetadata:{main_chat:'A'}});
+    assert.deepEqual(selectedMemoryStore(root,'D').facts,[]);
+    assert.equal(selectedMemoryStore(root,'D').chats.D.extractionCursor,0);
+});

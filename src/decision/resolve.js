@@ -1,36 +1,24 @@
 import {fixedDecision} from './answers.js';
 import {observeProgress, progressVerification} from '../scene/progress-tracking.js';
-import {opportunityDetail, resolveOpportunities} from '../scene/opportunity-policy.js';
+import {resolveOpportunities} from '../scene/opportunity-policy.js';
 import {opportunitySummary, reportOpportunities} from '../debug/opportunity-events.js';
 import {archiveCurrentEvent} from '../scene/state-effects.js';
 import {drawDiagnostics} from './draw-diagnostics.js';
 import {selectTurnContinuity} from '../continuity/turn-context.js';
 import {resolveCharacterPresence} from '../character/presence.js';
 import {applyAppearanceOffer} from "../scene/appearance.js";
-import {applySexualChoice} from "../character/sexual-conduct.js";
+import {classifyAnswers} from './classify.js';
 import {resolveCastBindings,castSummary} from '../scene/cast-binding.js';
 
 import {resolveStoryDirection} from '../world/story-direction.js';
 
 export function createDecisionResolution(deps) {
 async function resolveDecision(run,frame) {
-(frame.details = {});
-        for (const key of Object.keys(frame.questions)) {
-            const choices = Object.keys(frame.questions[key]?.criteria || {});
-            frame.details[key] = key==='story_element'
-                ? {...fixedDecision(choices.includes(frame.data.answers[key]?.choice)?frame.data.answers[key].choice:'none'),policy:'routing',fixed:false,fallbackApplied:!choices.includes(frame.data.answers[key]?.choice),rule:'전개 방향 선택 · 추가 확신도 탈락 없음'}
-                : key.startsWith('event_cast_')
-                ? {...fixedDecision(choices.includes(frame.data.answers[key]?.choice)?frame.data.answers[key].choice:'invalid_selection'),policy:'routing',fixed:false,fallbackApplied:!choices.includes(frame.data.answers[key]?.choice),rule:'사건 담당 인물·행동 선택 · 추가 확신도 탈락 없음'}
-                : key.endsWith('_opportunity')
-                ? opportunityDetail(frame.data.answers[key],frame.opportunityOffers?.[key.split('_')[0]])
-                : key.startsWith('sexual_')
-                ? applySexualChoice(frame.data.answers[key], choices)
-                : frame.questions[key]?.type === 'noul' && /^character_\d+_record_\d+$/.test(key)
-                ? deps.applyRecordRelevance(frame.data.answers[key])
-                : key.startsWith('character_') || key === 'npc_identity_route'
-                ? deps.applyCharacterPolicy(key, frame.data.answers[key], frame.prefs.judgmentStyle, choices)
-                : deps.applyPolicy(key, frame.data.answers[key], frame.prefs.judgmentStyle, choices);
-        }
+        frame.details = await (deps.classifyAnswers || classifyAnswers)({
+            questions: frame.questions, answers: frame.data.answers,
+            judgmentStyle: frame.prefs.judgmentStyle, offers: frame.opportunityOffers,
+        }, run.controller.signal);
+        run.assert();
         resolveCharacterPresence(frame.liveCharacters,frame.details,frame.data.answers,frame.sceneGate?.participationObservations||{});
         (frame.decisions = deps.effectiveMap(frame.details));
         frame.progressStatus=observeProgress(frame.rec,frame.progressComparison,frame.decisions.progress_need,deps.getContext().chat);

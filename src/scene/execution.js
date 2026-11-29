@@ -8,16 +8,17 @@ import {createContextStage} from '../context/prepare.js';
 import {createGateStage} from './gate-stage.js';
 import {createDecisionPreparation} from '../decision/prepare.js';
 import {createDecisionRequest} from '../decision/request.js';
+import {classifyAnswers} from '../decision/classify.js';
 import {createDecisionResolution} from '../decision/resolve.js';
 import {createInjectionPreparation} from '../injection/prepare.js';
 import {createJudgmentCommit} from '../storage/judgment.js';
 import {selectCapabilities} from '../shared/capabilities.js';
-import {createAppJudge} from './app-judge.js';
 
 export function createSceneExecution(deps,{headless=false}={}) {
  const failureStop=createFailureStop({onChange:()=>deps.hub.report('lifecycle','LAST_FAILURE_CHANGED',{needsAttention:Boolean(failureStop.snapshot()),automaticBlocked:false})});
  const judgmentFailureState=()=>failureStop.snapshot();
  const services=Object.create(deps);
+ if(headless)Object.defineProperty(services,"classifyAnswers",{value:classifyAnswers});
 const {sourceRevisionKey,stagedRecord}=createSourceRevision(selectCapabilities(services,["noteDiagnostic","seasonalDate","characterStore","getContext","linkedCharacterBooks","lorebookRevisions","settings","stableFingerprint","worldInfoModule","window"]));
 const {verifyAppliedJudgment}=createInjectionVerification(selectCapabilities(services,["activeInjectionPayload","noteDiagnostic","record","storagePost","storageVersion"]));
 const {sourceUserRpForOutput}=createContinuityRuntime(selectCapabilities(services,["getContext"]));
@@ -26,11 +27,10 @@ const {prepareContext}=createContextStage(selectCapabilities(services,["emotionS
 const {prepareGate}=createGateStage(selectCapabilities(services,["emotionStorage","seasonalDate","pendingGenerationType","settings","JEV_MODEL","STATE_HISTORY_LIMIT","StaleRunError","addCharacterNeedsQuestions","applyStoredInjection","buildPausedInjection","callJev","characterStore","chatRecords","currentInputKey","document","getContext","judgeCompletionPromise","judgeInFlight","latestStateForChat","memoryStatusText","noteDiagnostic","ownerPrompt","persistChat","queueWrite","recentContext","record","renderAll","resolveJudgeCompletion","selectActiveEntries","selectedWorld","setBusy","sourceRevisionKey","stableFingerprint","storagePost","storageVersion","updateActivity","updateStatus","vectorRetrieval","verifyAppliedJudgment","window"]));
 const {prepareQuestions}=createDecisionPreparation(selectCapabilities(services,["pendingGenerationType","noteDiagnostic","CHARACTER_LIVE_SYSTEM","buildCharacterTurnQuestions","buildLiveCharacterPlan","buildQuestions","buildVerificationQuestions","characterCategoryHints","characterStore","continuityView","getContext","isFranchiseWorld","judgeCompletionPromise","judgeInFlight","resolveJudgeCompletion","selectActiveEntries","setBusy","settings","stableFingerprint","updateActivity","updateStatus","vectorRetrieval","window"]));
 const {requestDecision}=createDecisionRequest(selectCapabilities(services,["JEV_MODEL","StaleRunError","callJev","characterStore","currentInputKey","noteDiagnostic","recentContext","record","selectedWorld","settings","sourceRevisionKey","sourceUserRpForOutput","updateActivity","updateStatus","window"]));
-const {resolveDecision}=createDecisionResolution(selectCapabilities(services,["noteDiagnostic","actionPlanSummary","applyCharacterPolicy","applyPolicy","applyRecordRelevance","commitObservedState","commitPriorVerification","continuityView","getContext","settings","stableFingerprint","coordinateActionBudget","coordinateDecisions","deriveDependentDecisions","effectiveMap","nextDeferredRoutes","overrideDecision","prepareProfiles","registerSceneOpportunity","reversibleStateSnapshot","selectActionPlan","stagedRecord"]));
+const {resolveDecision}=createDecisionResolution(selectCapabilities(services,["noteDiagnostic","actionPlanSummary","classifyAnswers","commitObservedState","commitPriorVerification","continuityView","getContext","settings","stableFingerprint","coordinateActionBudget","coordinateDecisions","deriveDependentDecisions","effectiveMap","nextDeferredRoutes","overrideDecision","prepareProfiles","registerSceneOpportunity","reversibleStateSnapshot","selectActionPlan","stagedRecord"]));
 const {prepareInjection}=createInjectionPreparation(selectCapabilities(services,["noteDiagnostic","JEV_MODEL","actionPlanSummary","buildCharacterInjection","buildContinuityInjection","buildInjection","characterStore","continuityView","fixedDecision","getContext","isVisibleRoleplayMessage","ownerPrompt","pendingPlanEffects","resolveLiveCharacterPlan","reversibleStateSnapshot","settings","stableFingerprint"]));
 const {commitJudgment}=createJudgmentCommit(selectCapabilities(services,["emotionStorage","STATE_HISTORY_LIMIT","StaleRunError","applyStoredInjection","chatRecords","noteDiagnostic","persistChat","queueWrite","renderAll","saveStateHistory","stateHistoryCache","storagePost","storageVersion","updateActivity","updateStatus","verifyAppliedJudgment","window"]));
  Object.assign(services,{sourceRevisionKey,stagedRecord,verifyAppliedJudgment,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification});
- const appJudge=headless?null:createAppJudge(deps,{sourceRevisionKey,verifyAppliedJudgment});
 function releaseBusy(run) {
  for(const resolve of [run.resolveGate,run.resolveDecision].filter(Boolean)) {
   resolve();
@@ -45,7 +45,7 @@ async function runJudge(options={}) {
  return deps.hub.run({key,inputKey,trigger:options.trigger||'manual'},async run=>{
   run.controller.signal.addEventListener('abort',()=>releaseBusy(run),{once:true});
   deps.noteDiagnostic?.('judge_started',{runKey:key,inputKey,force:Boolean(options.force)});
-  try {const execute=()=>executeJudge(run,{...options,recoveryAttempt:Boolean(stopped && options.force)});const result=appJudge?await appJudge.run(options,run.controller.signal,execute):await execute();if(run.timeout)throw run.timeout;if(result)failureStop.recovered();deps.noteDiagnostic?.(result?'judge_finished':'judge_skipped',{runKey:key,inputKey});return result;}
+  try {const result=await executeJudge(run,{...options,recoveryAttempt:Boolean(stopped && options.force)});if(run.timeout)throw run.timeout;if(result)failureStop.recovered();deps.noteDiagnostic?.(result?'judge_finished':'judge_skipped',{runKey:key,inputKey});return result;}
   catch(error){if(!run.owns()||(!run.timeout&&(error instanceof deps.StaleRunError||!run.valid()))){deps.noteDiagnostic?.('judge_cancelled',{runKey:key,inputKey});return null;}deps.noteDiagnostic?.('judge_failed',{runKey:key,inputKey,error:String(error.message||error)});if(!error.activityReported){await deps.clearInjection({chatKey:run.identity,owns:run.owns});if(!run.owns())return null;deps.updateActivity('판독 실패 · '+error.message,{error:true});error.activityReported=true;}throw run.timeout||error;}
  });
 }
@@ -68,5 +68,5 @@ const executeJudge=createPipeline({stages:[{stage:'context',module:'src/context/
  },
  finalize:releaseBusy
 });
-return {resumeAppJudgment:appJudge?.resume||(()=>{}),judgmentFailureState,sourceRevisionKey,stagedRecord,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification,runJudge,executeJudge};
+return {judgmentFailureState,sourceRevisionKey,stagedRecord,sourceUserRpForOutput,registerSceneOpportunity,commitPriorVerification,runJudge,executeJudge};
 }

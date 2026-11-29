@@ -25,7 +25,19 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
     const panel=page.locator('#sr-current-status-panel');
     const continuity=panel.locator('[data-status-id="continuity"]');
     const delivery=panel.locator('[data-status-id="delivery"]');
-    assert.equal(await panel.locator('.sr-status-row').count(),2,'only injection and continuity normal status rows');
+    assert.equal(await panel.locator('.sr-status-row').count(),3,'injection, continuity and backlog status rows');
+    const activity = panel.locator('[data-status-id="backlog"] small');
+    await page.evaluate(() => {
+        const node = document.createElement('span');
+        node.id = 'hundredlog-activity';
+        node.textContent = '5개 답변 분석 · 1개 종료';
+        document.body.append(node);
+    });
+    await page.waitForFunction(() => document.querySelector('[data-status-id="backlog"] small')?.textContent === '5개 답변 분석 · 1개 종료');
+    await page.evaluate(() => document.getElementById('hundredlog-activity').textContent = '2개 답변 분석');
+    await page.waitForFunction(() => document.querySelector('[data-status-id="backlog"] small')?.textContent === '2개 답변 분석');
+    assert.ok(await activity.isVisible());
+    await page.evaluate(() => document.getElementById('hundredlog-activity').remove());
     assert.match(await continuity.textContent(),/실행 전/);assert.match(await delivery.textContent(),/확인 전/);
     assert.doesNotMatch(await panel.textContent(),/연결모델 요청|감정 수집|2\/3|미확인 \/ 미사용|실행·요청 포함 확인 완료/);
     await page.evaluate(()=>statusFixture.emit({stage:'analysis_started',continuityIncluded:true}));
@@ -81,7 +93,7 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
     assert.equal(await page.locator('#sr-current-status').getAttribute('data-tone'),'success');
     await page.locator('#sr-current-status').click();
     assert.match(await delivery.textContent(),/확인됨/);assert.match(await continuity.textContent(),/실행 전/);
-    assert.equal(await panel.locator('.sr-status-row').count(),2);
+    assert.equal(await panel.locator('.sr-status-row').count(),3);
     await page.locator('#sr-current-status').click();
     assert.match(await page.locator('#scene-reader-quick-button img').getAttribute('src'),/mascot-face\.webp$/);
     await page.evaluate(()=>statusFixture.scope('different-room'));

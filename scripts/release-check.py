@@ -17,7 +17,10 @@ for relative, expected in provenance['sharedPluginFiles'].items():
     assert hashlib.sha256((root/relative).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected, relative
 assert hashlib.sha256((root/'server-plugin/vendor/character-core.mjs').read_bytes()).hexdigest() == lock['sha256']
 assert set(provenance['sharedPluginFiles']) == {str(file.relative_to(root)).replace('\\', '/') for file in (root/'server-plugin').rglob('*') if file.is_file()}
-plugin_zip = root/'downloads'/f"scene-reader-jev-plugin-v{plugin['version']}.zip"
+for module in (root/'server-plugin/runtime').rglob('*.js'):
+    original = root/'src'/module.relative_to(root/'server-plugin/runtime')
+    assert original.read_text(encoding='utf-8') == module.read_text(encoding='utf-8'), module
+plugin_zip = root/'downloads'/f"scenelog-server-plugin-v{plugin['version']}.zip"
 updater_manifest = json.loads((root/'downloads/plugin-manifest.json').read_text(encoding='utf-8'))
 assert updater_manifest['version'] == plugin['version']
 assert updater_manifest['name'] == plugin['name']

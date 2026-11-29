@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {createOutputEvents as beforeBridge} from './fixtures/output-before-app.mjs';
 import {createOutputEvents} from '../src/lifecycle/output.js';
-import {createDeferredPostOutputBridge} from '../src/adapters/deferred-post-output.js';
 import {collectMainOutputState} from '../src/character/state-main-output.js';
 import {latestStateForChat,storeStateEvent} from '../src/character/state-contract.js';
 import {messageSnapshot} from '../src/context/message-identity.js';
@@ -20,8 +19,8 @@ async function run(factory,{profile,independent,mode,paused,cache}){
   emotionStorage:{state:()=>independent?emotion:record,enabled:()=>independent,save:async()=>events.push('emotion-save')},
   scheduleProfileStateCollection:()=>{events.push('profile');return profileTask;},persistChat:async()=>events.push('session-save'),renderAll:()=>{},noteDiagnostic:()=>{},updateStatus:()=>{},updateActivity:()=>{},clearInjection:async()=>events.push('clear'),
   analysis:{cancellationToken:0,observe:async()=>events.push('continuity-register'),queue:()=>{throw Error('Browser must not wait for full collection');}}};
- const bridge=createDeferredPostOutputBridge(deps);bridge.init();assert.equal(bridge.resume(),undefined);
- let timer;try{await Promise.race([factory(deps,{claimOutput:bridge.claim}).onCharacterMessageReceived(1),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Unmodified browser path waited for a detached task')),1000);})]);}finally{clearTimeout(timer);}
+ Object.defineProperty(window,'SceneReaderExecutionBridge',{get(){throw Error('SceneLog accessed retired app bridge');}});
+ let timer;try{await Promise.race([factory(deps).onCharacterMessageReceived(1),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Unmodified browser path waited for a detached task')),1000);})]);}finally{clearTimeout(timer);}
  assert.equal(cacheReads,0);assert.equal(listeners,0);
  return JSON.parse(JSON.stringify({context,record,emotion,events,pendingGenerationType:deps.pendingGenerationType,generationMode:deps.generationMode,cycle:deps.activeGenerationCycle}));
 }

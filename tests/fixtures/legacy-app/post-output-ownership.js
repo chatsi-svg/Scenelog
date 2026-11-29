@@ -1,7 +1,7 @@
-import {APP_PROTOCOL,supportedApp} from './app-execution-protocol.js';
-import {withRequestLifetime} from './request-lifetime.js';
-import {HUB_VERSION} from '../version.js';
-import {outputHash,postOutputError as fail} from '../headless/post-output-contract.js';
+import {APP_PROTOCOL,supportedApp} from '../../../src/adapters/app-execution-protocol.js';
+import {withRequestLifetime} from '../../../src/adapters/request-lifetime.js';
+import {HUB_VERSION} from '../../../src/version.js';
+import {outputHash,postOutputError as fail} from '../../../src/headless/post-output-contract.js';
 
 export const POST_OUTPUT_CAPABILITIES=['post-output-runtime-v1','post-output-ownership-v1','completed-output-source-v1'];
 // Claim BEFORE either collector starts. A lost reply is uncertainty, not consent

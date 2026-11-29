@@ -1,4 +1,5 @@
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
+import executionPlugin from '../server-plugin/execution.cjs';
 import {checkCompactContinuity} from './browser-compact-continuity.mjs';
 import {checkSeasonal} from './browser-seasonal.mjs';
 import {checkBehaviorToggle} from './browser-behavior-toggle.mjs';
@@ -40,6 +41,9 @@ const wadeEntry={...store.characters.npcs[0],kind:'npc',npcRole:'mixed'};
 store.characters.npcs[0]={...wadeEntry,recordBank:createRecordBank({entity_type:'npc',entity_name:'Wade',intimacy_reference:{text:'Wade keeps intimate wishes private unless he chooses to disclose them.',source_ids:['S001']},records:[{type:'relationship',target:'son',when:['family matters'],rule:'Wade tends to control his son on family matters.',modality:'tendency',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]},wadeEntry,'browser-records')};
 let nativePresets=null;
 const requests=[];
+const executionRoutes = new Map();
+executionPlugin.register({post: (path, handler) => executionRoutes.set('/api/plugins/scene-reader-jev' + path, handler)}, () => 'test');
+
 const vectorCollections=new Map(), retrievalSecrets={};
 let failCharacterWrite=false;
 let failWorldWrite=false;
@@ -86,8 +90,8 @@ window.eventSource={on(name,fn){if(!listeners.has(name))listeners.set(name,[]);l
 Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY'}});
 </script><script type="module" src="${prefix}index.js"></script></html>`;
 const server=http.createServer(async(req,res)=>{try{
-    if(req.url.startsWith('/user/files/100log-data-v1.json')){res.statusCode=backlogFile?200:404;res.end(backlogFile);return;}
-    if(req.url==='/api/files/upload'){let raw='';for await(const part of req)raw+=part;backlogFile=Buffer.from(JSON.parse(raw).data,'base64').toString();res.end('{}');return;}
+    if(req.url==='/api/plugins/scene-reader-jev/100log/store/read'){res.end(JSON.stringify(backlogFile??null));return;}
+    if(req.url==='/api/plugins/scene-reader-jev/100log/store/write'){let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);if(body.expected!==(backlogFile?.revision??null)){res.statusCode=409;}else{backlogFile=body.document;}res.end('{}');return;}
     if(req.url==='/favicon.ico'){res.statusCode=204;res.end();return;}
     if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(host.replace('/*NATIVE_PRESET_CACHE*/null',JSON.stringify(nativePresets)));return;}
     if(req.url==='/script.js'){res.setHeader('Content-Type','application/javascript');res.end(await readFile(new URL('./fixtures/browser-host.mjs',import.meta.url),'utf8'));return;}
@@ -120,7 +124,11 @@ const server=http.createServer(async(req,res)=>{try{
     if(req.url.startsWith('/api/plugins/scene-reader-jev/')){
         let raw='';for await(const part of req)raw+=part;const body=raw?JSON.parse(raw):{};requests.push({url:req.url,body});
         res.setHeader('Content-Type','application/json');let result={ok:true};
-        if(req.url.endsWith('/storage/retrieval/nanogpt/key-status'))result={ok:true,saved:Boolean(retrievalSecrets.scene_reader_nanogpt_key)};
+        if(executionRoutes.has(req.url)) {
+            await executionRoutes.get(req.url)({body}, {json(value){res.end(JSON.stringify(value));}, status(code){res.statusCode=code;return this;}});
+            return;
+        }
+        else if(req.url.endsWith('/storage/retrieval/nanogpt/key-status'))result={ok:true,saved:Boolean(retrievalSecrets.scene_reader_nanogpt_key)};
         else if(req.url.endsWith('/storage/retrieval/nanogpt/key')){retrievalSecrets.scene_reader_nanogpt_key=body.key;result={ok:true};}
         else if(req.url.endsWith('/bootstrap'))result={...store,ok:true,storageVersion:3,migrated:true,keyStatus:'저장됨 ····mock',backups:[]};
         else if(req.url.endsWith('/key'))result={ok:true,keyStatus:body.key?'저장됨 ····mock':'저장된 키 없음'};
@@ -164,11 +172,42 @@ try{
         await toggle.waitFor({timeout:8000});
         const next=!(await toggle.isChecked());
         await toggle.setChecked(next);
-        await page.waitForFunction(async expected=>(await (await fetch('/user/files/100log-data-v1.json')).json()).data.autoMemory===expected,next);
+        await page.waitForFunction(async expected=>(await (await fetch('/api/plugins/scene-reader-jev/100log/store/read',{method:'POST'})).json()).data.autoMemory===expected,next);
         await page.locator('#sr-workspace-backlog').click();
         assert.ok(await page.locator('#hundredlog-facts').isVisible());
         assert.deepEqual(errors,[]);
-        console.log('Bundled 100LOG loaded, switched and persisted without standalone installation.');
+        await page.evaluate(async url=>{
+            const {connectBacklogStory}=await import(url);
+            const choice={operationId:'test-link',sourceRoom:'previous-room',targetRoom:ctx.chatId,mode:'continue'};
+            await connectBacklogStory(choice);
+            await connectBacklogStory(choice);
+        },prefix+'src/vendor/100log/index.js');
+        const linked=Object.values(backlogFile.data.characterStores)[0].chatMemoryScopes['test-room'];
+        assert.equal(linked.storyOperation,'test-link');
+        assert.equal(linked.store.chats['test-room'].extractionCursor,0);
+        const reply={name:'Hunter',mes:'The gate closes. The knight stays.'};
+        const signature=await page.evaluate(async ({url,reply})=>{
+            const {messageSignature}=await import(url+'src/vendor/100log/memory-engine.js?v=scenelog-sources1');
+            return messageSignature(reply);
+        },{url:prefix,reply});
+        linked.store.facts=['The gate closes.','The knight stays.'].map((text,i)=>({id:'r'+i,text,kind:'fact',origin:'auto',active:true,pinned:false,importance:5,sourceText:text,sourceChatId:'test-room',sourceId:0,sourceSignature:signature}));
+        backlogFile.revision='before-swipe';
+        backlogFile.data.autoMemory=true;
+        backlogFile.data.reviewEnabled=false;
+        await page.reload();
+        await page.locator('#scene-reader-quick-button').waitFor();
+        await page.evaluate(()=>mock.emit('APP_READY'));
+        await page.locator('#hundredlog-facts').waitFor({state:'attached'});
+        await page.evaluate(async url=>{
+            ctx.setExtensionPrompt=(key,text)=>{mock.prompts[key]=text;};
+            ctx.chat.splice(0,ctx.chat.length,{name:'Hunter',mes:'The knight stays.'});
+            const {beforeGenerate}=await import(url+'src/vendor/100log/index.js');
+            await beforeGenerate([],0,()=>{throw Error('unexpected abort');},'normal');
+        },prefix);
+        const injected=await page.evaluate(()=>mock.prompts['100log-context']);
+        assert.match(injected,/The knight stays/);
+        assert.doesNotMatch(injected,/The gate closes/);
+        console.log('Bundled 100LOG loads, links rooms and drops only the changed claim before injection.');
     } else if(process.env.SR_BROWSER_CASE==='workspace'){
         await checkWorkspaceTabs(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
@@ -191,6 +230,16 @@ try{
         assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),true);
         assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),true);
         await page.waitForFunction(()=>document.querySelector('#sr-backlog-copy-diagnostics').disabled);
+        async function checkCombined(expected) {
+            await page.locator('#sr-copy-debug').click();
+            await page.waitForFunction(async value=>{
+                try {
+                    const report=JSON.parse(await navigator.clipboard.readText());
+                    return report['씬판독기']?.reportVersion===4 && JSON.stringify(report['백로그'])===JSON.stringify(value);
+                } catch {return false;}
+            },expected);
+        }
+        await checkCombined('백로그 진단 연결 대기');
         assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),true);
         await page.evaluate(()=>{
             window.SceneLogHundredlogDiagnostics={report:()=> '백로그 테스트 진단'};
@@ -199,6 +248,7 @@ try{
         await page.locator('#sr-backlog-diagnostics-panel').evaluate(node=>node.open=true);
         assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'백로그 테스트 진단');
         assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),false);
+        await checkCombined(['백로그 테스트 진단']);
         await page.locator('#sr-backlog-copy-diagnostics').click();
         await page.waitForFunction(async()=>await navigator.clipboard.readText()==='백로그 테스트 진단');
         await page.evaluate(()=>{
@@ -206,6 +256,7 @@ try{
             window.dispatchEvent(new Event('scenelog-100log-diagnostics'));
         });
         assert.equal(await page.locator('#sr-backlog-diagnostics-status').textContent(),'백로그 진단 조회 실패');
+        await checkCombined('백로그 진단 조회 실패');
         assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'');
         await page.locator('[data-sr-tab="flow"]').click();
         assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
@@ -589,7 +640,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.match(await page.evaluate(()=>Object.values(mock.prompts).join('\n')),/C0=Hunter/,'main-model state request reaches the same combined generation');
     await page.context().grantPermissions(['clipboard-read','clipboard-write']);
     await page.locator('#sr-copy-debug').click();
-    const debugReport=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()));
+    const debugReport=JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()))['씬판독기'];
     assert.ok(debugReport.jevOriginalChoices.primary_focus,'debug copy retains Jev original choices');
     assert.ok(debugReport.decisions.primary_focus,'debug copy retains final coordination');
     assert.ok(!JSON.stringify(debugReport).includes('Open the door.'),'debug copy excludes raw chat');
@@ -1079,7 +1130,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.locator('#sr-owner-diagnostic-panel').count(),0,'duplicate feature diagnostics UI removed');
     await page.locator('#sr-copy-debug').click();
-    assert.equal(JSON.parse(await page.evaluate(()=>navigator.clipboard.readText())).reportVersion,4);
+    assert.equal(JSON.parse(await page.evaluate(()=>navigator.clipboard.readText()))['씬판독기'].reportVersion,4);
     const toastPlacement=await page.evaluate(async prefix=>{
         const dialog=document.getElementById('scene-reader-dialog');
         if(!dialog.open)dialog.showModal();

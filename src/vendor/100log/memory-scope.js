@@ -103,3 +103,24 @@ export function memoryCopySources(root, currentChatId) {
     }
     return sources;
 }
+
+export function applyStoryChoice(root, choice, ctx) {
+    const target = String(ctx.chatId);
+    const prior = roomScope(root, target);
+    if (prior?.storyOperation === choice.operationId) return false;
+    const source = selectedMemoryStore(root, choice.sourceRoom || target);
+    const historical = Boolean(ctx.chatMetadata?.main_chat && !prior?.independent);
+    const rebuild = historical && choice.mode === 'branch';
+    const inherit = choice.mode !== 'new' && !rebuild;
+    const next = copiedMemoryStore(root, inherit ? source : null, target, 0);
+    if (inherit && choice.sourceRoom === target && source.chats?.[target]) {
+        next.chats[target] = clone(source.chats[target]);
+    }
+    if (inherit && source.embeddingIndex) next.embeddingIndex = clone(source.embeddingIndex);
+    if (inherit && source.chats?.[choice.sourceRoom]?.collectionExclusions) {
+        next.chats[target].collectionExclusions = clone(source.chats[choice.sourceRoom].collectionExclusions);
+    }
+    root.chatMemoryScopes ??= {};
+    put(root.chatMemoryScopes,target,{independent:true,store:next,storyOperation:choice.operationId});
+    return true;
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {createPostOutputOwnership,POST_OUTPUT_CAPABILITIES} from '../src/adapters/post-output-ownership.js';
+import {createPostOutputOwnership,POST_OUTPUT_CAPABILITIES} from './fixtures/legacy-app/post-output-ownership.js';
 import {APP_PROTOCOL,APP_CAPABILITIES} from '../src/adapters/app-execution-protocol.js';
 import {HUB_VERSION} from '../src/version.js';
 import {createOutputEvents} from '../src/lifecycle/output.js';

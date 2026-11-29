@@ -1,11 +1,11 @@
-import {HUB_VERSION} from '../version.js';
-import {APP_PROTOCOL} from './app-execution-protocol.js';
-import {withRequestLifetime} from './request-lifetime.js';
-import {digest} from '../storage/shared-document.js';
-import {messageSnapshot} from '../context/message-identity.js';
-import {outputHash,postOutputError as fail} from '../headless/post-output-contract.js';
-import {createDeferredOutputApplication} from '../storage/deferred-output.js';
-import {vaultAnalysisBridge} from '../integration/vault-output.js';
+import {HUB_VERSION} from '../../../src/version.js';
+import {APP_PROTOCOL} from '../../../src/adapters/app-execution-protocol.js';
+import {withRequestLifetime} from '../../../src/adapters/request-lifetime.js';
+import {digest} from '../../../src/storage/shared-document.js';
+import {messageSnapshot} from '../../../src/context/message-identity.js';
+import {outputHash,postOutputError as fail} from '../../../src/headless/post-output-contract.js';
+import {createDeferredOutputApplication} from '../../../src/storage/deferred-output.js';
+import {vaultAnalysisBridge} from '../../../src/integration/vault-output.js';
 
 export const DEFERRED_OUTPUT_CAPABILITIES=['durable-jobs','idempotent-submit','status-query','explicit-cancel','origin-main-frame','completed-output-source-v1','post-output-deferred-v1'];
 const operation='post-output-deferred-v1',cacheKey='sceneReader.deferredOutput.v1';

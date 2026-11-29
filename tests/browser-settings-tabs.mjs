@@ -6,7 +6,7 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     await page.locator('#scene-reader-quick-button').click();
     await page.locator('#sr-settings-button').click();
     assert.deepEqual(await page.locator('[data-sr-settings-tab]').allTextContents(), [
-        '통합관리설정', '씬판독기설정', '씬로그설정',
+        '통합관리설정', '씬판독기설정', '100로그설정',
     ]);
     assert.equal(await page.locator('#sr-enabled').isVisible(), true);
     assert.equal(await page.locator('#sr-jev-connection').isVisible(), true);

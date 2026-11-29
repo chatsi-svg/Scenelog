@@ -91,11 +91,13 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     <nav class="sr-settings-tabs" role="tablist" aria-label="확장 설정">
                         <button id="sr-settings-tab-shared" type="button" role="tab" data-sr-settings-tab="shared" aria-selected="true" aria-controls="sr-settings-shared" tabindex="0">통합관리설정</button>
                         <button id="sr-settings-tab-scene" type="button" role="tab" data-sr-settings-tab="scene" aria-selected="false" aria-controls="sr-settings-scene" tabindex="-1">씬판독기설정</button>
-                        <button id="sr-settings-tab-backlog" type="button" role="tab" data-sr-settings-tab="backlog" aria-selected="false" aria-controls="sr-settings-backlog" tabindex="-1">씬로그설정</button>
+                        <button id="sr-settings-tab-backlog" type="button" role="tab" data-sr-settings-tab="backlog" aria-selected="false" aria-controls="sr-settings-backlog" tabindex="-1">100로그설정</button>
                     </nav>
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <section class="sr-settings-card"><h3>확장 사용</h3>
                             <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span>씬판독기 사용</span></label>
+                            <p id="sr-turn-execution-status" class="sr-help" role="status">서버 실행 상태 확인 중</p>
+                            <button type="button" id="sr-turn-stop" class="menu_button" hidden>이 방의 서버 작업 중단</button>
                             <div id="sr-backlog-enabled-slot" class="sr-backlog-surface"><p id="sr-backlog-enabled-placeholder" role="status">내장 백로그를 불러오는 중입니다.</p></div>
                         </section>
                         <div class="sr-font-size-row"><label for="sr-font-size">글자 크기</label><input id="sr-font-size" type="range" min="80" max="120" step="5" value="100"><output id="sr-font-size-value" for="sr-font-size">100%</output><button id="sr-font-size-reset" type="button" class="menu_button" aria-label="글자 크기 초기화" title="기본 크기">↺</button></div>
