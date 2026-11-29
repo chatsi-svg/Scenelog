@@ -1,0 +1,28 @@
+let engine;
+export function startBacklog() {
+    const ctx = globalThis.SillyTavern.getContext();
+    const ready = (ctx.eventTypes ?? ctx.event_types)?.APP_READY;
+    const start = async () => {
+        if (globalThis.hundredlogGenerationInterceptor || engine) return;
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = new URL('../vendor/100log/style.css', import.meta.url).href;
+        document.head.append(css);
+        engine = import('../vendor/100log/index.js').then(async module => {
+            await module.main();
+            return module;
+        });
+        try { await engine; }
+        catch (error) {
+            console.error('[씬로그] 백로그 초기화 실패', error);
+            const status = document.getElementById('sr-backlog-enabled-placeholder');
+            if (status) status.textContent = '내장 백로그를 시작하지 못했어요. 실리태번 파일 저장소 연결을 확인하고 새로고침해 주세요.';
+        }
+    };
+    if (ready) ctx.eventSource.on(ready, () => { void start(); });
+    else void start();
+}
+export async function runBundledBacklog(...args) {
+    const module = await engine;
+    if (module) await module.beforeGenerate(...args);
+}

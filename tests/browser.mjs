@@ -45,6 +45,7 @@ let failWorldWrite=false;
 let gateScenario=null;
 let worldChoice='no';
 let recordReview=null;
+let backlogFile;
 const host=`<!doctype html><html><meta charset="utf-8"><style>:root{--SmartThemeBodyColor:#eee;--SmartThemeBlurTintColor:#25252b;--SmartThemeBorderColor:#666;--SmartThemeQuoteColor:#9cbfff}body{margin:0;background:#202025;color:var(--SmartThemeBodyColor);font:16px Arial}button,input,select,textarea{box-sizing:border-box;font:inherit}button{cursor:pointer}select,input,textarea{color:inherit;background:var(--SmartThemeBlurTintColor)}.menu_button{border:1px solid var(--SmartThemeBorderColor);border-radius:5px;padding:7px}.text_pole{width:100%;border:1px solid #666;padding:6px}.checkbox_label{display:flex;align-items:center;gap:6px}.checkbox_label input{width:auto}</style><link rel="stylesheet" href="${prefix}style.css"><div id="extensions_settings"></div><div id="extensionsMenu"></div><div id="leftSendForm"><button id="extensionsMenuButton">wand</button></div><textarea id="send_textarea"></textarea><script>
 const listeners=new Map(), prompts={},macros={};
 window.mock={chat:[],prompts,macros,errors:[],worldBooks:{'Hunter Lore':{entries:{1:{uid:1,key:['door'],content:'The council meets tomorrow.'},2:{uid:2,key:['unrelated'],content:'Not relevant.'}}},'Hunter Extra':{entries:{3:{uid:3,constant:true,content:'Hunter owns the house.'}}},'Persona Lore':{entries:{4:{uid:4,key:['friend'],content:'Rosa is a friend of the user persona.'}}},'Persona Specific':{entries:{5:{uid:5,key:['neighbor'],content:'Rosa knows the user persona as a neighbor.'}}}},async emit(name,...args){if(name==='GENERATION_AFTER_COMMANDS')await mock.emit('GENERATION_STARTED',...args);for(const fn of listeners.get(name)||[])await fn(...args)}};
@@ -79,8 +80,11 @@ window.toastr=Object.fromEntries(['info','success','error','warning'].map(name=>
 }]));
 new MutationObserver(()=>{for(const node of document.querySelectorAll('#scene-reader-toast-container > .sr-scene-toast')){if(node.dataset.srRecorded)continue;node.dataset.srRecorded='true';const level=node.dataset.srLevel,message=node.querySelector('.sr-toast-message')?.textContent||'';(mock.toasts ||= []).push({level,message});if(level==='error')mock.errors.push(message);}}).observe(document.body,{childList:true,subtree:true});
 window.eventSource={on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},removeListener(name,fn){listeners.set(name,(listeners.get(name)||[]).filter(item=>item!==fn))},makeLast(name,fn){this.removeListener(name,fn);this.on(name,fn)}};
+Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY'}});
 </script><script type="module" src="${prefix}index.js"></script></html>`;
 const server=http.createServer(async(req,res)=>{try{
+    if(req.url.startsWith('/user/files/100log-data-v1.json')){res.statusCode=backlogFile?200:404;res.end(backlogFile);return;}
+    if(req.url==='/api/files/upload'){let raw='';for await(const part of req)raw+=part;backlogFile=Buffer.from(JSON.parse(raw).data,'base64').toString();res.end('{}');return;}
     if(req.url==='/favicon.ico'){res.statusCode=204;res.end();return;}
     if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(host.replace('/*NATIVE_PRESET_CACHE*/null',JSON.stringify(nativePresets)));return;}
     if(req.url==='/script.js'){res.setHeader('Content-Type','application/javascript');res.end(await readFile(new URL('./fixtures/browser-host.mjs',import.meta.url),'utf8'));return;}
@@ -125,7 +129,7 @@ const server=http.createServer(async(req,res)=>{try{
         else if(req.url.endsWith('/systemone'))result={answers:Object.fromEntries(Object.entries(body.questions||{}).map(([key,q])=>[key,q.type==='noul'?{type:'noul',noul:recordReview?recordReview(key,q):0.9}:{choice:key==='scene_status'&&gateScenario?(gateScenario.phase==='ended'?'ended':Number(gateScenario.level)>=3?'explicit_ongoing':'ordinary'):key==='scene_level'&&gateScenario?gateScenario.level:key==='scene_phase'&&gateScenario?gateScenario.phase:key==='scene_evidence'&&gateScenario?Object.keys(q.criteria).filter(value=>value!=='none').at(-1)||'none':(key.startsWith('scene_participant_')||/^character_\d+_participation$/.test(key))?'direct':key.startsWith('world_record_')?worldChoice:key.startsWith('verification_')?'fulfilled':key.endsWith('_presence') && key.startsWith('character_')?'active':key.includes('_affect_')?'visible':key.includes('_profile_slot_1')?Object.keys(q.criteria)[1]||'none':key.endsWith('_response_direction')?'act':({primary_focus:'direct',scene_state:'active',event_state:'none',npc_presence:'none',context_change_source:'none'}[key]||Object.keys(q.criteria)[0]),confidence:1}]))};
         res.end(JSON.stringify(result));return;
     }
-    if(req.url.startsWith(prefix)){const file=path.resolve(root,decodeURIComponent(req.url.slice(prefix.length)));if(!file.startsWith(root+path.sep))throw Error('path');res.setHeader('Content-Type',file.endsWith('.css')?'text/css':file.endsWith('.webp')?'image/webp':'application/javascript');res.end(await readFile(file));return;}
+    if(req.url.startsWith(prefix)){const file=path.resolve(root,decodeURIComponent(req.url.split('?')[0].slice(prefix.length)));if(!file.startsWith(root+path.sep))throw Error('path');res.setHeader('Content-Type',file.endsWith('.css')?'text/css':file.endsWith('.webp')?'image/webp':'application/javascript');res.end(await readFile(file));return;}
     res.statusCode=404;res.end('not found');
 }catch(error){res.statusCode=500;res.end(error.message);}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -146,7 +150,20 @@ try{
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
-    if(process.env.SR_BROWSER_CASE==='workspace'){
+    if(process.env.SR_BROWSER_CASE==='bundled'){
+        await page.evaluate(()=>mock.emit('APP_READY'));
+        await page.locator('#scene-reader-quick-button').click();
+        await page.locator('#sr-settings-button').click();
+        const toggle=page.locator('#sr-backlog-enabled-slot #hundredlog-auto-memory');
+        await toggle.waitFor({timeout:8000});
+        const next=!(await toggle.isChecked());
+        await toggle.setChecked(next);
+        await page.waitForFunction(async expected=>(await (await fetch('/user/files/100log-data-v1.json')).json()).data.autoMemory===expected,next);
+        await page.locator('#sr-workspace-backlog').click();
+        assert.ok(await page.locator('#hundredlog-facts').isVisible());
+        assert.deepEqual(errors,[]);
+        console.log('Bundled 100LOG loaded, switched and persisted without standalone installation.');
+    } else if(process.env.SR_BROWSER_CASE==='workspace'){
         await checkWorkspaceTabs(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
     }
