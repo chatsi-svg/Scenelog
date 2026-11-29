@@ -22,7 +22,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                 <p id="sr-scene-description" class="sr-workspace-description">Jev로 캐릭터의 성격과 설정을 지키며, 대화·관계가 이어지고 인물·사건이 자연스럽게 더해지도록 돕습니다.</p>
                 <div id="sr-tab-results" class="sr-tab-panel active">
                     <div class="sr-run-row"><div id="sr-live-status">판독 대기</div><button id="sr-run" class="menu_button"><i class="fa-solid fa-bolt"></i> 지금 판독</button></div>
-                    <details class="sr-settings-card" open><summary>이번 턴 인물 판정</summary><p class="sr-help sr-explanation">이번 장면에 적용한 인물 기록을 보여줍니다. 인물별 지식과 접근 범위는 따로 표시합니다.</p><div id="sr-character-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></details>
+                    <section class="sr-summary-card"><h3>이번 턴 인물 판정</h3><p class="sr-help sr-explanation">이번 장면에 적용한 인물 기록을 보여줍니다. 인물별 지식과 접근 범위는 따로 표시합니다.</p><div id="sr-character-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></section>
                     <section class="sr-summary-card"><h3>이번 턴 최종 적용</h3><div id="sr-turn-summary" class="sr-summary-grid"></div></section>
                     <section class="sr-summary-card sr-active-dashboard"><h3>현재 사건·인물 현황</h3><p class="sr-criteria-note sr-explanation">이번 턴의 사건·인물 적용 여부와 긍정·부정 방향을 표시합니다.</p><div id="sr-profile-status"></div></section>
                     <details class="sr-details"><summary><span>장면·관계 판독</span><small id="sr-caption-scene">판독 대기</small></summary><div id="sr-scene-relation"></div></details>
