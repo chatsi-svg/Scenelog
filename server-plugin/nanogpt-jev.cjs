@@ -62,7 +62,7 @@ function register(router, {pathsFor, load, save, storageHandler}) {
         await save(files.root,files.secret,saved);
         res.json({ok:true,keyStatus:key?'저장됨':'저장된 키 없음'});
     }));
-    router.post('/nanogpt/systemone', async (req,res) => {
+    async function handleNanoJev(req,res) {
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),30000);
         const disconnected=()=>{if(!res.writableEnded)controller.abort();};
         res.on('close',disconnected);
@@ -79,6 +79,8 @@ function register(router, {pathsFor, load, save, storageHandler}) {
                 phase:safe?error.phase:undefined,
             });
         } finally {clearTimeout(timeout);res.off('close',disconnected);}
-    });
+    }
+    router.post('/nanogpt/systemone',handleNanoJev);
+    return handleNanoJev;
 }
 module.exports={register,decide,assertSubscription};

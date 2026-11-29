@@ -87,7 +87,7 @@ window.toastr=Object.fromEntries(['info','success','error','warning'].map(name=>
 }]));
 new MutationObserver(()=>{for(const node of document.querySelectorAll('#scene-reader-toast-container > .sr-scene-toast')){if(node.dataset.srRecorded)continue;node.dataset.srRecorded='true';const level=node.dataset.srLevel,message=node.querySelector('.sr-toast-message')?.textContent||'';(mock.toasts ||= []).push({level,message});if(level==='error')mock.errors.push(message);}}).observe(document.body,{childList:true,subtree:true});
 window.eventSource={on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},removeListener(name,fn){listeners.set(name,(listeners.get(name)||[]).filter(item=>item!==fn))},makeLast(name,fn){this.removeListener(name,fn);this.on(name,fn)}};
-Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY'}});
+Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY',MESSAGE_RECEIVED:'MESSAGE_RECEIVED'}});
 </script><script type="module" src="${prefix}index.js"></script></html>`;
 const server=http.createServer(async(req,res)=>{try{
     if(req.url==='/api/plugins/scene-reader-jev/100log/store/read'){res.end(JSON.stringify(backlogFile??null));return;}
@@ -170,6 +170,9 @@ try{
         await page.locator('#sr-settings-button').click();
         const toggle=page.locator('#sr-backlog-enabled-slot #hundredlog-auto-memory');
         await toggle.waitFor({timeout:8000});
+        assert.equal(await page.locator('.sr-connection-card h3').textContent(),'씬로그 키설정');
+        assert.equal(await page.locator('#sr-translation-profile-slot #hundredlog-translation-profile').isVisible(),true);
+        assert.equal(await page.locator('#sr-nano-decisions-key,#hundredlog-key,#hundredlog-extraction-profile,#hundredlog-embedding-key,#hundredlog-developer-memory').count(),0);
         const next=!(await toggle.isChecked());
         await toggle.setChecked(next);
         await page.waitForFunction(async expected=>(await (await fetch('/api/plugins/scene-reader-jev/100log/store/read',{method:'POST'})).json()).data.autoMemory===expected,next);
@@ -193,12 +196,26 @@ try{
         linked.store.facts=['The gate closes.','The knight stays.'].map((text,i)=>({id:'r'+i,text,kind:'fact',origin:'auto',active:true,pinned:false,importance:5,sourceText:text,sourceChatId:'test-room',sourceId:0,sourceSignature:signature}));
         backlogFile.revision='before-swipe';
         backlogFile.data.autoMemory=true;
-        backlogFile.data.reviewEnabled=false;
+        backlogFile.data.reviewEnabled=true;
+        backlogFile.data.jevProvider='typesafe';
+        await page.route('**/100log/connections/status',route=>route.fulfill({json:{providers:{typesafe:{saved:true},nanogpt:{shared:true}}}}));
+        const reviewRequests=[];
+        await page.route('**/nanogpt/systemone',route=>{
+            const payload=route.request().postDataJSON();
+            reviewRequests.push(payload);
+            assert.equal(route.request().headers()['x-nanogpt-key'],undefined);
+            return route.fulfill({json:{answers:Object.fromEntries(Object.keys(payload.questions).map(key=>[key,{type:'choice',choice:'no_conflict',confidence:1}]))}});
+        });
+        backlogFile.data.developerMemorySelection=true; // Older stores may have enabled backlog embeddings.
+
         await page.reload();
         await page.locator('#scene-reader-quick-button').waitFor();
         await page.evaluate(()=>mock.emit('APP_READY'));
         await page.locator('#hundredlog-facts').waitFor({state:'attached'});
         await page.evaluate(async url=>{
+            const {extension_settings}=await import('/scripts/extensions.js');
+            extension_settings.sceneReader.jevConnection='nanogpt';
+            extension_settings.sceneReader.jevNanoModel='typesafe/jev-1.13';
             ctx.setExtensionPrompt=(key,text)=>{mock.prompts[key]=text;};
             ctx.chat.splice(0,ctx.chat.length,{name:'Hunter',mes:'The knight stays.'});
             const {beforeGenerate}=await import(url+'src/vendor/100log/index.js');
@@ -207,7 +224,13 @@ try{
         const injected=await page.evaluate(()=>mock.prompts['100log-context']);
         assert.match(injected,/The knight stays/);
         assert.doesNotMatch(injected,/The gate closes/);
-        console.log('Bundled 100LOG loads, links rooms and drops only the changed claim before injection.');
+        await page.evaluate(async ()=>{
+            ctx.chat.push({name:'Hunter',mes:'The knight stays and waits.'});
+            await mock.emit('MESSAGE_RECEIVED',ctx.chat.length-1,'normal');
+        });
+        assert.equal(reviewRequests.length,1,'native backlog review uses the scene Jev route');
+        assert.equal(reviewRequests[0].model,'typesafe/jev-1.13');
+        console.log('Bundled 100LOG shares the scene key settings, preserves memory injection and reviews with the selected model.');
     } else if(process.env.SR_BROWSER_CASE==='workspace'){
         await checkWorkspaceTabs(page,setViewportSize,root);
         assert.deepEqual(errors,[]);

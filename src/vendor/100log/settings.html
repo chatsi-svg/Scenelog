@@ -35,9 +35,7 @@
       <div class="hundredlog-activity"><strong>최근 작업</strong><span id="hundredlog-activity">아직 기록된 작업이 없어요.</span></div>
       <section class="hundredlog-settings-block">
         <div class="hundredlog-section-title"><strong>규칙 수집</strong></div>
-        <label for="hundredlog-extraction-profile" class="hundredlog-label hundredlog-profile-label">정리용 연결 프로필</label>
-        <div class="hundredlog-profile-row"><select id="hundredlog-extraction-profile" class="hundredlog-profile-select"></select><button type="button" id="hundredlog-profiles-refresh" class="menu_button" aria-label="프로필 목록 새로고침" title="프로필 목록 새로고침">↻</button></div>
-        <div id="hundredlog-translation-profile-setting"><label for="hundredlog-translation-profile" class="hundredlog-label">AI 한국어 번역용 프로필</label><select id="hundredlog-translation-profile" class="hundredlog-profile-select"></select></div>
+        <div id="hundredlog-translation-profile-setting"><label for="hundredlog-translation-profile" class="hundredlog-label">AI 한국어 번역용 프로필</label><select id="hundredlog-translation-profile" class="text_pole hundredlog-profile-select"></select></div>
         <div class="hundredlog-setting-grid">
           <label for="hundredlog-collection-intensity"><span>규칙 수집 강도</span><select id="hundredlog-collection-intensity" class="hundredlog-profile-select"><option value="detailed">세세하게</option><option value="balanced">균형</option><option value="meaningful">의미 중심</option></select></label>
           <label for="hundredlog-analysis-interval"><span>자동 규칙 갱신 주기</span><span class="hundredlog-number-field"><input id="hundredlog-analysis-interval" type="number" min="1" step="1" inputmode="numeric"><span>AI 답변마다</span></span></label>
@@ -91,12 +89,7 @@
         <label class="hundredlog-toggle hundredlog-setting-toggle"><input id="hundredlog-review-enabled" type="checkbox"><span>JEV로 받은 답변 검수</span></label>
         <p class="hundredlog-help">기억과 충돌하는 답변을 검사하고 한 번 수정을 요청해요.</p>
         <p class="hundredlog-help">꺼도 기억 수집·주입은 사용할 수 있어요.</p>
-        <label for="hundredlog-jev-provider" class="hundredlog-label">JEV 서비스</label>
-        <select id="hundredlog-jev-provider" class="hundredlog-profile-select"><option value="typesafe">TypeSafe</option><option value="nanogpt">NanoGPT</option></select>
-        <p class="hundredlog-help">선택한 서비스의 API 키를 입력해 주세요. NanoGPT를 선택하면 나노지피티의 JEV로 검수해요.</p>
-        <label id="hundredlog-key-label" for="hundredlog-key" class="hundredlog-label">TypeSafe API 키</label><input id="hundredlog-key" type="password" autocomplete="off" spellcheck="false" placeholder="TypeSafe API 키">
-        <div class="hundredlog-row hundredlog-connection-actions"><button type="button" id="hundredlog-test" class="menu_button">연결 확인</button><button type="button" id="hundredlog-clearkey" class="menu_button">키 삭제</button><span id="hundredlog-server" class="hundredlog-state" aria-live="polite">API 키를 입력해 주세요</span></div>
-        <p id="hundredlog-connection-error" class="hundredlog-help hundredlog-connection-error" role="alert" hidden></p>
+        <p class="hundredlog-help">검수에는 씬로그 키설정에서 선택한 Jev 연결을 사용해요.</p>
       </section>
       <section class="hundredlog-settings-block">
         <div class="hundredlog-section-title"><strong>이 채팅의 기억</strong></div>
@@ -126,23 +119,6 @@
         <textarea id="hundredlog-diagnostics-log" rows="10" readonly spellcheck="false" aria-label="마지막 오류 내용"></textarea>
         <p id="hundredlog-diagnostics-feedback" class="hundredlog-help" role="status"></p>
         <p class="hundredlog-help">문제가 생기면 ‘오류 복사’로 전달해 주세요. 새로고침해도 마지막 오류는 유지돼요. 서버 내부나 다른 확장 오류 전체를 기록하는 기능은 아니에요.</p>
-      </section>
-      <section id="hundredlog-developer" class="hundredlog-developer" hidden>
-        <section class="hundredlog-settings-block"><div class="hundredlog-fold-title"><strong>개발자 모드 · 맞춤 규칙 주입</strong></div>
-          <label class="hundredlog-toggle hundredlog-setting-toggle"><input id="hundredlog-developer-memory" type="checkbox"><span>임베딩 맞춤 규칙 주입</span></label>
-          <p class="hundredlog-help">현재 장면과 가까운 규칙을 임베딩으로 골라 메인 AI에게 전달해요. 맞춤 주입 뒤에는 기본 기능인 전체 규칙 공개 전 검수를 실행해요.</p>
-          <div class="hundredlog-setting-grid">
-            <label for="hundredlog-injection-limit"><span>한 번에 주입할 규칙 수</span><span class="hundredlog-number-field"><input id="hundredlog-injection-limit" type="number" min="1" step="1" inputmode="numeric"><span>개</span></span></label>
-          </div>
-          <label for="hundredlog-embedding-provider" class="hundredlog-label">임베딩 제공처</label>
-          <select id="hundredlog-embedding-provider" class="hundredlog-profile-select"><option value="google-ai-studio">Google AI Studio</option><option value="vertex-express">Vertex AI Express</option></select>
-          <label for="hundredlog-embedding-key" class="hundredlog-label">임베딩 API 키</label>
-          <input id="hundredlog-embedding-key" type="password" autocomplete="off" spellcheck="false" placeholder="선택한 제공처의 API 키">
-          <div class="hundredlog-row hundredlog-connection-actions"><button type="button" id="hundredlog-embedding-test" class="menu_button">연결 확인</button><button type="button" id="hundredlog-embedding-retry" class="menu_button">누락 임베딩 재시도</button><button type="button" id="hundredlog-embedding-clearkey" class="menu_button">키 삭제</button><span id="hundredlog-embedding-state" class="hundredlog-state" aria-live="polite">API 키를 입력해 주세요</span></div>
-          <div id="hundredlog-embedding-progress" class="hundredlog-embedding-progress" aria-live="polite">임베딩 현황을 확인 중이에요.</div>
-          <p id="hundredlog-embedding-error" class="hundredlog-help hundredlog-connection-error" role="alert" hidden></p>
-          <div class="hundredlog-row hundredlog-developer-actions"><button type="button" id="hundredlog-developer-lock" class="menu_button">개발자 모드 잠그기</button></div>
-        </section>
       </section>
     </div>
   </div>

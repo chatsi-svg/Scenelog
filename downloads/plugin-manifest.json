@@ -1,11 +1,11 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "files": [
     {
       "path": "100log-connections.cjs",
-      "bytes": 10547,
-      "sha256": "1b4a812137143aaa8612c49a7477bbd4f21ad01a14331ef18fd2bdc37c909509"
+      "bytes": 617,
+      "sha256": "7be4a63419698f8eeca7b94447d26daafaad480189d4a2e4c1c85b27f4b93f8a"
     },
     {
       "path": "100log-store.cjs",
@@ -19,8 +19,8 @@
     },
     {
       "path": "index.cjs",
-      "bytes": 21065,
-      "sha256": "7105435ca386136f7d4db7a81c19d3eba609fa4500b91015bf7554fd8edbac22"
+      "bytes": 21608,
+      "sha256": "0288d9ddcc69aefe036a211b96304b10d842d9a92bb7839028e6bbf125d76b45"
     },
     {
       "path": "install-worker.cjs",
@@ -28,14 +28,19 @@
       "sha256": "0fb6b0dad2a38b74eff269d29a02108dfceb1165af9f96c7eea14df26b219840"
     },
     {
+      "path": "model-requests.cjs",
+      "bytes": 2222,
+      "sha256": "60e5edbc177ef31442a656729e50ecf3a4824c1ae00319dd81aa7beb0af0ac53"
+    },
+    {
       "path": "nanogpt-jev.cjs",
-      "bytes": 6336,
-      "sha256": "fc0d696600eaf64968b9ab48716df896092368e038c71e404dadb0ff74ebd383"
+      "bytes": 6398,
+      "sha256": "a412f2595a837db38732e9c89b61cc2f77c2a7af30a06b3a80034af8a5e82d2e"
     },
     {
       "path": "package.json",
       "bytes": 125,
-      "sha256": "3ead52cf9677493932f1fb9840b11ccd6f355b8c699e4befa6dd0c196d8a9976"
+      "sha256": "6853462e614775b5211fb54907f0f128037b475895c3b1476f447779ffaffba7"
     },
     {
       "path": "retrieval/host.cjs",
@@ -71,6 +76,16 @@
       "path": "runtime/adapters/jev-answer-normalizer.js",
       "bytes": 1523,
       "sha256": "0f14838ef98b92fc695468c898029ff0db72718be13a7aed7b75a33659c4a31e"
+    },
+    {
+      "path": "runtime/adapters/profile-queue.js",
+      "bytes": 212,
+      "sha256": "69930eeb21b08e5a334f8a96693fe306014f79006b7705264cf1feba272da81a"
+    },
+    {
+      "path": "runtime/adapters/request-lifetime.js",
+      "bytes": 2405,
+      "sha256": "e714bba357a396896e438d6baa53f1e92eec7c1ad302695961076859acfd73bb"
     },
     {
       "path": "runtime/character/sexual-conduct.js",
@@ -114,8 +129,8 @@
     },
     {
       "path": "runtime/vendor/100log/core.js",
-      "bytes": 28993,
-      "sha256": "35987f103535c317785de20e1042c9807977374843d60ec4135a26d8ea9a7f2d"
+      "bytes": 29126,
+      "sha256": "a80deeef3f66d16bd354e8ca56fb659985b67b38afcf13d13e6723640f490af4"
     },
     {
       "path": "runtime/vendor/100log/memory-engine.js",
@@ -274,8 +289,8 @@
     },
     {
       "path": "turn-routes.cjs",
-      "bytes": 13849,
-      "sha256": "0cbcd7c40ff73e02c96822eaa76d20b99ee4999533c98b59d5bc008a3ac650aa"
+      "bytes": 14302,
+      "sha256": "8fec8339dbff5375de02254446ce078fd93c65d1cc21093864ce3b9888b5e353"
     },
     {
       "path": "turn-worker.cjs",

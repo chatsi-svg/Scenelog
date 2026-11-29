@@ -1,5 +1,6 @@
 import {parseReasonerReply} from '../continuity/json-parser.js';
 import { withRequestLifetime } from './request-lifetime.js';
+import {runProfileRequest} from './profile-queue.js';
 import { requestFailure } from './failure-info.js';
 import {stableFingerprint} from '../decision/policy.js';
 import {safeAnalysisInfo} from '../continuity/failure.js';
@@ -37,13 +38,13 @@ export async function requestWithConnectionProfile(service, profileId, system, s
     report({...safeAnalysisInfo(diagnostic),status:'started'});
     let response;
     try {
-        response = await withRequestLifetime(requestSignal=>service.sendRequest(profileId, messages, maxTokens, {
+        response = await runProfileRequest(() => withRequestLifetime(requestSignal=>service.sendRequest(profileId, messages, maxTokens, {
             signal:requestSignal,
             stream: false,
             extractData: true,
             includePreset: false,
             includeInstruct: true,
-        }),{signal,timeoutMs,timeoutMessage:'확장 연결 모델 응답 시간이 초과되었습니다.'});
+        }),{signal,timeoutMs,timeoutMessage:'확장 연결 모델 응답 시간이 초과되었습니다.'}), signal);
     } catch (error) {
         const failure=requestFailure(error,'PROFILE','확장 연결 모델');
         // Unknown host errors are not proof of a broken network connection.

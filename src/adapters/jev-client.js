@@ -1,7 +1,7 @@
 import {normalizeJevAnswers} from './jev-answer-normalizer.js';
 import {withRequestLifetime} from './request-lifetime.js';
 import {requestFailure} from './failure-info.js';
-import {jevConnection} from './jev-connection.js';
+import {jevConnection,jevRoute} from './jev-connection.js';
 export function createJevClient(deps) {
 function apiError(data, fallback) {
     if (typeof data?.detail === 'string') return data.detail;
@@ -18,7 +18,7 @@ function pluginError(status, data, fallback) {
 async function callJev(body, timeoutMs = 30000, signal = null, connection = null) {
     const {provider,model} = jevConnection(deps.settings,connection);
     const nano = provider === 'nanogpt';
-    const route = nano ? '/nanogpt/systemone' : '/systemone';
+    const route = jevRoute(provider);
     const key = String(connection ? connection.key || '' : nano ? '' : deps.getSavedKey() || '').trim();
     // Reject recognizable foreign credentials without sending them to another service.
     if (!nano && /^(sk-or-v1-|vck_)/.test(key)) throw Object.assign(new Error('공홈 TypeSafe에서 발급받은 Jev 키를 입력하세요.'), {code:'JEV_CREDENTIAL_PROVIDER'});

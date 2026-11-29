@@ -1,3 +1,4 @@
+import {jevConnection,sendStoredJev} from '../../adapters/jev-connection.js';
 import {runPluginStage} from '../../shared/plugin-stage.js';
 import {rememberChange} from './source-mutations.js';
 import { createFileStorage } from './file-storage.js?v=plugin1';
@@ -7,7 +8,7 @@ import { createNativeReview } from './native-review.js?v=1.10.23';
 import { retryCapacityOperations, evictOldestMemories, normalizeMemoryLimit } from './memory-engine.js?v=scenelog-sources1';
 import { availableSupportingEvidence, normalizeAliases, canonicalName, linkAlias, resolveFactNames, normalizeSupportingEvidence, addRejectedMemory } from './continuity-tools.js?v=1.10.23';
 import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, pruneToRecentWindow, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=scenelog-sources1';
-import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, packEmbedding, unpackEmbedding, rankFactsByVectors, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
+import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
 import { diagnostic, diagnosticError, traceDiagnostic, traceGeneration, diagnosticFetch, diagnosticReport, clearDiagnostics, subscribeDiagnostics } from './diagnostics.js?v=1.10.23';
 import { normalizeKnowledgeEvidence, KNOWLEDGE_LABELS, COMMITMENT_LABELS, commitmentState } from './core.js?v=1.10.23';
 
@@ -17,60 +18,25 @@ import { createCollectionEventGate } from './collection-events.js?v=1.10.23';
 import { inheritBranchProgress } from './branch-progress.js?v=1.10.23';
 
 const NAME = 'hundredlog';
-const SCENE_CONNECTIONS = '/api/plugins/scene-reader-jev/100log/connections';
-let sceneProviders = null;
-
-async function sceneConnection(route, payload = {}, signal) {
-    return fetch(`${SCENE_CONNECTIONS}/${route}`, {
-        method: 'POST', credentials: 'same-origin', signal,
-        headers: { 'Content-Type': 'application/json', ...context().getRequestHeaders() },
-        body: JSON.stringify(payload),
-    });
-}
-
+let sceneSettings = () => ({});
+const extractionProfile = () => sceneSettings()?.reasonerProfileId || '';
+let savedJevKeys = {};
 async function refreshSceneConnections() {
     try {
-        const response = await sceneConnection('status', {}, AbortSignal.timeout(4000));
-        if (response.status === 404) { sceneProviders = null; return; }
+        const response = await fetch('/api/plugins/scene-reader-jev/100log/connections/status', {
+            method:'POST', headers:context().getRequestHeaders(), body:'{}', signal:AbortSignal.timeout(4000),
+        });
         if (!response.ok) return;
-        const data = await response.json();
-        if (data.version === 1 && data.providers) sceneProviders = data.providers;
-    } catch { /* Keep the last known server connection during temporary outages. */ }
+        const {providers} = await response.json();
+        // Earlier plugins report a separate Decisions key as 'saved'. Only 'shared' refers to the subscription key.
+        savedJevKeys = {typesafe:providers.typesafe.saved === true, nanogpt:providers.nanogpt.shared === true};
+    } catch { /* Keep the last confirmed status during a temporary outage. */ }
 }
-
-function sceneKeySaved(provider) {
-    return sceneProviders?.[provider]?.saved === true;
-}
-
-async function importSceneKey(provider, key) {
-    const response = await sceneConnection('import', { provider, key }, AbortSignal.timeout(30000));
-    if (!response.ok) throw new Error(`씬로그에서 키 연결을 확인하지 못했어요 (${response.status}). 기존 키는 보관했어요.`);
-    const result = await response.json();
-    if (!result.saved) throw new Error('씬로그 키 저장을 확인하지 못했어요.');
-    sceneProviders = { ...sceneProviders, [provider]: { ...sceneProviders[provider], saved: true } };
-    return result;
-}
-
-function removeMigratedKey(slot, key) {
-    if (!key) return;
-    try {
-        if (localStorage.getItem(slot)?.trim() === key) localStorage.removeItem(slot);
-    } catch { /* A verified server connection does not require browser storage access. */ }
-}
+function apiKey() { return savedJevKeys[jevConnection(sceneSettings()).provider] === true; }
 const LEGACY_NAME = 'memorybean';
-const KEY_STORAGE = 'hundredlog.typesafeKey';
-const LEGACY_KEY_STORAGE = 'memorybean.typesafeKey';
-const NANOGPT_KEY_STORAGE = 'hundredlog.nanogptKey';
-const EMBEDDING_KEY_PREFIX = 'hundredlog.embeddingKey.';
-const DEVELOPER_UNLOCK_STORAGE = 'hundredlog.developerUnlocked';
-const DEVELOPER_PASSWORD = '130918';
 const IDENTITY_FIELD = 'hundredlog_identity';
-const JEV_URL = 'https://api.typesafe.ai/v1/systemone';
 const GOOGLE_TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single';
-const EMBEDDING_DIMENSIONS = 768;
-const EMBEDDING_MODELS = { 'google-ai-studio': 'gemini-embedding-001', 'vertex-express': 'gemini-embedding-001' };
-const ST_JEV_ROUTE = '/api/backends/chat-completions/generate';
-const ST_STRIP = ['messages', 'prompt', 'stream', 'temperature', 'max_tokens', 'max_completion_tokens', 'presence_penalty', 'frequency_penalty', 'top_p', 'top_k', 'stop', 'logit_bias', 'seed', 'n', 'logprobs', 'top_logprobs', 'tools', 'tool_choice', 'response_format', 'reasoning_effort', 'verbosity'];
+
 let busy = false;
 let activeReviewJob = null;
 let extracting = false;
@@ -87,7 +53,6 @@ let statusText = '준비됐어요.';
 let settingsHome = null;
 let wandMenuObserver = null;
 let wandViewportHandler = null;
-let lastJevTransport = '실리태번 API';
 let selectedView = 'memory';
 let previousFocus = null;
 let memoryRun = null;
@@ -101,8 +66,6 @@ let memoryEpoch = 0;
 let normalGenerating = false;
 let memoryHooksInstalled = false;
 let nativeReview = null;
-let developerTitleClicks = 0;
-let developerTitleTimer = null;
 
 const context = () => SillyTavern.getContext();
 const collectionEvents = createCollectionEventGate({ key: chatKey, signature: messageSignature,
@@ -388,48 +351,6 @@ function bindDiagnosticPanel() {
     refresh();
 }
 
-function jevProvider() {
-    // Read the raw value to avoid settings() -> apiKey() recursion during migration.
-    return fileStorage.value?.jevProvider === 'nanogpt' ? 'nanogpt' : 'typesafe';
-}
-
-function jevKeyStorage(provider = jevProvider()) {
-    return provider === 'nanogpt' ? NANOGPT_KEY_STORAGE : KEY_STORAGE;
-}
-
-function apiKey(provider = jevProvider()) {
-    if (sceneKeySaved(provider)) return true;
-    return legacyJevKey(provider);
-}
-
-function legacyJevKey(provider) {
-    try {
-        const key = localStorage.getItem(jevKeyStorage(provider))?.trim() || '';
-        return key || (provider === 'typesafe' ? localStorage.getItem(LEGACY_KEY_STORAGE)?.trim() || '' : '');
-    } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 188 }); return ''; }
-}
-
-function embeddingProvider() {
-    return settings().embeddingProvider === 'vertex-express' ? 'vertex-express' : 'google-ai-studio';
-}
-
-function embeddingKey(provider = embeddingProvider()) {
-    if (sceneKeySaved(provider)) return true;
-    return legacyEmbeddingKey(provider);
-}
-
-function legacyEmbeddingKey(provider) {
-    try { return localStorage.getItem(`${EMBEDDING_KEY_PREFIX}${provider}`)?.trim() || ''; } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 196 }); return ''; }
-}
-
-function embeddingLabel(provider = embeddingProvider()) {
-    return provider === 'vertex-express' ? 'Vertex AI Express' : 'Google AI Studio';
-}
-
-function isDeveloperUnlocked() {
-    try { return localStorage.getItem(DEVELOPER_UNLOCK_STORAGE) === 'true'; } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 204 }); return false; }
-}
-
 function translationProvider() {
     return settings().translationProvider === 'google' ? 'google' : 'profile';
 }
@@ -478,97 +399,6 @@ async function googleTranslateInputs(inputs) {
         });
     }
     return parseTranslations(JSON.stringify({ items: translated }), inputs);
-}
-
-function embeddingText(fact) {
-    return [fact.text, fact.keywords, fact.entity, fact.attribute, Object.keys(normalizeKnowledge(fact.knowledge)).join(' ')]
-        .filter(Boolean).join(' ').trim().slice(0, 6000);
-}
-
-export function embeddingCoverage(facts, index, provider = 'google-ai-studio') {
-    const model = EMBEDDING_MODELS[provider] ?? EMBEDDING_MODELS['google-ai-studio'];
-    const active = facts.filter((fact) => fact?.active && isCurrent(fact));
-    const compatible = index?.provider === provider && index?.model === model;
-    const completed = compatible ? active.filter((fact) => {
-        const entry = index?.entries?.[fact.id];
-        return entry?.text === embeddingText(fact) && Boolean(unpackEmbedding(entry.vector));
-    }).length : 0;
-    return { completed, total: active.length, missing: active.length - completed };
-}
-
-async function requestGoogleJson(url, key, payload, label) {
-    const vertex = label === 'Vertex AI Express';
-    const target = vertex ? `${url}?key=${encodeURIComponent(key)}` : url;
-    const authHeaders = vertex ? {} : { 'x-goog-api-key': key };
-    let response;
-    try {
-        response = await diagnosticFetch(target, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders }, body: JSON.stringify(payload),
-            credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(45000)
-        });
-    } catch (error) { diagnosticError('기타', error, { site: 283 });
-        if (error?.name === 'TimeoutError') throw new Error(`${label} 임베딩 연결 시간이 초과됐어요.`);
-        const headers = context().getRequestHeaders?.();
-        if (!headers) throw new Error(`${label} 직접 연결이 차단됐고 실리태번 프록시를 사용할 수 없어요.`);
-        try {
-            response = await diagnosticFetch(`/proxy/${encodeURIComponent(target)}`, {
-                method: 'POST', headers: { ...headers, 'Content-Type': 'application/json', ...authHeaders }, body: JSON.stringify(payload),
-                credentials: 'same-origin', signal: AbortSignal.timeout(45000)
-            });
-        } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 292 }); throw new Error(`${label}에 연결하지 못했어요. 실리태번 서버의 인터넷 연결을 확인해 주세요.`); }
-        if (response.status === 404) throw new Error('실리태번 내장 프록시가 꺼져 있어요. config.yaml에서 enableCorsProxy: true로 바꾸고 서버를 다시 시작해 주세요.');
-    }
-    let result;
-    try { result = await response.json(); } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 296 }); throw new Error(`${label} 임베딩 응답을 읽지 못했어요.`); }
-    if (!response.ok || result?.error) {
-        const detail = String(result?.error?.message ?? result?.error ?? '').slice(0, 180);
-        if ([400, 401, 403].includes(response.status)) throw new Error(`${label} 키 또는 사용 권한을 확인해 주세요${detail ? `: ${detail}` : ''}`);
-        if (response.status === 429) throw new Error(`${label} 임베딩 요청 한도를 초과했어요. 잠시 후 다시 시도해 주세요.`);
-        throw new Error(`${label} 임베딩 오류 (${response.status})${detail ? `: ${detail}` : ''}`);
-    }
-    return result;
-}
-
-async function requestEmbeddings(texts, taskType = 'RETRIEVAL_DOCUMENT', provider = embeddingProvider()) {
-    const key = embeddingKey(provider);
-    if (!key) throw new Error(`${embeddingLabel(provider)} 임베딩 키를 먼저 입력해 주세요.`);
-    const clean = texts.map((text) => String(text ?? '').trim().slice(0, 6000));
-    if (!clean.length || clean.some((text) => !text)) throw new Error('임베딩할 내용이 비어 있어요.');
-    if (sceneKeySaved(provider)) {
-        const response = await sceneConnection('embeddings', { provider, texts: clean, taskType }, AbortSignal.timeout(50000));
-        if (!response.ok) throw new Error(`${embeddingLabel(provider)} 씬로그 연결 오류 (${response.status})`);
-        const { vectors } = await response.json();
-        if (!Array.isArray(vectors) || vectors.length !== clean.length || vectors.some(vector => !Array.isArray(vector))) {
-            throw new Error('씬로그 임베딩 결과를 확인할 수 없어요.');
-        }
-        return vectors;
-    }
-    const model = EMBEDDING_MODELS[provider];
-    if (provider === 'google-ai-studio') {
-        const result = await requestGoogleJson(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents`, key,
-            { requests: clean.map((text) => ({ model: `models/${model}`, content: { parts: [{ text }] }, taskType, outputDimensionality: EMBEDDING_DIMENSIONS })) },
-            embeddingLabel(provider)
-        );
-        const vectors = result?.embeddings?.map((embedding) => embedding?.values);
-        if (!Array.isArray(vectors) || vectors.length !== clean.length || vectors.some((vector) => !Array.isArray(vector))) throw new Error('Google AI Studio 임베딩 결과 개수가 맞지 않아요.');
-        return vectors;
-    }
-    const vectors = [];
-    for (let start = 0; start < clean.length; start += 4) {
-        const group = await Promise.all(clean.slice(start, start + 4).map(async (text) => {
-            const result = await requestGoogleJson(
-                `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:predict`, key,
-                { instances: [{ content: text, task_type: taskType }], parameters: { autoTruncate: true, outputDimensionality: EMBEDDING_DIMENSIONS } },
-                embeddingLabel(provider)
-            );
-            const vector = result?.predictions?.[0]?.embeddings?.values;
-            if (!Array.isArray(vector)) throw new Error('Vertex AI Express 임베딩 결과를 확인할 수 없어요.');
-            return vector;
-        }));
-        vectors.push(...group);
-    }
-    return vectors;
 }
 
 function jevRequestError(message, { status = 0, retryable = false, retryAfterMs = 0 } = {}) {
@@ -632,79 +462,24 @@ async function readJevResponse(response, transport, questions, job = null) {
             throw jevRequestError('JEV 응답에 누락되거나 잘못된 판정이 있어요.', { retryable: true });
         }
     }
-    lastJevTransport = transport;
     return result;
 }
 
-async function requestJevOnce(state, questions, key, job = null, provider = 'typesafe') {
+async function requestJevOnce(state, questions, connection, job) {
     checkReviewJob(job);
-    const signal = job?.controller.signal;
-    if (sceneKeySaved(provider)) {
-        let response;
-        try { response = await sceneConnection('jev', { provider, state, questions }, signal); }
-        catch {
-            checkReviewJob(job);
-            throw jevRequestError('씬로그 서버의 JEV 연결에 실패했어요.', { retryable: true });
-        }
-        return readJevResponse(response, '씬로그 플러그인', questions, job);
-    }
-    const url = provider === 'nanogpt' ? 'https://nano-gpt.com/api/v1/decisions' : JEV_URL;
-    const model = provider === 'nanogpt' ? 'typesafe/jev-latest' : 'jev-latest';
-    const body = JSON.stringify({ model, state, questions });
     let response;
-    // Keep existing relay/direct/proxy compatibility. Elapsed time never aborts JEV.
     try {
-        const headers = context().getRequestHeaders?.();
-        if (headers) {
-            response = await diagnosticFetch(ST_JEV_ROUTE, {
-                method: 'POST', signal,
-                headers: { 'Content-Type': 'application/json', ...headers },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    chat_completion_source: 'custom', custom_url: `${url}?via=`,
-                    type: 'quiet', model, messages: [{ role: 'user', content: '.' }], stream: false,
-                    custom_include_body: JSON.stringify({ state, questions }),
-                    custom_exclude_body: JSON.stringify(ST_STRIP),
-                    custom_include_headers: JSON.stringify({ Authorization: `Bearer ${key}` })
-                })
-            });
-        }
-    } catch (diagnosticCaughtError) { checkReviewJob(job); diagnosticError('기타', diagnosticCaughtError, { site: 423 });
-        response = null;
+        response = await sendStoredJev(connection, state, questions, context().getRequestHeaders(), job?.controller.signal);
+    } catch {
+        checkReviewJob(job);
+        throw jevRequestError('씬로그 Jev 연결에 실패했어요.', {retryable:true});
     }
-    if (response && ![404, 405].includes(response.status)) {
-        return readJevResponse(response, '실리태번 API', questions, job);
-    }
-    let transport = '직접 연결';
-    try {
-        response = await diagnosticFetch(url, {
-            method: 'POST', signal, headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-            body, credentials: 'omit', referrerPolicy: 'no-referrer'
-        });
-    } catch (diagnosticCaughtError) { checkReviewJob(job); diagnosticError('기타', diagnosticCaughtError, { site: 435 });
-        const headers = context().getRequestHeaders?.();
-        if (!headers) throw jevRequestError('JEV 직접 연결이 실패했고 실리태번 요청 헤더를 가져오지 못했어요.', { retryable: true });
-        try {
-            response = await diagnosticFetch(`/proxy/${encodeURIComponent(url)}`, {
-                method: 'POST', signal, headers: { ...headers, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-                body, credentials: 'same-origin'
-            });
-            transport = '실리태번 내장 프록시';
-        } catch (diagnosticCaughtError) { checkReviewJob(job); diagnosticError('기타', diagnosticCaughtError, { site: 444 });
-            throw jevRequestError('JEV 연결에 실패했어요. 서버 인터넷 연결을 확인해 주세요.', { retryable: true });
-        }
-        if (response.status === 404) {
-            throw jevRequestError('JEV 직접 연결이 막혔고 실리태번 내장 프록시가 꺼져 있어요. 연결 설정을 확인해 주세요.');
-        }
-    }
-    return readJevResponse(response, transport, questions, job);
+    return readJevResponse(response, '씬로그 Jev', questions, job);
 }
 
 async function requestJev(state, questions, job = null) {
     checkReviewJob(job);
-    const provider = settings().jevProvider === 'nanogpt' ? 'nanogpt' : 'typesafe';
-    const key = apiKey(provider);
-    if (!key) throw new Error('확장 설정에 Jev API 키를 먼저 입력해 주세요.');
+    const connection = jevConnection(sceneSettings());
     const requestChat = chatKey(context());
     const sameChat = () => chatKey(context()) === requestChat;
     const retryDelays = [2000, 5000];
@@ -719,7 +494,7 @@ async function requestJev(state, questions, job = null) {
             return await runReplyRetry(job, job.retryStage, async () => {
                 checkReviewJob(job);
                 if (!sameChat()) throw reviewCancelledError();
-                const result = await managedJevAttempt(job, attempt => requestJevOnce(state, questions, key, attempt, provider));
+                const result = await managedJevAttempt(job, attempt => requestJevOnce(state, questions, connection, attempt));
                 checkReviewJob(job);
                 if (!sameChat()) throw reviewCancelledError();
                 return result;
@@ -731,7 +506,7 @@ async function requestJev(state, questions, job = null) {
             const attemptStarted = Date.now();
             diagnostic('attempt', { stage: 'JEV 요청', attempt: attempt + 1, questions: Object.keys(questions).length });
             try {
-                const result = await requestJevOnce(state, questions, key, job, provider);
+                const result = await requestJevOnce(state, questions, connection, job);
                 checkReviewJob(job);
                 if (!sameChat()) throw new Error('대화가 바뀌어 JEV 판정을 적용하지 않았어요.');
                 diagnostic('jevDone', { attempt: attempt + 1, ms: Date.now() - attemptStarted, questions: Object.keys(questions).length });
@@ -771,7 +546,6 @@ function settings() {
     const legacyJevEnabled = Boolean(config.enabled);
     config.autoMemory ??= legacyJevEnabled;
     config.enabled = Boolean(config.autoMemory);
-    config.jevProvider = config.jevProvider === 'nanogpt' ? 'nanogpt' : 'typesafe';
     if (config.jevProfileId) config.reviewEnabled = false;
     delete config.jevProfileId;
     config.reviewEnabled ??= Boolean(config.autoMemory && apiKey());
@@ -781,13 +555,9 @@ function settings() {
     config.collectionIntensity = ['detailed', 'balanced', 'meaningful'].includes(config.collectionIntensity) ? config.collectionIntensity : 'balanced';
     config.collectionExcludedRanges = normalizeCollectionRanges(config.collectionExcludedRanges);
     config.cleanupThreshold = cleanupThreshold(config.cleanupThreshold, 20);
-    config.extractionProfileId ??= '';
     config.translationProfileId ??= '@extraction';
     config.translationProvider = config.translationProvider === 'google' ? 'google' : 'profile';
     config.analysisInterval = positiveInteger(config.analysisInterval, 1);
-    config.developerMemorySelection ??= false;
-    config.maxInjectedMemories = positiveInteger(config.maxInjectedMemories, 12);
-    config.embeddingProvider = config.embeddingProvider === 'vertex-express' ? 'vertex-express' : 'google-ai-studio';
     config.characterStores ??= {};
     config.characterIdentityRegistry ??= { byAvatar: {}, records: {} };
     config.characterIdentityRegistry.byAvatar ??= {};
@@ -873,7 +643,7 @@ export async function connectBacklogStory(choice) {
         }
         throw error;
     } finally { memoryScopeChanging=false; }
-    if ($id('key') && String(context().chatId)===choice.targetRoom) render();
+    if ($id('facts') && String(context().chatId)===choice.targetRoom) render();
 }
 
 function sourceChatId(ctx = context()) {
@@ -973,8 +743,6 @@ function data(create = true) {
     const value = selectedMemoryStore(root, sourceChatId(ctx));
     if (!value) return null;
     const state = chatState(value, ctx, create);
-    value.embeddingIndex ??= { provider: '', model: '', entries: {} };
-    value.embeddingIndex.entries ??= {};
     for (const fact of value.facts) fact.knowledge ??= {};
     if (state) {
         const pruned = pruneToRecentWindow(value, state, ctx.chat, sourceChatId(ctx));
@@ -1006,43 +774,6 @@ function setCollectionStatus(value) {
     collectionStatusText = value;
     refreshCollectionStatus();
     if (!busy) status(value);
-}
-
-function setDeveloperUnlocked(unlocked) {
-    try {
-        if (unlocked) localStorage.setItem(DEVELOPER_UNLOCK_STORAGE, 'true');
-        else localStorage.removeItem(DEVELOPER_UNLOCK_STORAGE);
-    } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 690 }); /* local storage can be unavailable in restricted browser contexts */ }
-    render();
-}
-
-function registerDeveloperTitle(element) {
-    if (!element || element.__hundredlogDeveloperTrigger) return;
-    element.__hundredlogDeveloperTrigger = true;
-    element.addEventListener('click', (event) => {
-        event.stopPropagation?.();
-        developerTitleClicks++;
-        if (developerTitleTimer) clearTimeout(developerTitleTimer);
-        developerTitleTimer = setTimeout(() => { developerTitleClicks = 0; developerTitleTimer = null; }, 4000);
-        if (developerTitleClicks < 7) return;
-        developerTitleClicks = 0;
-        if (developerTitleTimer) clearTimeout(developerTitleTimer);
-        developerTitleTimer = null;
-        if (isDeveloperUnlocked()) {
-            showView('settings');
-            status('개발자 모드가 이미 열려 있어요.');
-            return;
-        }
-        const answer = globalThis.prompt?.('비밀번호를 입력해 주세요.');
-        if (answer === null || answer === undefined) return;
-        if (String(answer).trim() !== DEVELOPER_PASSWORD) {
-            status('비밀번호가 맞지 않아요.');
-            return;
-        }
-        setDeveloperUnlocked(true);
-        showView('settings');
-        status('개발자 모드를 열었어요.');
-    });
 }
 
 function showView(view) {
@@ -1091,20 +822,18 @@ function appendOriginal(parent, record) {
 }
 
 function refreshProfiles() {
-    if (!$id('extraction-profile')) return;
+    if (!$id('translation-profile')) return;
     let profiles = [];
     try { profiles = availableProfiles(context()); } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 771 }); /* Keep saved choices visible for correction. */ }
-    for (const [id, key] of [['extraction-profile', 'extractionProfileId'], ['translation-profile', 'translationProfileId']]) {
-        const select = $id(id);
-        const choices = id === 'translation-profile' ? [['@extraction', '사실 추출용 프로필과 동일']] : [];
-        choices.push(['', '현재 메인 API 사용'], ...profiles.map((profile) => [profile.id, profile.name || profile.id]));
-        const selected = settings()[key];
-        if (selected && !choices.some(([value]) => value === selected)) choices.push([selected, '찾을 수 없는 프로필 · 다시 선택해 주세요']);
-        select.replaceChildren(...choices.map(([value, label]) => {
-            const option = document.createElement('option'); option.value = value; option.textContent = label; return option;
-        }));
-        select.value = selected;
-    }
+    const select = $id('translation-profile');
+    const choices = [['@extraction', '확장 연결모델과 동일'], ['', '현재 메인 API 사용'],
+        ...profiles.map(profile => [profile.id, profile.name || profile.id])];
+    const selected = settings().translationProfileId;
+    if (selected && !choices.some(([value]) => value === selected)) choices.push([selected, '찾을 수 없는 프로필 · 다시 선택해 주세요']);
+    select.replaceChildren(...choices.map(([value, label]) => {
+        const option = document.createElement('option'); option.value = value; option.textContent = label; return option;
+    }));
+    select.value = selected;
 }
 
 export async function translateRecords(mode = 'missing') {
@@ -1116,7 +845,7 @@ export async function translateRecords(mode = 'missing') {
     const targets = [...value.facts, ...value.candidates].filter((record) => mode === 'all' || !hasUsableKoreanText(record));
     if (!targets.length) { status('번역할 항목이 없어요.'); return; }
     const provider = translationProvider();
-    const profileId = settings().translationProfileId === '@extraction' ? settings().extractionProfileId : settings().translationProfileId;
+    const profileId = settings().translationProfileId === '@extraction' ? extractionProfile() : settings().translationProfileId;
     translationBackgroundSafe = provider === 'google' || supportsBackgroundUtility(ctx, profileId);
     translating = true;
     stopTranslationRequested = false;
@@ -1813,7 +1542,6 @@ function renderContent() {
     $id('translation-count').title = `전체 ${allRecords.length}개 중 미번역 ${missing}개`;
     $id('translation-provider').value = translationProvider();
     $id('translation-provider').disabled = working;
-    $id('translation-profile-setting').hidden = translationProvider() === 'google';
     $id('translation-help').textContent = translationProvider() === 'google'
         ? 'Google 번역으로 규칙과 출처의 화면 표시만 한국어로 바꿔요. AI 프로필은 호출하지 않으며 저장 원문·AI 주입·검수에는 번역문을 사용하지 않아요.'
         : '선택한 AI 연결 프로필로 규칙과 출처의 화면 표시만 한국어로 바꿔요. 저장 원문·AI 주입·검수에는 번역문을 사용하지 않아요.';
@@ -1821,30 +1549,7 @@ function renderContent() {
     $id('translate-missing').disabled = working || !missing;
     $id('translate-stop').disabled = !translating;
     $id('translate-stop').hidden = !translating;
-    for (const id of ['extraction-profile', 'translation-profile', 'profiles-refresh', 'analysis-interval', 'collection-intensity', 'cleanup-threshold']) $id(id).disabled = working;
-    $id('jev-provider').value = jevProvider();
-    $id('jev-provider').disabled = working || normalGenerating;
-    $id('key').placeholder = jevProvider() === 'nanogpt' ? 'NanoGPT API 키' : 'TypeSafe API 키';
-    $id('key-label').textContent = jevProvider() === 'nanogpt' ? 'NanoGPT API 키' : 'TypeSafe API 키';
-    $id('key').disabled = working || sceneKeySaved(jevProvider());
-    $id('test').disabled = working;
-    $id('clearkey').disabled = working || sceneKeySaved(jevProvider());
-    const developer = $id('developer');
-    if (developer) developer.hidden = !isDeveloperUnlocked();
-    if ($id('developer-memory')) {
-        $id('developer-memory').checked = Boolean(settings().developerMemorySelection);
-        $id('developer-memory').disabled = working;
-        $id('injection-limit').value = String(settings().maxInjectedMemories);
-        $id('injection-limit').disabled = working;
-        $id('embedding-provider').value = embeddingProvider();
-        $id('embedding-provider').disabled = working;
-        $id('embedding-key').disabled = working || sceneKeySaved(embeddingProvider());
-        $id('embedding-test').disabled = working;
-        $id('embedding-clearkey').disabled = working || sceneKeySaved(embeddingProvider());
-        const coverage = embeddingCoverage(currentFacts, value?.embeddingIndex, embeddingProvider());
-        $id('embedding-progress').textContent = `현재 규칙 임베딩 ${coverage.completed}/${coverage.total}개 완료${coverage.missing ? ` · ${coverage.missing}개 미완료` : ''}`;
-        $id('embedding-retry').disabled = working || !embeddingKey() || coverage.total === 0 || coverage.missing === 0;
-    }
+    for (const id of ['translation-profile', 'analysis-interval', 'collection-intensity', 'cleanup-threshold']) $id(id).disabled = working;
     $id('extract').disabled = working || !value;
     $id('stop').disabled = !extracting;
     $id('add').disabled = working || !value;
@@ -2092,7 +1797,8 @@ function scheduleMemory({ force = false } = {}) {
         memoryTimer = null;
         if (chatKey(context()) !== scheduledKey) return;
         if (!memoryPending) return;
-        if (extracting || translating || ((normalGenerating || busy) && !supportsBackgroundUtility(context(), settings().extractionProfileId || ''))) {
+        // Let the user's reply and its review finish before starting a new collection.
+        if (extracting || translating || normalGenerating || busy) {
             scheduleMemory({ force: memoryForcePending });
             return;
         }
@@ -2106,7 +1812,7 @@ export function syncMemories(options = {}) {
     if (options.cleanupOnly && (busy || normalGenerating || extracting || translating || memoryRun)) return Promise.resolve();
     if (memoryRun) return memoryRun;
     if (extracting || translating || !chatKey(context())) return Promise.resolve();
-    if ((busy || normalGenerating) && !supportsBackgroundUtility(context(), settings().extractionProfileId || '')) {
+    if ((busy || normalGenerating) && !supportsBackgroundUtility(context(), extractionProfile() || '')) {
         memoryPending = true;
         memoryPendingKey = chatKey(context());
         return Promise.resolve();
@@ -2193,7 +1899,7 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
     const state = chatState(value, ctx);
     const currentSourceChatId = sourceChatId(ctx);
     const epoch = memoryEpoch;
-    const profileId = settings().extractionProfileId || '';
+    const profileId = extractionProfile() || '';
     const job = { controller: new AbortController(), started: Date.now(), stageStarted: Date.now(), stage: '수집 준비', backgroundSafe: supportsBackgroundUtility(ctx, profileId) };
     const sameOrigin = () => chatKey(context()) === key && data(false) === value && epoch === memoryEpoch;
     const sameChat = () => sameOrigin() && !job.controller.signal.aborted;
@@ -2488,63 +2194,6 @@ async function judge(draft, facts, speaker, job = null, stage = 'JEV 답변 검�
     }
 }
 
-async function ensureFactEmbeddings(facts, { announce = true } = {}) {
-    const value = data(false);
-    if (!value) throw new Error('현재 채팅의 규칙 저장소를 찾지 못했어요.');
-    const provider = embeddingProvider();
-    const model = EMBEDDING_MODELS[provider];
-    const index = value.embeddingIndex ??= { provider, model, entries: {} };
-    if (index.provider !== provider || index.model !== model) {
-        index.provider = provider;
-        index.model = model;
-        index.entries = {};
-    }
-    index.entries ??= {};
-    const activeIds = new Set(facts.map((fact) => fact.id));
-    let changed = false;
-    for (const id of Object.keys(index.entries)) {
-        if (!activeIds.has(id)) { delete index.entries[id]; changed = true; }
-    }
-    const missing = facts.filter((fact) => {
-        const text = embeddingText(fact);
-        const entry = index.entries[fact.id];
-        return !entry || entry.text !== text || !unpackEmbedding(entry.vector);
-    });
-    if (missing.length) {
-        if (announce) status(`${embeddingLabel(provider)}로 규칙 ${missing.length}개를 임베딩하고 있어요…`);
-        const batchSize = provider === 'google-ai-studio' ? 40 : 4;
-        for (let start = 0; start < missing.length; start += batchSize) {
-            const batch = missing.slice(start, start + batchSize);
-            const texts = batch.map(embeddingText);
-            const vectors = await requestEmbeddings(texts, 'RETRIEVAL_DOCUMENT', provider);
-            batch.forEach((fact, indexInBatch) => {
-                index.entries[fact.id] = { text: texts[indexInBatch], vector: packEmbedding(vectors[indexInBatch]) };
-            });
-            changed = true;
-            if (announce && missing.length > batchSize) status(`${embeddingLabel(provider)} 규칙 임베딩 ${Math.min(start + batch.length, missing.length)}/${missing.length}`);
-        }
-    }
-    if (changed) scheduleStorageSave();
-    return index;
-}
-
-async function selectInjectionFactsByEmbedding(facts, ctx, job = null) {
-    checkReviewJob(job);
-    const recent = recentChat(ctx);
-    const latestUser = [...ctx.chat].reverse().find((message) => message?.is_user && isVisibleChatMessage(message));
-    const focus = `${latestUser?.name ?? ctx.name1}: ${String(latestUser?.mes ?? '').slice(0, 4000)}\n\n${recent}`;
-    const requested = positiveInteger(settings().maxInjectedMemories, 12);
-    const candidateLimit = Math.max(12, requested * 2);
-    const index = await ensureFactEmbeddings(facts);
-    checkReviewJob(job);
-    status('현재 장면을 임베딩하고 가까운 규칙 후보를 찾고 있어요…');
-    const [queryVector] = await requestEmbeddings([focus], 'RETRIEVAL_QUERY');
-    checkReviewJob(job);
-    const candidates = rankFactsByVectors(queryVector, facts, index.entries, candidateLimit);
-    if (!candidates.length) throw new Error('사용 가능한 규칙 임베딩이 없어요. 임베딩 연결을 다시 확인해 주세요.');
-    return { selected: candidates.slice(0, requested), candidateCount: candidates.length };
-}
-
 function correctionPrompt(draft, flagged, continuityContext = '') {
     const issues = flagged.map((item) => ({
         issue: item.kind === 'knowledge_leak' ? 'This character acts on information they have not learned.' : 'Current story state conflicts with an established fact.',
@@ -2775,6 +2424,7 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
     if(sourceState && reconcileMemory(owner,sourceState,ctx.chat,sourceChatId(ctx),pendingDeletion?.key===chatKey(ctx)?pendingDeletion:null)) scheduleStorageSave();
     const confirmed = owner?.facts.filter(fact => fact.active && isCurrent(fact)) ?? [];
     if (!confirmed.length) return;
+    if (config.reviewEnabled) await refreshSceneConnections();
     const useReview = Boolean(config.reviewEnabled && nativeReview && apiKey());
     if (useReview && ((extracting && !activeCollectionJob?.backgroundSafe) || (translating && !translationBackgroundSafe))) {
         const state = chatState(owner);
@@ -2790,18 +2440,11 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
         // run independently while its response is arriving.
         job.facts = JSON.parse(JSON.stringify(confirmed.map(item => ({ ...resolveFactNames(item, owner.nameAliases),
             supportingEvidence: availableSupportingEvidence(item, ctx.chat, sourceChatId(ctx), recentWindowStart(ctx.chat), messageSignature) }))));
-        let selected = job.facts;
-        if (config.developerMemorySelection && mode === 'normal') {
-            if (!embeddingKey()) throw new Error(`${embeddingLabel()} 임베딩 키가 없어요.`);
-            const result = await reviewStep(job, () => selectInjectionFactsByEmbedding(job.facts, ctx, job));
-            selected = result.selected;
-            job.selectionStats = { candidates: result.candidateCount, selected: selected.length };
-        }
         checkReviewJob(job);
         if (chatKey(context()) !== job.key) throw reviewCancelledError();
         const recent = recentChat(ctx, mode === 'swipe');
         job.activeContext = await runPluginStage('backlog-injection', {
-            facts: selected, recent, limit: job.selectionStats ? selected.length : MAX_FACTS,
+            facts: job.facts, recent, limit: MAX_FACTS,
         }, ctx.getRequestHeaders(), job.controller.signal);
         checkReviewJob(job);
         if (chatKey(context()) !== job.key || recentChat(context(), mode === 'swipe') !== recent)
@@ -2903,7 +2546,6 @@ function openWand() {
         const title = document.createElement('strong');
         title.id = 'hundredlog-wand-title';
         title.textContent = '100LOG';
-        registerDeveloperTitle(title);
         const close = document.createElement('button');
         close.type = 'button';
         close.id = 'hundredlog-wand-close';
@@ -2977,7 +2619,8 @@ function addWandButton() {
     menu.append(button);
 }
 
-export async function main() {
+export async function main(getSceneConnectionSettings) {
+    sceneSettings = getSceneConnectionSettings;
     const ctx = context();
     await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
     if (!globalThis.SceneLogHundredlogDiagnostics) {
@@ -2987,19 +2630,11 @@ export async function main() {
         subscribeDiagnostics(() => globalThis.dispatchEvent(new Event('scenelog-100log-diagnostics')));
     }
     globalThis.dispatchEvent(new Event('scenelog-100log-diagnostics'));
-    globalThis.addEventListener?.('focus', () => {
-        const jevWasSaved = sceneKeySaved(jevProvider());
-        const embeddingWasSaved = sceneKeySaved(embeddingProvider());
-        void refreshSceneConnections().then(() => {
-            if ($id('key') && !jevWasSaved && sceneKeySaved(jevProvider())) $id('key').value = '';
-            if ($id('embedding-key') && !embeddingWasSaved && sceneKeySaved(embeddingProvider())) $id('embedding-key').value = '';
-            render();
-        });
-    });
+    globalThis.addEventListener?.('focus', () => { void refreshSceneConnections().then(render); });
     installMemoryHooks(ctx);
-    if ($id('key')) { registerDeveloperTitle($id('title')); /* SceneLog supplies the launcher. */ return; }
+    if ($id('facts')) return;
     installStorageHooks(ctx);
-    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-story1', import.meta.url), { credentials: 'same-origin' });
+    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-shared-keys', import.meta.url), { credentials: 'same-origin' });
     if (!response.ok) throw new Error(`설정 화면 파일을 읽지 못했어요 (${response.status}).`);
     const html = await response.text();
     // Keep the panel mounted for event bindings, but expose it only through the wand.
@@ -3015,20 +2650,16 @@ export async function main() {
     storageNotice();
     bindMemoryScope();
     bindCollectionRanges();
-    registerDeveloperTitle($id('title'));
     for (const view of ['memory', 'settings']) {
         $id(`tab-${view}`).addEventListener('click', () => showView(view));
     }
     showView(selectedView);
     refreshProfiles();
-    for (const [id, key] of [['extraction-profile', 'extractionProfileId'], ['translation-profile', 'translationProfileId']]) {
-        $id(id)?.addEventListener('change', (event) => {
-            settings()[key] = event.target.value;
-            scheduleStorageSave();
-            status('연결 프로필 선택을 저장했어요.');
-        });
-    }
-    $id('profiles-refresh')?.addEventListener('click', () => { refreshProfiles(); status('연결 프로필 목록을 새로 불러왔어요.'); });
+    $id('translation-profile').addEventListener('change', event => {
+        settings().translationProfileId = event.target.value;
+        scheduleStorageSave();
+        status('번역용 연결 프로필을 저장했어요.');
+    });
     $id('translation-provider')?.addEventListener('change', (event) => {
         settings().translationProvider = event.target.value === 'google' ? 'google' : 'profile';
         scheduleStorageSave();
@@ -3038,196 +2669,6 @@ export async function main() {
     $id('translate-all')?.addEventListener('click', () => { void translateRecords('all'); });
     $id('translate-missing')?.addEventListener('click', () => { void translateRecords('missing'); });
     $id('translate-stop')?.addEventListener('click', () => { stopTranslationRequested = true; status('진행 중인 묶음을 마치고 번역을 멈출게요.'); });
-    function embeddingError(message = '') {
-        const element = $id('embedding-error');
-        if (!element) return;
-        element.textContent = message;
-        element.hidden = !message;
-    }
-    function loadEmbeddingKeyUi() {
-        if (!$id('embedding-key') || !$id('embedding-state')) return;
-        const provider = embeddingProvider();
-        const key = legacyEmbeddingKey(provider);
-        $id('embedding-key').value = sceneKeySaved(provider) ? '' : key;
-        $id('embedding-state').textContent = sceneKeySaved(provider) ? '씬로그에서 키 관리 · 연결 확인 가능'
-            : key ? '기존 키 저장됨 · 연결 확인으로 씬로그에 이관' : 'API 키를 입력해 주세요';
-        embeddingError();
-    }
-    $id('embedding-provider')?.addEventListener('change', (event) => {
-        settings().embeddingProvider = event.target.value === 'vertex-express' ? 'vertex-express' : 'google-ai-studio';
-        scheduleStorageSave();
-        loadEmbeddingKeyUi();
-        render();
-        status(`${embeddingLabel()} 임베딩을 사용하도록 선택했어요.`);
-    });
-    $id('embedding-key')?.addEventListener('input', () => { $id('embedding-state').textContent = '키 입력 중'; embeddingError(); });
-    $id('embedding-key')?.addEventListener('change', () => {
-        try {
-            const value = $id('embedding-key').value.trim();
-            const storage = `${EMBEDDING_KEY_PREFIX}${embeddingProvider()}`;
-            if (!sceneProviders) {
-                if (value) localStorage.setItem(storage, value);
-                else localStorage.removeItem(storage);
-            }
-            $id('embedding-state').textContent = value ? '키 저장됨 · 연결 확인 필요' : 'API 키를 입력해 주세요';
-        } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 2184 }); status('이 브라우저에 임베딩 키를 저장하지 못했어요.'); }
-    });
-    $id('embedding-test')?.addEventListener('click', async () => {
-        try {
-            const provider = embeddingProvider();
-            const key = $id('embedding-key').value.trim();
-            const server = sceneProviders?.[provider];
-            if (!key && !sceneKeySaved(provider)) throw new Error('임베딩 API 키를 입력해 주세요.');
-            const migration = server && !server.unavailable && key ? await importSceneKey(provider, key) : null;
-            if (!sceneKeySaved(provider)) localStorage.setItem(`${EMBEDDING_KEY_PREFIX}${provider}`, key);
-            if (sceneKeySaved(provider)) $id('embedding-key').value = '';
-            busy = true; render();
-            $id('embedding-state').textContent = `${embeddingLabel()} 연결 확인 중…`;
-            const [vector] = await requestEmbeddings(['현재 장면에 필요한 최근 규칙 검색'], 'RETRIEVAL_QUERY');
-            if (!Array.isArray(vector) || vector.length < 8) throw new Error('임베딩 테스트 결과를 확인할 수 없어요.');
-            if (migration?.matches) removeMigratedKey(`${EMBEDDING_KEY_PREFIX}${provider}`, key);
-            const facts = data(false)?.facts.filter((fact) => fact.active && isCurrent(fact)) ?? [];
-            if (facts.length) await ensureFactEmbeddings(facts);
-            $id('embedding-state').textContent = `${embeddingLabel()} 연결됨`;
-            embeddingError();
-            status(facts.length ? `임베딩 연결 완료 · 현재 규칙 ${facts.length}개를 준비했어요.` : '임베딩 연결을 확인했어요. 저장된 현재 규칙은 아직 없어요.');
-        } catch (error) { diagnosticError('기타', error, { site: 2200 });
-            $id('embedding-state').textContent = '연결 실패';
-            embeddingError(error.message);
-            status(error.message);
-        } finally { busy = false; render(); }
-    });
-    $id('embedding-retry')?.addEventListener('click', async () => {
-        try {
-            if (!embeddingKey()) throw new Error('임베딩 API 키를 먼저 입력해 주세요.');
-            const facts = data(false)?.facts.filter((fact) => fact.active && isCurrent(fact)) ?? [];
-            const before = embeddingCoverage(facts, data(false)?.embeddingIndex, embeddingProvider());
-            if (!before.total) { status('임베딩할 현재 규칙이 없어요.'); return; }
-            if (!before.missing) { status(`현재 규칙 ${before.total}개가 모두 임베딩되어 있어요.`); return; }
-            busy = true; render();
-            $id('embedding-state').textContent = `${embeddingLabel()} 누락 임베딩 재시도 중…`;
-            await ensureFactEmbeddings(facts);
-            const after = embeddingCoverage(facts, data(false)?.embeddingIndex, embeddingProvider());
-            $id('embedding-state').textContent = `${embeddingLabel()} 연결됨`;
-            embeddingError();
-            status(`누락 임베딩 재시도 완료 · ${after.completed}/${after.total}개 성공${after.missing ? ` · ${after.missing}개 미완료` : ''}`);
-        } catch (error) { diagnosticError('기타', error, { site: 2220 });
-            $id('embedding-state').textContent = '재시도 실패';
-            embeddingError(error.message);
-            status(error.message);
-        } finally { busy = false; render(); }
-    });
-    $id('embedding-clearkey')?.addEventListener('click', () => {
-        localStorage.removeItem(`${EMBEDDING_KEY_PREFIX}${embeddingProvider()}`);
-        $id('embedding-key').value = '';
-        $id('embedding-state').textContent = 'API 키를 입력해 주세요';
-        settings().developerMemorySelection = false;
-        scheduleStorageSave();
-        embeddingError();
-        render();
-        status(`${embeddingLabel()} 임베딩 키를 삭제했어요.`);
-    });
-    $id('developer-memory')?.addEventListener('change', (event) => {
-        if (event.target.checked && !embeddingKey()) { status(`${embeddingLabel()} 임베딩 키를 먼저 입력해 주세요.`); render(); return; }
-        settings().developerMemorySelection = event.target.checked;
-        scheduleStorageSave();
-        render();
-        status(event.target.checked ? '임베딩으로 현재 장면과 가까운 규칙을 골라 주입해요.' : '맞춤 규칙 주입을 껐어요.');
-    });
-    $id('injection-limit')?.addEventListener('change', (event) => {
-        settings().maxInjectedMemories = positiveInteger(event.target.value, 12);
-        event.target.value = String(settings().maxInjectedMemories);
-        scheduleStorageSave();
-        status(`한 번에 최대 ${settings().maxInjectedMemories}개 규칙을 주입해요.`);
-    });
-    $id('developer-lock')?.addEventListener('click', () => {
-        setDeveloperUnlocked(false);
-        status('개발자 모드를 잠갔어요. 설정값은 그대로 유지돼요.');
-    });
-    loadEmbeddingKeyUi();
-    function loadJevKeyUi() {
-        const provider = jevProvider();
-        const key = legacyJevKey(provider);
-        if ($id('key')) $id('key').value = sceneKeySaved(provider) ? '' : key;
-        if ($id('server')) $id('server').textContent = sceneKeySaved(provider) ? '씬로그에서 키 관리 · 연결 확인 가능'
-            : key ? '기존 키 저장됨 · 연결 확인으로 씬로그에 이관' : 'API 키를 입력해 주세요';
-    }
-    loadJevKeyUi();
-    function connectionError(message = '') {
-        const element = $id('connection-error');
-        if (!element) return;
-        element.textContent = message;
-        element.hidden = !message;
-    }
-    $id('jev-provider')?.addEventListener('change', (event) => {
-        stopReviewJob();
-        settings().jevProvider = event.target.value === 'nanogpt' ? 'nanogpt' : 'typesafe';
-        if (!apiKey()) settings().reviewEnabled = false;
-        loadJevKeyUi();
-        connectionError();
-        scheduleStorageSave(); render();
-        status(jevProvider() === 'nanogpt' ? 'NanoGPT 제브로 변경했어요. NanoGPT API 키를 입력하고 연결을 확인해 주세요.' : 'TypeSafe 제브로 변경했어요. TypeSafe API 키를 입력하고 연결을 확인해 주세요.');
-    });
-    $id('key')?.addEventListener('input', () => {
-        $id('server').textContent = '키 입력 중';
-        connectionError();
-    });
-    $id('key')?.addEventListener('change', () => {
-        try {
-            const value = $id('key').value.trim();
-            if (sceneProviders) {
-                $id('server').textContent = '연결 확인으로 씬로그에 키를 저장해요.';
-                return;
-            }
-            if (value) localStorage.setItem(jevKeyStorage(), value);
-            else {
-                localStorage.removeItem(jevKeyStorage());
-                if (jevProvider() === 'typesafe') localStorage.removeItem(LEGACY_KEY_STORAGE);
-            }
-            $id('server').textContent = value ? '키 저장됨 · 연결 확인 필요' : 'API 키를 입력해 주세요';
-        } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 2273 }); status('이 브라우저에 키를 저장하지 못했어요.'); }
-    });
-    $id('test')?.addEventListener('click', async () => {
-        const testedProvider = jevProvider();
-        try {
-            const value = $id('key').value.trim();
-            if (!value && !sceneKeySaved(testedProvider) && !sceneProviders?.[testedProvider]?.shared) throw new Error('API 키를 입력해 주세요.');
-            const migration = sceneProviders && (!sceneKeySaved(testedProvider) || value)
-                ? await importSceneKey(testedProvider, value) : null;
-            if (!sceneKeySaved(testedProvider)) localStorage.setItem(jevKeyStorage(testedProvider), value);
-            if (jevProvider() !== testedProvider) return;
-            if (sceneKeySaved(testedProvider)) $id('key').value = '';
-            $id('server').textContent = 'Jev 연결 확인 중…';
-            const result = await requestJev('The sky is blue.', { test: { type: 'noul', instructions: 'Does the sentence state a color of the sky?' } });
-            if (jevProvider() !== testedProvider) return;
-            if (result.answers.test?.type !== 'noul') throw new Error('Jev 테스트 응답 형식이 맞지 않아요.');
-            if (migration?.matches) {
-                removeMigratedKey(jevKeyStorage(testedProvider), value);
-                if (testedProvider === 'typesafe') removeMigratedKey(LEGACY_KEY_STORAGE, value);
-            }
-            $id('server').textContent = 'Jev 연결됨';
-            connectionError();
-            status(`Jev에 연결됐어요 (${lastJevTransport}).`);
-            render();
-        } catch (error) { diagnosticError('기타', error, { site: 2286 });
-            if (jevProvider() !== testedProvider) return;
-            $id('server').textContent = '연결 실패';
-            connectionError(error.message);
-            status(error.message);
-        }
-    });
-    $id('clearkey')?.addEventListener('click', () => {
-        localStorage.removeItem(jevKeyStorage());
-        if (jevProvider() === 'typesafe') localStorage.removeItem(LEGACY_KEY_STORAGE);
-        $id('key').value = '';
-        $id('server').textContent = 'API 키를 입력해 주세요';
-        connectionError();
-        settings().reviewEnabled = false;
-        stopReviewJob();
-        scheduleStorageSave();
-        status('JEV 키를 삭제하고 답변 검수만 껐어요. 기억 수집·주입은 기존 설정대로 유지해요.');
-        render();
-    });
     $id('add')?.addEventListener('click', async () => {
         const value = data();
         const text = $id('newfact').value.trim();
@@ -3284,8 +2725,9 @@ export async function main() {
         scheduleStorageSave();
         try { await applyEvictionSetting(); } catch (error) { diagnosticError('규칙 저장', error); status(error.message); }
     });
-    $id('review-enabled')?.addEventListener('change', (event) => {
-        if (event.target.checked && !apiKey()) { event.target.checked = false; status('JEV 답변 검수를 켜려면 아래에 JEV 키를 입력해 주세요. 기억 수집·주입은 키 없이 사용할 수 있어요.'); return; }
+    $id('review-enabled')?.addEventListener('change', async (event) => {
+        if (event.target.checked) await refreshSceneConnections();
+        if (event.target.checked && !apiKey()) { event.target.checked = false; status('JEV 답변 검수를 켜려면 씬로그 키설정에서 Jev 키를 저장해 주세요. 기억 수집·주입은 키 없이 사용할 수 있어요.'); return; }
         settings().reviewEnabled = event.target.checked;
         if (!event.target.checked) stopReviewJob();
         scheduleStorageSave(); render();

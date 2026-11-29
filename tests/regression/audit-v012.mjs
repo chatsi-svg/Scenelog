@@ -44,6 +44,7 @@ import * as identity from '../../src/context/message-identity.js';
 import * as toasts from '../../src/ui/toasts.js';
 import { MASCOT_ICON_URL } from '../../src/ui/mascot.js';
 const source = (await readFile(new URL('../../src/app/bootstrap.js', import.meta.url), 'utf8'))
+    .replace(/^export (?=function getSceneConnectionSettings\()/gm, '')
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\r?\n/gm, '');
 import {classifyAnswers} from '../../src/decision/classify.js';
 export function fixture({analysis=false,sceneFactory=createSceneExecution}={}) {

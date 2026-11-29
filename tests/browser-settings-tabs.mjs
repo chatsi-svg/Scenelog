@@ -38,14 +38,10 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
             <label><input id="hundredlog-auto-memory" type="checkbox"><span>사용</span></label>
             <div id="hundredlog-view-settings" hidden>
                 <section>
-                    <label for="hundredlog-extraction-profile">정리용 프로필</label>
-                    <div class="hundredlog-profile-row"><select id="hundredlog-extraction-profile"><option>기존 프로필</option></select></div>
                     <div id="hundredlog-translation-profile-setting">번역 프로필</div>
                     <label><input id="hundredlog-test-collect" type="checkbox">기억 수집</label>
                 </section>
                 <section><label><input id="hundredlog-review-enabled" type="checkbox">답변 검수</label>
-                    <label for="hundredlog-jev-provider">JEV 서비스</label>
-                    <select id="hundredlog-jev-provider"><option>TypeSafe</option></select>
                 </section>
                 <section class="hundredlog-diagnostics">100로그 오류 원본</section>
             </div>`;
@@ -61,9 +57,9 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     assert.equal(await page.locator('#hundredlog-test-collect').isVisible(), true);
     await page.locator('#hundredlog-test-collect').check();
     assert.equal(await page.evaluate(() => mockBacklogCollect), true);
-    assert.equal(await page.locator('#hundredlog-extraction-profile').isVisible(), false);
+    assert.equal(await page.locator('#hundredlog-translation-profile-setting').isVisible(), false);
     await page.locator('#sr-settings-tab-shared').click();
-    assert.equal(await page.locator('#hundredlog-extraction-profile').isVisible(), true);
+    assert.equal(await page.locator('#hundredlog-translation-profile-setting').isVisible(), true);
     await page.locator('#hundredlog-auto-memory').check();
     assert.equal(await page.evaluate(() => mockBacklogEnabled), true);
     assert.equal(await page.locator('#hundredlog-review-enabled').isVisible(), false);
@@ -80,7 +76,7 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     await page.locator('#sr-close').click();
     await page.waitForFunction(() => document.querySelector('#hundredlog-view-settings')?.parentElement.id === 'hundredlog-test-home');
     assert.equal(await page.locator('#hundredlog-view-settings').getAttribute('hidden'), '');
-    assert.equal(await page.locator('#hundredlog-extraction-profile').evaluate(node => Boolean(node.closest('#hundredlog-view-settings'))), true);
+    assert.equal(await page.locator('#hundredlog-translation-profile-setting').evaluate(node => Boolean(node.closest('#hundredlog-view-settings'))), true);
     assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(), true);
     await page.locator('#hundredlog-test-home').evaluate(node => node.remove());
     store.settings.global.showChatIcon = false;

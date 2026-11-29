@@ -10,11 +10,12 @@ import {requestWithConnectionProfile} from '../src/adapters/connection-profile.j
 
 // The RP selection may change while the extension request is in flight.
 {
-    let rpProfile='glm',release;
+    let rpProfile='glm',release,markSent;
+    const sent=new Promise(resolve=>{markSent=resolve;});
     const called=[],service={getProfile:id=>({id,model:id==='extension-profile'?'analysis-model':rpProfile}),validateProfile(){},
-        sendRequest:(id,_messages,_tokens,options)=>{called.push({id,options});return new Promise(resolve=>{release=resolve;});}};
+        sendRequest:(id,_messages,_tokens,options)=>{called.push({id,options});markSent();return new Promise(resolve=>{release=resolve;});}};
     const pending=requestWithConnectionProfile(service,'extension-profile','Synthetic analysis.',{});
-    await Promise.resolve();rpProfile='deepseek';
+    await sent;rpProfile='deepseek';
     assert.equal(called[0].id,'extension-profile');assert.equal(called[0].options.includePreset,false);
     assert.equal(called[0].options.signal.aborted,false);
     release({content:'{"ok":true}'});

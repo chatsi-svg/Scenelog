@@ -393,7 +393,7 @@ function bindForm() {
     deps.document.getElementById('sr-profile-emotion')?.addEventListener('change', event => deps.runUiTask((async () => {
         if (event.target.checked && !deps.settings.reasonerProfileId) {
             event.target.checked = false;
-            throw new Error('설정 → 모델·키 설정에서 연결 프로필을 먼저 선택하세요.');
+            throw new Error('통합관리설정 → 씬로그 키설정에서 연결 프로필을 먼저 선택하세요.');
         }
         await deps.savePreference('profileEmotionJudgment', event.target.checked);
         deps.setFormValues();

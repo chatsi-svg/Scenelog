@@ -1023,3 +1023,5 @@ jQuery(() => void (startupPromise=init().then(()=>{
     noteDiagnostic('startup',{module:'src/app/bootstrap.js',status:'failed',errorKind:error?.code||'STARTUP_FAILED'});
     notifySceneReaderToast(window, 'error', '씬판독기를 불러오지 못했습니다.', '씬판독기');
 }));
+
+export function getSceneConnectionSettings() { return runtime.settings; }

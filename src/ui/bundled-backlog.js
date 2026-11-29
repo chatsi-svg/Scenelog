@@ -1,5 +1,5 @@
 let engine, loaded;
-export function startBacklog() {
+export function startBacklog(getSceneConnectionSettings) {
     const ctx = globalThis.SillyTavern.getContext();
     const ready = (ctx.eventTypes ?? ctx.event_types)?.APP_READY;
     const start = async () => {
@@ -9,7 +9,7 @@ export function startBacklog() {
         css.href = new URL('../vendor/100log/style.css', import.meta.url).href;
         document.head.append(css);
         engine = import('../vendor/100log/index.js').then(async module => {
-            await module.main();
+            await module.main(getSceneConnectionSettings);
             loaded=module;
             return module;
         });

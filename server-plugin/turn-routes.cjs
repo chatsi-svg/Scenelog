@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const {pathToFileURL} = require('node:url');
 const {gunzipSync} = require('node:zlib');
 const {createTurnWorker,status} = require('./turn-worker.cjs');
+const {createModelRequestQueue,isModelRequest} = require('./model-requests.cjs');
 
 const hash = s => crypto.createHash('sha256').update(s).digest('hex');
 const fail = (code,status=409) => Object.assign(new Error(code),{code,status});
@@ -39,6 +40,7 @@ function engine() {
 }
 function register(router,safeRoot) {
     const pending = new Map();
+    const attachModelQueue = createModelRequestQueue();
     function api(route,action) {
         router.post('/turn/'+route,async(req,res)=>{
             try {const root=safeRoot(req);res.json(await action(req,root));}
@@ -109,6 +111,7 @@ function register(router,safeRoot) {
                 const timer=setTimeout(()=>void browser.close().catch(()=>{}),20*60*1000);
                 try {
                     const ctx=await browser.newContext({serviceWorkers:'block',ignoreHTTPSErrors:encrypted,httpCredentials});
+                    const forwardModel = attachModelQueue(ctx,root);
                     await ctx.addCookies(cookies);
                     await ctx.addInitScript(()=>{window.__sceneLogWorker=true;});
                     let captured, stale=false;
@@ -131,6 +134,10 @@ function register(router,safeRoot) {
                             captured=body.chat;
                             return route.fulfill({json:{ok:true}});
                         }
+                        if(isModelRequest(url.pathname))return forwardModel(route,()=>{
+                            if(!unchanged()) stale=true;
+                            return !stale && !controller.signal.aborted;
+                        });
                         return route.continue();
                     });
                     const page=await ctx.newPage();

@@ -8,3 +8,16 @@ export function jevConnection(settings = {}, override = null) {
     if(provider==='typesafe' && !OFFICIAL_JEV_MODELS.includes(official))throw new Error('공홈 Jev 최신 자동, 1.14 또는 1.13을 선택하세요.');
     return {provider, model:provider === 'nanogpt' ? model : official};
 }
+
+export function jevRoute(provider) {
+    return provider === 'nanogpt' ? '/nanogpt/systemone' : '/systemone';
+}
+
+export function sendStoredJev(connection, state, questions, headers, signal) {
+    return fetch('/api/plugins/scene-reader-jev' + jevRoute(connection.provider), {
+        method: 'POST',
+        headers: {...headers, 'Content-Type':'application/json'},
+        body: JSON.stringify({state, questions, model:connection.model}),
+        signal,
+    });
+}

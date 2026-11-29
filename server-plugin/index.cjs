@@ -143,8 +143,8 @@ async function init(router) {
     require('./100log-store.cjs').registerBacklogStore(router,{safeRoot,storageHandler});
     require('./execution.cjs').register(router, safeRoot);
     require('./turn-routes.cjs').register(router,safeRoot);
-    register100logConnections(router, { pathsFor, load: legacyV2.load, save: legacyV2.save, storageHandler, typesafeUrl: UPSTREAM });
-    require('./nanogpt-jev.cjs').register(router,{pathsFor,load:legacyV2.load,save:legacyV2.save,storageHandler});
+    register100logConnections(router, { pathsFor, load: legacyV2.load, storageHandler });
+    const handleNanoJev = require('./nanogpt-jev.cjs').register(router,{pathsFor,load:legacyV2.load,save:legacyV2.save,storageHandler});
     const getNanoEmbeddingKey=async request=>{
         const files=pathsFor(request),saved=await legacyV2.load(files.root,files.secret,{});
         return String(saved.nanoEmbeddingKey||'').trim();
@@ -257,7 +257,7 @@ async function init(router) {
         response.json({ ok: true, backups: await listBackups(request) });
     }));
 
-    router.post('/systemone', async (request, response) => {
+    async function handleOfficialJev(request, response) {
         let saved = {};
         try { const files=pathsFor(request);saved = await legacyV2.load(files.root,files.secret, {}); } catch { /* compatibility with tests without a user root */ }
         const apiKey = String(request.get('X-Jev-Key') || saved.jevKey || '').trim();
@@ -278,6 +278,15 @@ async function init(router) {
             if (error?.name === 'AbortError') return sendError(response, 504, 'Jev request timed out.');
             return sendError(response, 502, 'Could not connect to the Jev API.');
         } finally { clearTimeout(timeout); }
+    }
+    router.post('/systemone', handleOfficialJev);
+    // Older standalone 100LOG clients still post judgments to this address.
+    router.post('/100log/connections/jev', (req, res) => {
+        const {provider,state,questions} = req.body || {};
+        if (!['typesafe','nanogpt'].includes(provider)) return sendError(res,400,'Unsupported Jev provider.');
+        const nano = provider === 'nanogpt';
+        req.body = {state,questions,model:nano ? 'typesafe/jev-1.14' : 'jev-latest'};
+        return nano ? handleNanoJev(req,res) : handleOfficialJev(req,res);
     });
 }
 
