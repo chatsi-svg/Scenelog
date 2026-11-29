@@ -47,7 +47,9 @@ let gateScenario=null;
 let worldChoice='no';
 let recordReview=null;
 let backlogFile;
-const host=`<!doctype html><html><meta charset="utf-8"><style>:root{--SmartThemeBodyColor:#eee;--SmartThemeBlurTintColor:#25252b;--SmartThemeBorderColor:#666;--SmartThemeQuoteColor:#9cbfff}body{margin:0;background:#202025;color:var(--SmartThemeBodyColor);font:16px Arial}button,input,select,textarea{box-sizing:border-box;font:inherit}button{cursor:pointer}select,input,textarea{color:inherit;background:var(--SmartThemeBlurTintColor)}.menu_button{border:1px solid var(--SmartThemeBorderColor);border-radius:5px;padding:7px}.text_pole{width:100%;border:1px solid #666;padding:6px}.checkbox_label{display:flex;align-items:center;gap:6px}.checkbox_label input{width:auto}</style><link rel="stylesheet" href="${prefix}style.css"><div id="extensions_settings"></div><div id="extensionsMenu"></div><div id="leftSendForm"><button id="extensionsMenuButton">wand</button></div><textarea id="send_textarea"></textarea><script>
+const host=`<!doctype html><html><meta charset="utf-8"><style>:root{--SmartThemeBodyColor:#eee;--SmartThemeBlurTintColor:#25252b;--SmartThemeBorderColor:#666;--SmartThemeQuoteColor:#9cbfff}body{margin:0;background:#202025;color:var(--SmartThemeBodyColor);font:16px Arial}button,input,select,textarea{box-sizing:border-box;font:inherit}button{cursor:pointer}select,input,textarea{color:inherit;background:var(--SmartThemeBlurTintColor)}.menu_button{border:1px solid var(--SmartThemeBorderColor);border-radius:5px;padding:7px}.text_pole{width:100%;border:1px solid #666;padding:6px}.checkbox_label{display:flex;align-items:center;gap:6px}.checkbox_label input{width:auto}.inline-drawer-header{display:flex;justify-content:space-between;align-items:center;cursor:pointer}.inline-drawer-content{display:none}</style><link rel="stylesheet" href="${prefix}style.css"><div id="extensions_settings"></div><div id="extensionsMenu"></div><div id="leftSendForm"><button id="extensionsMenuButton">wand</button></div><textarea id="send_textarea"></textarea><script>
+// Emulate the host's delegated native extension drawer handler.
+document.addEventListener('click',event=>{const toggle=event.target.closest('.inline-drawer-toggle');if(!toggle)return;const drawer=toggle.closest('.inline-drawer'),content=drawer.querySelector(':scope > .inline-drawer-content'),icon=toggle.querySelector('.inline-drawer-icon');const open=getComputedStyle(content).display==='none';content.style.display=open?'block':'none';icon?.classList.toggle('down',!open);icon?.classList.toggle('up',open);});
 const listeners=new Map(), prompts={},macros={};
 window.mock={chat:[],prompts,macros,errors:[],worldBooks:{'Hunter Lore':{entries:{1:{uid:1,key:['door'],content:'The council meets tomorrow.'},2:{uid:2,key:['unrelated'],content:'Not relevant.'}}},'Hunter Extra':{entries:{3:{uid:3,constant:true,content:'Hunter owns the house.'}}},'Persona Lore':{entries:{4:{uid:4,key:['friend'],content:'Rosa is a friend of the user persona.'}}},'Persona Specific':{entries:{5:{uid:5,key:['neighbor'],content:'Rosa knows the user persona as a neighbor.'}}}},async emit(name,...args){if(name==='GENERATION_AFTER_COMMANDS')await mock.emit('GENERATION_STARTED',...args);for(const fn of listeners.get(name)||[])await fn(...args)}};
 window.ctx={mainApi:'openai',characterId:1,characters:[null,{avatar:'Hunter.png',data:{description:'Sawyer Valentine is Hunter’s colleague.',personality:'Hunter speaks carefully under pressure.',extensions:{world:'Hunter Lore'}}}],powerUserSettings:{persona_description_lorebook:'Persona Lore',persona_descriptions:{'User.png':{lorebook:'Persona Specific'}}},chatId:'test-room',chatMetadata:{},name1:'User',name2:'Hunter',chat:mock.chat,extensionPrompts:prompts,saveMetadata:async()=>{},macros:{register(name,value){macros[name]=value.handler},category:{MISC:'misc'}}};
@@ -295,15 +297,15 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.waitForFunction(()=>document.querySelector('#scene-reader-quick-button img')?.naturalWidth>0);
     assert.deepEqual(await page.locator('#scene-reader-quick-button').evaluate(node=>({width:node.offsetWidth,height:node.offsetHeight})),{width:32,height:32},'opening button keeps its original size');
     assert.equal(await page.locator('#scene-reader-quick-button img').evaluate(node=>node.offsetWidth),26);
-    assert.equal(await page.locator('#scene-reader-extension-settings').evaluate(e=>e.open),false);
-    await page.locator('#scene-reader-extension-settings > summary').click();
+    assert.equal(await page.locator('#scene-reader-extension-settings > .inline-drawer-content').isVisible(),false);
+    await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     assert.equal(await page.locator('#sr-extension-icon').count(),0);
     store.settings.global.showChatIcon=false;
     await page.reload();
     await page.locator('#scene-reader-extension-settings').waitFor();
-    assert.equal(await page.locator('#scene-reader-extension-settings').evaluate(e=>e.open),false);
+    assert.equal(await page.locator('#scene-reader-extension-settings > .inline-drawer-content').isVisible(),false);
     assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true,'legacy hidden-icon preference no longer hides the entry');
-    await page.locator('#scene-reader-extension-settings > summary').click();
+    await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-enabled').uncheck();
     await page.waitForFunction(()=>!document.getElementById('sr-enabled').checked);
     assert.equal(store.settings.global.enabled,false);
@@ -454,7 +456,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#scene-reader-quick-button').click();
     assert.equal(await page.locator('#scene-reader-dialog').evaluate(node=>node.getBoundingClientRect().height),756,'custom size survives closing');
     await page.reload();
-    await page.locator('#scene-reader-extension-settings > summary').click();
+    await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#scene-reader-quick-button').click();
     assert.equal(await page.locator('#scene-reader-dialog').evaluate(node=>node.getBoundingClientRect().height),756,'custom size survives page reload');
     await page.evaluate(()=>window.toastr.info('toast layer after reload'));

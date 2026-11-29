@@ -66,6 +66,7 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             assert.ok(developer.height <= 42, 'collapsed developer mode must stay compact');
             assert.equal(await page.locator('.sr-developer-lock > summary').evaluate(node => getComputedStyle(node).textAlign), 'left');
             await page.locator('.sr-developer-lock').evaluate(node => { node.open = true; });
+            assert.equal(await page.locator('#sr-owner-status').isVisible(), false, 'unlocked status takes no space');
             for (const expanded of [false, true]) {
                 await page.locator('#sr-hub-trace-panel, #sr-backlog-diagnostics-panel').evaluateAll((nodes, open) => nodes.forEach(node => { node.open = open; }), expanded);
                 const trace = await rect('#sr-hub-trace-panel'), backlog = await rect('#sr-backlog-diagnostics-panel');
@@ -98,6 +99,12 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             await page.locator('#sr-settings-tab-backlog').click();
             const cleanup = await rect('#hundredlog-cleanup-threshold'), cleanButton = await rect('#hundredlog-cleanup-now');
             assert.ok(Math.abs(cleanup.y + cleanup.height/2 - cleanButton.y - cleanButton.height/2) < 2, 'clean now sits beside the threshold');
+            for (const id of ['hundredlog-analysis-interval', 'hundredlog-memory-limit']) {
+                const number = await rect('#' + id);
+                assert.ok(Math.abs(number.width - cleanup.width) < 1 && number.height === cleanup.height, 'collection number inputs share dimensions');
+            }
+            const unit = await rect('.sr-backlog-cleanup-field > span');
+            assert.ok(cleanButton.x - unit.right >= 11, 'cleanup action is separated from the unit');
             const rowGaps = await page.locator('.sr-backlog-collection-card').evaluate(node => {
                 const rows = [...node.children].filter(child => child.getBoundingClientRect().height > 0).map(child => child.getBoundingClientRect());
                 return rows.slice(1).map((row, i) => row.top - rows[i].bottom);
