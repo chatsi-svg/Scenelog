@@ -95,7 +95,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     </nav>
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <section class="sr-settings-card"><h3>확장 사용</h3>
-                            <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span><strong>씬판독기 사용</strong></span></label>
+                            <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span>씬판독기 사용</span></label>
                             <div id="sr-backlog-enabled-slot" class="sr-backlog-surface"><p id="sr-backlog-enabled-placeholder" role="status">내장 백로그를 불러오는 중입니다.</p></div>
                         </section>
                         <section class="sr-settings-card sr-connection-card"><h3>모델·키 설정</h3><div class="sr-connection-grid">

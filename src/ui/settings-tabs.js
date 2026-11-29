@@ -166,6 +166,21 @@ export function bindSettingsTabs({ document, dialog }) {
                 move(child, card);
             }
         }
+        const cleanup = document.getElementById('hundredlog-cleanup-threshold');
+        const collection = cleanup?.closest('.hundredlog-settings-block');
+        const cleanupField = cleanup?.closest('.hundredlog-number-field');
+        if (collection && cleanupField) {
+            collection.classList.add('sr-backlog-collection-card');
+            cleanupField.classList.add('sr-backlog-cleanup-field');
+            restore.push(() => {
+                collection.classList.remove('sr-backlog-collection-card');
+                cleanupField.classList.remove('sr-backlog-cleanup-field');
+            });
+            // Move the bound buttons so standalone and bundled backlogs keep their handlers.
+            for (const id of ['hundredlog-cleanup-now', 'hundredlog-cleanup-stop']) {
+                move(document.getElementById(id), cleanupField);
+            }
+        }
         const nativeDiagnostics = source.querySelector('.hundredlog-diagnostics');
         if (nativeDiagnostics) {
             move(nativeDiagnostics, diagnostics);

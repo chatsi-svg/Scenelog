@@ -14,6 +14,9 @@ export async function checkUiSpacing(page, setViewportSize, root) {
         home.innerHTML = html;
         home.querySelector('#hundredlog-collection-ranges').innerHTML = '<div class="hundredlog-range-row"><code>&lt;Info_panel&gt;</code><code>&lt;/Info_panel&gt;</code><button class="menu_button">삭제</button></div>';
         document.body.append(home);
+        localStorage.setItem('scene-reader-owner-unlocked-v1', 'yes');
+        window.cleanupClicks = 0;
+        home.querySelector('#hundredlog-cleanup-now').addEventListener('click', () => window.cleanupClicks++);
     }, { html, css });
     await page.locator('#scene-reader-quick-button').click();
     await mkdir(path.join(root, 'artifacts'), { recursive: true });
@@ -48,6 +51,48 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             const card = await rect('#sr-data-cleanup');
             assert.ok(Math.abs(developer.width - card.width) < 2, 'developer card must match other card widths');
             assert.ok(developer.height <= 42, 'collapsed developer mode must stay compact');
+            assert.equal(await page.locator('.sr-developer-lock > summary').evaluate(node => getComputedStyle(node).textAlign), 'left');
+            await page.locator('.sr-developer-lock').evaluate(node => { node.open = true; });
+            for (const expanded of [false, true]) {
+                await page.locator('#sr-hub-trace-panel, #sr-backlog-diagnostics-panel').evaluateAll((nodes, open) => nodes.forEach(node => { node.open = open; }), expanded);
+                const trace = await rect('#sr-hub-trace-panel'), backlog = await rect('#sr-backlog-diagnostics-panel');
+                assert.ok(Math.abs(trace.x - backlog.x) < 1 && Math.abs(trace.width - backlog.width) < 1, 'developer panels align when closed and open');
+                assert.ok(backlog.y - trace.bottom >= 7, 'developer panels have a visible gap');
+                if (!expanded) assert.ok(trace.height <= 40 && backlog.height <= 40, 'diagnostic headings use compact borders');
+                else {
+                    const log = await rect('#sr-hub-run-trace'), native = await rect('#hundredlog-diagnostics-log');
+                    assert.ok(Math.abs(log.width - native.width) < 1 && log.height === native.height, 'both log boxes share dimensions');
+                    assert.equal(await page.locator('.sr-developer-lock').evaluate(node => node.scrollWidth > node.clientWidth + 1), false);
+                    if (width === 390) await page.locator('.sr-developer-lock').screenshot({ path: path.join(root, `artifacts/ui-diagnostics-${theme}.png`) });
+                }
+            }
+            await page.locator('.sr-developer-lock').evaluate(node => { node.open = false; });
+            assert.equal(await page.locator('#sr-enabled + span').evaluate(node => getComputedStyle(node).fontWeight), '400');
+            await page.locator('#sr-room-link').evaluate(node => { node.hidden = false; });
+            const room = await rect('#sr-room-link');
+            const story = await rect('#sr-shared-storage .sr-action-row button:last-child');
+            assert.ok(Math.abs(room.y - story.y) < 1 && story.x > room.right, 'room and story actions share a row');
+            const connectionGaps = await page.locator('#sr-backlog-connections-slot .sr-settings-card').evaluateAll(cards => cards.flatMap(card => {
+                const label = card.querySelector(':scope > .hundredlog-label');
+                return label ? [label.getBoundingClientRect().top - card.querySelector('h3').getBoundingClientRect().bottom] : [];
+            }));
+            assert.ok(connectionGaps.length >= 2 && connectionGaps.every(gap => gap <= 9), 'backlog service labels stay close to headings');
+            await page.locator('#sr-settings-tab-scene').click();
+            await page.locator('#sr-injection-placement').evaluate(node => { node.open = true; });
+            const placementGaps = await page.locator('#sr-injection-placement > label').evaluateAll(labels => labels.map(label => label.nextElementSibling.getBoundingClientRect().top - label.getBoundingClientRect().bottom));
+            assert.ok(placementGaps.every(gap => gap >= 4 && gap <= 7), 'placement labels have consistent field spacing');
+            if (width === 390) await page.locator('#sr-injection-placement').screenshot({ path: path.join(root, `artifacts/ui-placement-${theme}.png`) });
+            await page.locator('#sr-settings-tab-backlog').click();
+            const cleanup = await rect('#hundredlog-cleanup-threshold'), cleanButton = await rect('#hundredlog-cleanup-now');
+            assert.ok(Math.abs(cleanup.y + cleanup.height/2 - cleanButton.y - cleanButton.height/2) < 2, 'clean now sits beside the threshold');
+            const rowGaps = await page.locator('.sr-backlog-collection-card').evaluate(node => {
+                const rows = [...node.children].filter(child => child.getBoundingClientRect().height > 0).map(child => child.getBoundingClientRect());
+                return rows.slice(1).map((row, i) => row.top - rows[i].bottom);
+            });
+            assert.ok(rowGaps.every(gap => Math.abs(gap - 8) < 1), 'collection rows have equal spacing: ' + rowGaps.join(','));
+            if (width === 390) await page.locator('.sr-backlog-collection-card').screenshot({ path: path.join(root, `artifacts/ui-collection-${theme}.png`) });
+            await page.locator('#sr-settings-tab-shared').click();
+
             const title = await rect('#sr-data-cleanup > h3');
             const help = await rect('#sr-data-cleanup > details');
             assert.ok(help.y - title.bottom <= 8, 'cleanup help must sit below its heading');
@@ -91,5 +136,11 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             }
         }
     }
+    await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-backlog').click();
+    await page.locator('#hundredlog-cleanup-now').click();
+    assert.equal(await page.evaluate(() => cleanupClicks), 1, 'moving the cleanup button preserves its handler');
+    await page.locator('#sr-close').click();
+    assert.equal(await page.locator('#hundredlog-cleanup-now').evaluate(node => node.parentElement.className), 'hundredlog-actions', 'closing restores the original button location');
     console.log('UI spacing passed: both workspaces → settings, 4 widths × 2 themes, card spacing, key status, tags, circles, injection fields and checkbox alignment.');
 }

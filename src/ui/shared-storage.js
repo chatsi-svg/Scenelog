@@ -134,8 +134,8 @@ export function createSharedStorageUi(deps) {
         if(doc.getElementById('sr-shared-storage'))return;
         const host=doc.getElementById('sr-backup-list')?.parentElement;if(!host)return;
         const section=node('section','','sr-settings-card');section.id='sr-shared-storage';section.append(node('h3','자료·이야기 연결'));
-        const roomLink=button('이 방 자료 연결',async()=>open('room'),true);roomLink.id='sr-room-link';roomLink.hidden=true;section.append(roomLink);
-        const row=node('div','','sr-action-row');row.append(button('이야기 연결',async()=>open('connect'),true));section.append(row);host.before(section);
+        const roomLink=button('이 방 자료 연결',async()=>open('room'),true);roomLink.id='sr-room-link';roomLink.hidden=true;
+        const row=node('div','','sr-action-row');row.append(roomLink,button('이야기 연결',async()=>open('connect'),true));section.append(row);host.before(section);
         const cleaning=doc.getElementById('sr-cleanup-actions');
         for(const [mode,title]of [['maintenance','저장 파일 정리'],['rooms','방 자료 삭제…'],['cleanup','이전 파일 정리']]){const item=button(title,async()=>open(mode),true);item.id='sr-cleanup-'+mode;cleaning?.append(item);}
         const metadata=button('채팅의 옛 확장 정보 정리',async()=>{await persistCleanChatMetadata(deps);deps.notify('채팅의 옛 씬판독기 정보를 정리했어요. 대화와 다른 확장 정보는 그대로예요.');},true);metadata.id='sr-cleanup-chat-metadata';cleaning?.append(metadata);

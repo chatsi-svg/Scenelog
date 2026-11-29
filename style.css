@@ -456,16 +456,13 @@
 .sr-hub-trace { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: max(10px, calc(12px * var(--sr-text-scale, 1))); line-height: 1.5; }
 
 /* The corner grip overlays only the panel end padding. */
-#scene-reader-dialog #sr-hub-trace-panel { flex: 0 0 auto; min-height: 0; max-height: min(300px, 45%); margin: 10px 13px 0; overflow-y: auto; }
+#scene-reader-dialog :is(#sr-hub-trace-panel, #sr-backlog-diagnostics-panel) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 0; max-height: none; margin: 8px 0 0; padding: 7px 8px; overflow: visible; }
 #scene-reader-dialog #sr-resize-handle { position: absolute; right: 2px; bottom: 2px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--SmartThemeBodyColor); cursor: nwse-resize; touch-action: none; user-select: none; -webkit-user-select: none; transition: color .12s ease; }
 #scene-reader-dialog #sr-resize-handle:hover,
 #scene-reader-dialog[data-resizing="true"] #sr-resize-handle { color: var(--SmartThemeQuoteColor); background: transparent; }
 #scene-reader-dialog #sr-resize-handle:focus-visible { outline: 2px solid var(--SmartThemeQuoteColor); outline-offset: 1px; }
 #scene-reader-dialog #sr-resize-handle svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; pointer-events: none; }
 #scene-reader-dialog[data-resizing="true"] { user-select: none; -webkit-user-select: none; cursor: nwse-resize; }
-@media (max-width: 600px) {
-    #scene-reader-dialog #sr-hub-trace-panel { margin-inline: 9px; }
-}
 @media (prefers-reduced-motion: reduce) { #scene-reader-dialog #sr-resize-handle { transition: none; } }
 
 #scene-reader-dialog .sr-record-bundle { margin: 10px 0; border: 1px solid var(--SmartThemeBorderColor); border-radius: 12px; overflow: hidden; }
@@ -821,7 +818,7 @@
 #scene-reader-dialog #sr-data-cleanup { row-gap: 6px; }
 #scene-reader-dialog #sr-data-cleanup > details { margin: 0; }
 #scene-reader-dialog .sr-settings-section .sr-developer-lock { width: 100%; padding: 6px 10px; }
-#scene-reader-dialog .sr-developer-lock > summary { text-align: center; list-style-position: inside; padding: 2px 0; margin: 0; }
+#scene-reader-dialog .sr-developer-lock > summary { text-align: left; list-style-position: inside; padding: 2px 0; margin: 0; }
 #scene-reader-dialog .sr-developer-lock[open] > summary { margin-bottom: 8px; }
 #scene-reader-dialog .sr-tab-panel .checkbox_label {
     display: flex;
@@ -893,3 +890,49 @@
 #scene-reader-dialog #sr-tab-backlog .hundredlog-empty { padding: 6px 0; margin: 0; }
 #scene-reader-dialog #sr-tab-backlog .hundredlog-item { padding: 10px 0; }
 #scene-reader-dialog #sr-tab-backlog .hundredlog-list:empty { display: none; }
+
+
+/* Developer panels share dimensions in both collapsed and expanded states. */
+#scene-reader-dialog .sr-developer-lock > :is(#sr-hub-trace-panel, #sr-backlog-diagnostics-panel) > summary { margin: 0; padding: 2px 0; }
+#scene-reader-dialog .sr-developer-lock > :is(#sr-hub-trace-panel, #sr-backlog-diagnostics-panel)[open] > summary { margin-bottom: 7px; }
+#scene-reader-dialog #sr-hub-run-status { margin: 6px 0; }
+#scene-reader-dialog #sr-backlog-diagnostics-tools .hundredlog-diagnostics { padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; }
+#scene-reader-dialog :is(#sr-hub-run-trace, #sr-backlog-diagnostics-output, #hundredlog-diagnostics-log) {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 180px;
+    min-height: 180px;
+    max-height: 180px;
+    margin: 7px 0 0;
+    padding: 8px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    resize: none;
+    border: 1px solid var(--SmartThemeBorderColor);
+    border-radius: 7px;
+    color: inherit;
+    background: var(--SmartThemeBlurTintColor);
+    font-size: max(10px, calc(.75rem * var(--sr-text-scale)));
+    line-height: 1.45;
+}
+/* Equal row spacing after the original connection fields have been moved out. */
+#scene-reader-dialog .sr-settings-section .sr-backlog-collection-card { display: grid; gap: 8px; }
+#scene-reader-dialog .sr-settings-section .sr-backlog-collection-card > * { margin-block: 0; }
+#scene-reader-dialog .sr-backlog-collection-card .hundredlog-setting-grid { gap: 8px; margin: 0; }
+#scene-reader-dialog .sr-backlog-collection-card .hundredlog-setting-grid > label { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); gap: 8px; min-height: 32px; }
+#scene-reader-dialog .sr-backlog-collection-card .hundredlog-toggle { min-height: 32px; }
+#scene-reader-dialog .sr-backlog-collection-card .hundredlog-actions:empty { display: none; }
+#scene-reader-dialog .sr-backlog-cleanup-field { gap: 4px; flex-wrap: nowrap; }
+#scene-reader-dialog .sr-backlog-cleanup-field input { width: 42px; flex: 0 0 42px; padding-inline: 4px; }
+#scene-reader-dialog .sr-backlog-cleanup-field .menu_button { padding-inline: 5px; white-space: nowrap; }
+#scene-reader-dialog #sr-backlog-connections-slot .sr-settings-card > .hundredlog-label { margin: 0; }
+/* Closed details use normal block flow; space each field explicitly when opened. */
+#scene-reader-dialog #sr-injection-placement > label { display: block; margin: 10px 0 5px; }
+#scene-reader-dialog #sr-injection-placement > select { display: block; }
+#scene-reader-dialog #sr-injection-placement > :is(#sr-scene-slot-controls, #sr-world-slot-controls, #sr-character-position, #sr-character-macro-panel, #sr-preset-slots-refresh, #sr-clean-legacy-injection) { margin-top: 8px; }
+#scene-reader-dialog #sr-injection-placement .sr-placement-help { margin-top: 8px; }
+#scene-reader-dialog #sr-injection-placement > .sr-help { margin-block: 6px; }
