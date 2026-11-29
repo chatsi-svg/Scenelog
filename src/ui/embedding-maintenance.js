@@ -25,7 +25,7 @@ export function bindEmbeddingMaintenance(deps) {
         for(const target of [button,full])if(target){target.disabled=true;target.setAttribute('aria-busy','true');}
         if(cancel)cancel.hidden=false;
         const label=button?.querySelector('span');
-        if(label)label.textContent='임베딩 확인 중…';
+        if(label)label.textContent='임베딩\n확인 중…';
         try {
             const result=await deps.embeddingMaintenance.rebuild({forceRebuild});
             const message=`임베딩 확인 완료 · 기존 ${result.reusedCount}개 재사용 · 생성 ${result.generatedCount}개`;
@@ -43,7 +43,7 @@ export function bindEmbeddingMaintenance(deps) {
         } finally {
             for(const target of [button,full])if(target){target.disabled=false;target.removeAttribute('aria-busy');}
             if(cancel)cancel.hidden=true;
-            if(label)label.textContent='임베딩 재시도';
+            if(label)label.textContent='임베딩\n재시도';
         }
     };
     button?.addEventListener('click',()=>deps.runUiTask(run(false),'임베딩 재시도를 완료하지 못했습니다.'));
