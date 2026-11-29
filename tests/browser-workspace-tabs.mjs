@@ -11,6 +11,14 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await drawer.evaluate(node => getComputedStyle(node).borderTopWidth), '0px');
     await drawer.locator('.inline-drawer-toggle').click();
     assert.equal(await content.isVisible(), true);
+    for (const width of [320, 390, 560, 1280]) {
+        await setViewportSize({ width, height: 850 });
+        const row = await drawer.locator('.sr-extension-controls').evaluate(node => {
+            const label = node.querySelector('label').getBoundingClientRect(), button = node.querySelector('button').getBoundingClientRect();
+            return { gap: button.left - label.right, center: Math.abs(label.top + label.height / 2 - button.top - button.height / 2), overflow: node.scrollWidth > node.clientWidth };
+        });
+        assert.ok(row.gap >= 7 && row.gap <= 9 && row.center < 1 && !row.overflow, 'extension checkbox and open button share a centered row');
+    }
     await page.locator('#sr-extension-open').click();
     assert.equal(await page.locator('#scene-reader-dialog').isVisible(), true);
     await page.locator('#sr-close').click();

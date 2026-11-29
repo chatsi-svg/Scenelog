@@ -1,4 +1,6 @@
-#scene-reader-extension-settings .sr-extension-controls { display: grid; gap: 8px; padding: 8px 0; }
+#scene-reader-extension-settings .sr-extension-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+#scene-reader-extension-settings .sr-extension-controls > .checkbox_label { flex: 0 1 auto; width: auto; min-width: 0; margin: 0; }
+#scene-reader-extension-settings .sr-extension-controls > .menu_button { flex: 0 0 auto; }
 #scene-reader-extension-settings .menu_button { width: fit-content; margin: 0; }
 #scene-reader-quick-button[hidden] { display: none !important; }
 #scene-reader-dialog .sr-record-version { padding: 10px 0; border-bottom: 1px solid var(--SmartThemeBorderColor); }
@@ -812,8 +814,8 @@
 #scene-reader-dialog .sr-settings-collapsible[open] > summary { margin-bottom: 7px; }
 #scene-reader-dialog #sr-data-cleanup { row-gap: 6px; }
 #scene-reader-dialog #sr-data-cleanup > details { margin: 0; }
-#scene-reader-dialog .sr-settings-section .sr-developer-lock { width: 100%; padding: 6px 10px; }
-#scene-reader-dialog .sr-developer-lock > summary { text-align: left; list-style-position: inside; padding: 2px 0; margin: 0; }
+#scene-reader-dialog .sr-tab-panel :is(.sr-developer-lock, .sr-owner-details) { width: 100%; padding: 6px 10px; }
+#scene-reader-dialog .sr-tab-panel :is(.sr-developer-lock, .sr-owner-details) > summary { min-height: 0; font-size: max(10px, calc(.82rem * var(--sr-text-scale))); line-height: 1.4; text-align: left; list-style-position: inside; padding: 2px 0; margin: 0; }
 #scene-reader-dialog .sr-developer-lock[open] > summary { margin-bottom: 8px; }
 #scene-reader-dialog .sr-tab-panel .checkbox_label {
     display: flex;

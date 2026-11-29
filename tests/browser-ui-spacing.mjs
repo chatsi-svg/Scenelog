@@ -127,6 +127,18 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             const padding = await page.locator('.hundredlog-range-row code').first().evaluate(node => ({ x: parseFloat(getComputedStyle(node).paddingLeft), y: parseFloat(getComputedStyle(node).paddingTop) }));
             assert.ok(padding.x >= 8 && padding.y >= 6, 'saved tags need breathing room');
             await page.locator('#sr-workspace-scene').click();
+            await page.locator('[data-sr-tab="conflict"]').click();
+            const owner = await rect('#sr-owner-card'), heading = await rect('#sr-owner-card > summary');
+            assert.ok(Math.abs(owner.height - developer.height) < 1, 'both developer cards have the same collapsed height');
+            assert.ok(Math.abs(owner.y + owner.height / 2 - heading.y - heading.height / 2) < 1, 'developer heading is vertically centered');
+            assert.equal(await page.locator('#sr-owner-card > summary').evaluate(node => getComputedStyle(node).textAlign), 'left');
+            await page.locator('#sr-owner-card > summary').click();
+            assert.equal(await page.locator('.sr-owner-body').isVisible(), true, 'compact developer card still expands');
+            await page.locator('#sr-owner-card > summary').click();
+            if (width === 390) {
+                await page.locator('#sr-owner-card').scrollIntoViewIfNeeded();
+                await page.screenshot({ path: path.join(root, `artifacts/ui-conflict-developer-${theme}.png`) });
+            }
             await page.locator('[data-sr-tab="flow"]').click();
             await checkCheckboxSizes();
             const mode = await rect('#sr-spontaneous-mode');
