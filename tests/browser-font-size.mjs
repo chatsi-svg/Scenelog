@@ -57,6 +57,8 @@ export async function checkFontSize(page, setViewportSize, root) {
     await page.locator('#scene-reader-quick-button').click();
     await settings();
     assert.equal(await page.locator('#sr-font-size').inputValue(), '120', 'reload restores font size');
+    await page.locator('#sr-font-size').press('ArrowLeft');
+    assert.equal(await page.locator('#sr-font-size-value').innerText(), '115%', 'styled slider remains keyboard operable');
     await page.locator('#sr-font-size-reset').click();
     assert.equal(await page.locator('#sr-font-size').inputValue(), '100');
     await page.reload();

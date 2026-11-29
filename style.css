@@ -951,7 +951,12 @@
 /* A single unboxed appearance control below extension toggles. */
 #scene-reader-dialog .sr-font-size-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 4ch auto; align-items: center; gap: 8px; margin: 0 0 10px; padding: 4px 0; }
 #scene-reader-dialog .sr-font-size-row > label { margin: 0; white-space: nowrap; }
-#scene-reader-dialog #sr-font-size { appearance: auto; width: 100%; min-width: 0; height: 24px; min-height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; accent-color: var(--SmartThemeQuoteColor); cursor: pointer; }
+#scene-reader-dialog #sr-font-size { -webkit-appearance: none; appearance: none; width: 100%; min-width: 0; height: 24px; min-height: 24px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; accent-color: var(--SmartThemeQuoteColor); cursor: pointer; }
+/* Thin visual track; the full input remains easy to grab. */
+#scene-reader-dialog #sr-font-size::-webkit-slider-runnable-track { height: 3px; border: 0; border-radius: 999px; background: var(--SmartThemeBorderColor); }
+#scene-reader-dialog #sr-font-size::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -4.5px; border: 0; border-radius: 50%; box-shadow: none; background: var(--SmartThemeQuoteColor); }
+#scene-reader-dialog #sr-font-size::-moz-range-track { height: 3px; border: 0; border-radius: 999px; background: var(--SmartThemeBorderColor); }
+#scene-reader-dialog #sr-font-size::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; box-shadow: none; background: var(--SmartThemeQuoteColor); }
 #scene-reader-dialog #sr-font-size-value { text-align: right; font-variant-numeric: tabular-nums; }
 #scene-reader-dialog #sr-font-size-reset { width: 28px; min-width: 28px; padding: 2px; }
 
