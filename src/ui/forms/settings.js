@@ -32,6 +32,8 @@ function setFormValues() {
     for (const key of Object.keys(SEASONAL_OPTIONS)) setChecked(`sr-season-${key}`, prefs.seasonalReferences?.includes(key));
     deps.seasonalDate?.refresh();
     setChecked('sr-advanced-enabled', prefs.advancedEnabled);
+    const advancedSettings = deps.document.getElementById('sr-advanced-settings-content');
+    if (advancedSettings) advancedSettings.hidden = !prefs.advancedEnabled;
     setValue('sr-advanced-style', prefs.advancedStyle);
     for (const key of Object.keys(deps.ADVANCED_ELEMENTS)) setChecked(`sr-advanced-${key}`, prefs.advancedElements.includes(key));
     setValue('sr-injection-mode', prefs.injectionMode);
@@ -50,9 +52,8 @@ function setFormValues() {
     setChecked('sr-user-misfortune', prefs.userMisfortune);
     setChecked('sr-enabled', deps.settings.enabled);
     setChecked('sr-extension-enabled', deps.settings.enabled);
-    setChecked('sr-extension-icon', deps.settings.showChatIcon);
     const chatIcon = deps.document.getElementById('scene-reader-quick-button');
-    if (chatIcon) chatIcon.hidden = !deps.settings.showChatIcon;
+    if (chatIcon) chatIcon.hidden = false;
     setChecked('sr-auto', deps.settings.autoJudge);
     setChecked('sr-user-impersonation', prefs.allowUserImpersonation);
     setChecked('sr-profile-emotion', prefs.profileEmotionJudgment);

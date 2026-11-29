@@ -38,7 +38,7 @@ for value in ['sceneReader','scene-reader-router','scene-reader-world','scene-re
     assert repr(value) in contract, value
 for doc in ['README.md','CHANGELOG.md']:
     for target in re.findall(r'\]\(([^)]+)\)', (root/doc).read_text(encoding='utf-8')):
-        prefix = 'https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/'
+        prefix = 'https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/'
         if target.startswith(prefix):
             assert (root/target.removeprefix(prefix)).is_file(), target
         elif not target.startswith(('https://','http://','#')):

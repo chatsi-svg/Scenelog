@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 export async function checkPresetSlots(page,store,requests){
+    await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-injection-mode').evaluate(e=>e.closest('details').open=true);
     if(!await page.locator('#sr-injection-mode').isVisible())await page.locator('#sr-settings-button').click();
@@ -61,6 +63,7 @@ export async function checkPresetSlots(page,store,requests){
     assert.equal(await page.locator('#sr-injection-mode').inputValue(),'entry');assert.equal(await page.evaluate(()=>mock.presetSettings.prompts.filter(p=>p.identifier==='scene-reader-hub-slot-v1').length),1);
     // Leave the other integration cases on their original depth route.
     await page.locator('#sr-injection-mode').evaluate(e=>e.closest('details').open=true);await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     await page.locator('#sr-injection-mode').selectOption('depth');await page.waitForFunction(()=>!document.getElementById('sr-injection-mode').disabled);await page.locator('#sr-world-injection-mode').selectOption('depth');
     await page.waitForFunction(()=>document.getElementById('sr-world-injection-mode').value==='depth'&&!document.getElementById('sr-world-injection-mode').disabled);
     if(await page.locator('#sr-settings-button').isVisible())await page.locator('#sr-settings-button').click();

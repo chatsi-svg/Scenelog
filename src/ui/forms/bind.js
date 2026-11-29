@@ -1,4 +1,6 @@
 import {bindOpportunitySettings} from '../opportunity-settings.js';
+import {bindSettingsTabs} from '../settings-tabs.js';
+import {bindWorkspaceTabs} from '../workspace-tabs.js';
 import {changeAnalysisProfile} from '../profile-settings.js';
 import {bindBehaviorToggle} from '../behavior-toggle.js';
 import {openMacroPreview} from '../macro-preview.js';
@@ -24,6 +26,8 @@ import {SEASONAL_OPTIONS} from "../../world/seasonal.js";
 
 export function createFormBindings(deps) {
 function bindForm() {
+    bindWorkspaceTabs(deps);
+    bindSettingsTabs(deps);
     bindBehaviorToggle(deps);
     deps.document.getElementById('sr-season-date-check')?.addEventListener('click',()=>deps.runUiTask(deps.seasonalDate.recheck(),'날짜를 다시 확인하지 못했습니다.'));
     bindPresetSlots(deps);
@@ -169,10 +173,6 @@ function bindForm() {
         } else deps.updateStatus('씬판독기 켜짐 · 다음 생성부터 판독');
         deps.setFormValues();
     })()));
-    deps.document.getElementById('sr-extension-icon')?.addEventListener('change', (event) => deps.runUiTask((async () => {
-        await deps.saveGlobal('showChatIcon', event.target.checked);
-        deps.setFormValues();
-    })(), '아이콘 표시 설정을 저장하지 못했습니다.'));
     deps.document.getElementById('sr-auto')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('autoJudge', event.target.checked)));
     deps.document.getElementById('sr-arm-ooc-debug')?.addEventListener('click', () => {
         const rec = deps.record();

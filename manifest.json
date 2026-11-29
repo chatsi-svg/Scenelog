@@ -7,8 +7,8 @@
   "js": "index.js",
   "css": "style.css",
   "author": "bongbong11",
-  "version": "0.2.49",
-  "homePage": "https://github.com/bongbong11/Scene_Reader_Hub",
+  "version": "0.2.50",
+  "homePage": "https://github.com/chatsi-svg/Scenelog",
   "auto_update": true,
   "minimum_client_version": "1.18.0",
   "generate_interceptor": "SceneReaderHubBeforeGenerate"

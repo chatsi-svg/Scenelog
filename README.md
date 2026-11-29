@@ -1,5 +1,17 @@
 # 씬판독기 Hub
 
+## Scenelog 0.2.50 통합 화면과 100LOG 연결
+
+2026년 11월 30일 수정본입니다. 상위 화면은 씬판독기와 백로그로 나뉩니다. 씬판독기 화면은 판독 결과, 전개 설정, 갈등용 진행, 인물 판정 순서이며 고급 전개 사용하기를 켜면 세부 항목을 펼칩니다. 설정은 통합관리설정, 씬판독기설정, 씬로그설정으로 나뉩니다.
+
+백로그 화면은 같은 실리태번에 설치해 켠 [100log-copy](https://github.com/chatsi-svg/100log-copy)의 화면과 이벤트를 사용합니다. 씬로그는 Hub 0.2.50, 서버 플러그인 0.10.8, 100log-copy는 1.10.23으로 함께 업데이트하세요. 백로그가 로드되면 기억 목록과 검수 결과를 백로그 탭에서 보고 기능 설정은 씬로그설정에서 관리할 수 있습니다.
+
+서버 플러그인은 백로그의 TypeSafe JEV, NanoGPT Decisions, Google AI Studio와 Vertex Express 요청을 처리합니다. 기존 서버 키를 우선 사용하며 백로그의 기존 키는 연결 확인과 서버 저장 확인 후 이관합니다. NanoGPT 구독 키의 Decisions 공유는 해당 API 연결을 확인한 뒤 적용합니다.
+
+현재 씬판독기는 기존 scene-reader 저장 영역을, 백로그는 기존 100log-data-v1.json을 이어 씁니다. 같은 실리태번 사용자에서는 기존 씬판독기와 Scenelog 중 하나, 기존 100LOG와 100log-copy 중 하나를 활성화하세요. 두 엔진의 서버 실행 전환과 백로그 기억의 플러그인 전용 저장소 이관은 후속 단계입니다.
+
+이번 버전은 원본 화면·모의 이벤트 기반의 브라우저 검사와 회귀 검사를 거쳤습니다. 실제 서비스 키와 사용 중인 실리태번의 동시 설치 검증은 진행 전입니다. 진행 항목은 [통합 계획](docs/integration-plan.md)에 기록합니다.
+
 캐릭터의 성격과 설정을 지키며, 대화·관계·사건이 자연스럽게 이어지도록 돕는 SillyTavern 확장입니다. Jev가 최근 롤플레잉 대화를 판독하고, 다음 답변에 필요한 진행 방향과 인물 기록을 골라 전달합니다.
 
 ## 추가 기능 · 앱 실행 브릿지 연동
@@ -14,11 +26,11 @@
 
 ## 기본 안내
 
-**Hub 0.2.49 · Jev 서버 플러그인 0.10.7**
+**Hub 0.2.50 · Jev 서버 플러그인 0.10.8**
 
 실제 이야기는 채팅 모델이 작성합니다. 판독 결과가 전달되어도 모델이 지시를 놓치거나 다르게 표현할 수 있습니다. 씬판독기의 결과 화면에서는 **주입 준비 → 실제 요청 포함 → 답변에서 실행됐는지 확인**을 구분합니다.
 
-나노GPT Qwen 기본 임베딩 모델은 **qwen/qwen3-embedding-8b**이며 모델명을 직접 변경할 수도 있습니다. 연결 확인·인물 기록 생성·장면 검색에는 서버 플러그인의 동일한 NanoGPT 임베딩 주소를 사용합니다. **Hub 0.2.49와 서버 플러그인 0.10.7을 함께 업데이트**한 뒤 SillyTavern을 재시작하고 브라우저를 새로고침하세요. 0.2.45부터 나노GPT 임베딩 키는 씬판독기 전용 저장소를 사용하므로, 이전 버전에서 업데이트했다면 씬판독기 설정에서 임베딩 키를 한 번 다시 저장하세요. Jev 구독 전용 키와 임베딩 키는 별개입니다. 기존 SillyTavern 공용 키는 자동 삭제하지 않습니다. 기존에 저장한 모델 설정과 인물 JSON은 유지됩니다. 모델을 변경한 경우에만 해당 모델의 임베딩을 새로 준비합니다. 플러그인은 아래 명령어로 덮어쓸 수 있습니다. 자세한 변경 사항은 [업데이트 내역](CHANGELOG.md)을 확인하세요.
+나노GPT Qwen 기본 임베딩 모델은 **qwen/qwen3-embedding-8b**이며 모델명을 직접 변경할 수도 있습니다. 연결 확인·인물 기록 생성·장면 검색에는 서버 플러그인의 동일한 NanoGPT 임베딩 주소를 사용합니다. **Hub 0.2.50와 서버 플러그인 0.10.8을 함께 업데이트**한 뒤 SillyTavern을 재시작하고 브라우저를 새로고침하세요. 0.2.45부터 나노GPT 임베딩 키는 씬판독기 전용 저장소를 사용하므로, 이전 버전에서 업데이트했다면 씬판독기 설정에서 임베딩 키를 한 번 다시 저장하세요. Jev 구독 전용 키와 임베딩 키는 별개입니다. 기존 SillyTavern 공용 키는 자동 삭제하지 않습니다. 기존에 저장한 모델 설정과 인물 JSON은 유지됩니다. 모델을 변경한 경우에만 해당 모델의 임베딩을 새로 준비합니다. 플러그인은 아래 명령어로 덮어쓸 수 있습니다. 자세한 변경 사항은 [업데이트 내역](CHANGELOG.md)을 확인하세요.
 
 감정 독립 저장은 공유 저장소 V2에서 적용됩니다. 구형 파일 저장소는 기존 방식으로 유지하며 자동 전환하지 않습니다. 새 방식으로 저장한 최신 감정은 구버전 Hub에서 읽지 못할 수 있습니다.
 
@@ -41,7 +53,7 @@
 SillyTavern의 **확장 → 확장 설치**에 다음 주소를 입력하세요.
 
 ```text
-https://github.com/bongbong11/Scene_Reader_Hub.git
+https://github.com/chatsi-svg/Scenelog.git
 ```
 
 설치 후 새로고침하면 **실리태번 확장 탭 → 씬판독기**에서 사용 여부와 채팅창 아이콘 표시를 설정할 수 있습니다. **씬판독기 열기**, 채팅 입력창 옆 끼끼 아이콘, 마법봉 메뉴로 창을 엽니다. 아이콘을 숨겨도 기능은 계속 사용할 수 있습니다.
@@ -50,20 +62,20 @@ https://github.com/bongbong11/Scene_Reader_Hub.git
 
 ### 서버 플러그인
 
-**[서버 플러그인 0.10.7 ZIP 다운로드](https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/downloads/scene-reader-jev-plugin-v0.10.7.zip)**
+**[서버 플러그인 0.10.8 ZIP 다운로드](https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/scene-reader-jev-plugin-v0.10.8.zip)**
 
 압축을 직접 풀지 않고 아래 명령으로 설치하거나 업데이트할 수도 있습니다. **SillyTavern을 종료한 뒤, SillyTavern 폴더에서** 해당 명령 한 줄을 실행하세요. Node.js와 curl이 필요합니다. 완료 후에는 SillyTavern을 다시 시작하세요.
 
 **휴대전화 · Termux**
 
 ```bash
-curl -fL "https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/downloads/update-scene-reader-plugin.cjs" -o "$TMPDIR/scene-reader-update.cjs" && node "$TMPDIR/scene-reader-update.cjs"
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$TMPDIR/scene-reader-update.cjs" && node "$TMPDIR/scene-reader-update.cjs"
 ```
 
 **컴퓨터 · Windows CMD**
 
 ```bat
-curl.exe -fL "https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs"
+curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs"
 ```
 
 **맥북 · macOS 터미널**
@@ -74,7 +86,7 @@ curl.exe -fL "https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main
 4. 아래 명령 한 줄을 붙여넣고 Enter를 누릅니다.
 
 ```bash
-curl -fL "https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
 ```
 
 `Installed Scene Reader plugin ...`이 표시되면 설치가 완료된 것입니다. 처음 설치했다면 같은 폴더의 `config.yaml`에서 `enableServerPlugins: true`로 설정한 뒤, 평소 사용하던 방법으로 SillyTavern을 다시 실행하세요. 브라우저 새로고침만으로는 플러그인이 적용되지 않습니다.
@@ -130,7 +142,7 @@ Jev 판독은 TypeSafe 공홈 또는 나노GPT 구독 전용 연결을 선택합
 
 ### 나노GPT 구독으로 Jev 사용하기
 
-서버 플러그인 **0.10.7**으로 업데이트하고 SillyTavern을 재시작한 뒤 설정하세요.
+서버 플러그인 **0.10.8**으로 업데이트하고 SillyTavern을 재시작한 뒤 설정하세요.
 
 1. [나노GPT API 키 관리](https://nano-gpt.com/api)에서 사용할 키의 Billing을 **Subscription only**로 설정합니다.
 2. Hub의 **Jev 판독 → 나노GPT · 구독 전용**을 선택합니다.

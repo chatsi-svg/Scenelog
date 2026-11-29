@@ -1,11 +1,16 @@
 {
   "name": "scene-reader-jev-plugin",
-  "version": "0.10.7",
+  "version": "0.10.8",
   "files": [
     {
+      "path": "100log-connections.cjs",
+      "bytes": 10547,
+      "sha256": "1b4a812137143aaa8612c49a7477bbd4f21ad01a14331ef18fd2bdc37c909509"
+    },
+    {
       "path": "index.cjs",
-      "bytes": 20662,
-      "sha256": "17c66be9f62817379cc9b45b21579d42147d06bd9d55466b7f90eeedad498782"
+      "bytes": 20871,
+      "sha256": "2e2197aee8b57320f22cdf3167a7bf1d577e74069f239ff242f19decc46993ef"
     },
     {
       "path": "nanogpt-jev.cjs",
@@ -15,7 +20,7 @@
     {
       "path": "package.json",
       "bytes": 127,
-      "sha256": "88581ee0077fef6a0f47e60f9a7b2ade40752a78688ab3bdfaf75dc015f4bc23"
+      "sha256": "e48fca2f2feaeacb58af3d4132c0da3da34564d4990d02095cd69b167e519081"
     },
     {
       "path": "retrieval/host.cjs",

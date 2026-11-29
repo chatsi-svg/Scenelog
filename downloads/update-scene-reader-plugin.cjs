@@ -5,7 +5,7 @@ const path=require('node:path');
 const os=require('node:os');
 const crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
-const BASE='https://raw.githubusercontent.com/bongbong11/Scene_Reader_Hub/main/';
+const BASE='https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/';
 const sha=data=>crypto.createHash('sha256').update(data).digest('hex');
 
 async function download(url,max=2_000_000){

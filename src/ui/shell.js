@@ -48,7 +48,7 @@ function createExtensionSettings() {
     if (!host) return;
     const section = deps.document.createElement('details');
     section.id = 'scene-reader-extension-settings';
-    section.innerHTML = '<summary>씬판독기</summary><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬판독기 사용</span></label><label class="checkbox_label"><input id="sr-extension-icon" type="checkbox"><span>채팅창 아이콘 표시</span></label><button id="sr-extension-open" type="button" class="menu_button">씬판독기 열기</button></div>';
+    section.innerHTML = '<summary>씬판독기</summary><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬판독기 사용</span></label><button id="sr-extension-open" type="button" class="menu_button">씬판독기 열기</button></div>';
     host.append(section);
     section.querySelector('#sr-extension-open').addEventListener('click', openSceneReader);
 }
@@ -80,7 +80,6 @@ function createQuickEntry() {
     const icon = deps.document.createElement('img');
     icon.src = deps.MASCOT_ICON_URL; icon.alt = ''; icon.width = 26; icon.height = 26;
     button.append(icon);
-    button.hidden = !deps.settings.showChatIcon;
     button.addEventListener('click', openSceneReader);
     button.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') openSceneReader(); });
     extensionButton?.nextSibling ? holder.insertBefore(button, extensionButton.nextSibling) : holder.append(button);

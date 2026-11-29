@@ -3,8 +3,9 @@ export async function checkCompactContinuity(page,store,setViewportSize,root){
  await page.locator('#scene-reader-quick-button').click();
  await page.locator('#sr-settings-button').click();
  await page.locator('#sr-reasoner-profile').selectOption('test-profile');
+ await page.locator('#sr-settings-tab-scene').click();
  await page.locator('#sr-continuity-enabled').check();
- await page.locator('[data-sr-tab="flow"]').click();
+ await page.locator('[data-sr-tab="results"]').click();
  await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'What does the note say?'});await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);mock.chat.push({is_user:false,mes:'Hunter reads the note.'});await mock.emit('MESSAGE_RECEIVED',1);await mock.emit('GENERATION_ENDED');});
  await page.waitForFunction(()=>document.querySelector('#sr-continuity-results')?.textContent.includes('Hunter is reading the note.'));
  assert.equal(store.chat.continuity.context.current_situation,'Hunter is reading the note.');
@@ -44,7 +45,7 @@ export async function checkCompactContinuity(page,store,setViewportSize,root){
  await page.addInitScript(chat=>{Object.defineProperty(window,'mock',{configurable:true,get(){return this.__testMock;},set(value){value.chat=structuredClone(chat);this.__testMock=value;}});},savedChat);
  await page.reload();await page.locator('#scene-reader-quick-button').waitFor();
  await page.locator('#scene-reader-quick-button').click();
- await page.locator('[data-sr-tab="flow"]').click();
+ await page.locator('[data-sr-tab="results"]').click();
  await page.waitForFunction(()=>document.querySelector('#sr-continuity-results')?.textContent.includes('미처리 내용 대기'));
  assert.equal(await page.evaluate(()=>mock.profileRequestCount||0),0,'reload does not invoke continuity or another profile request');
  assert.ok(store.chat.auxiliaryStateV1.pending.turns.length>0,'pending source survives reload');

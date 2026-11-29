@@ -7,7 +7,35 @@ const slotText=item=>`${item.kind==='scene'?'장면':'세계관'} ${item.identif
 const STATES={idle:'대기',running:'진행 중',prepared:'주입 준비됨',skipped:'건너뜀',cancelled:'취소됨',failed:'확인 필요'};
 const RECEIPTS={confirmed:'포함 확인',unconfirmed:'포함 미확인',unavailable:'요청 확인 불가',unverifiable:'동적 매크로 확인 불가',not_expected:'주입 없음'};
 export function createTraceView({hub,document,copyText,clearDiagnostics=()=>hub.clearDiagnostics(),notify=()=>{},judgmentFailureState=()=>null,getSettings=()=>({}),isDeveloperMode=()=>false,version=HUB_VERSION}) {
+    const view = document.defaultView;
+    function backlogReport() {
+        const service = view?.SceneLogHundredlogDiagnostics;
+        if (typeof service?.report !== 'function') return null;
+        const report = service.report();
+        if (typeof report !== 'string') throw new Error('Invalid 100LOG diagnostic report.');
+        return report;
+    }
+    function renderBacklog() {
+        const panel = document.getElementById('sr-backlog-diagnostics-panel');
+        if (!panel) return;
+        panel.hidden = !isDeveloperMode();
+        if (panel.hidden) { panel.open = false; return; }
+        const status = document.getElementById('sr-backlog-diagnostics-status');
+        const output = document.getElementById('sr-backlog-diagnostics-output');
+        const button = document.getElementById('sr-backlog-copy-diagnostics');
+        try {
+            const report = backlogReport();
+            status.textContent = report === null ? '백로그 진단 연결 대기' : '백로그 현재 상태와 마지막 오류';
+            output.textContent = report ?? '백로그 확장의 진단 연결을 확인해 주세요.';
+            button.disabled = report === null;
+        } catch {
+            status.textContent = '백로그 진단 조회 실패';
+            output.textContent = '';
+            button.disabled = true;
+        }
+    }
     function render() {
+        renderBacklog();
         const warning=document.getElementById('sr-failure-stop'),failure=judgmentFailureState();
         if(warning){warning.hidden=!failure;warning.textContent=failure?.message || '';}
         const panel=document.getElementById('sr-hub-trace-panel');
@@ -21,10 +49,24 @@ export function createTraceView({hub,document,copyText,clearDiagnostics=()=>hub.
         output.textContent=[...summaries.slice(-30),...(summaries.length?['','상세 실행 기록']:[]),...details].join('\n')||'아직 실행 기록이 없습니다.';
     }
     function bind() {
+        document.getElementById('sr-settings-button')?.addEventListener('click', renderBacklog);
+        document.querySelector('.sr-developer-lock')?.addEventListener('toggle', renderBacklog);
+        document.getElementById('sr-backlog-diagnostics-panel')?.addEventListener('toggle', renderBacklog);
+        document.getElementById('sr-backlog-copy-diagnostics')?.addEventListener('click', async () => {
+            if (!isDeveloperMode()) return;
+            try {
+                const report = backlogReport();
+                if (report !== null) await copyText(report);
+            } catch {
+                const status = document.getElementById('sr-backlog-diagnostics-status');
+                if (status) status.textContent = '백로그 진단을 복사하지 못했습니다.';
+            }
+        });
         document.getElementById('sr-clear-diagnostics')?.addEventListener('click',()=>{clearDiagnostics();render();notify('진단 기록을 비웠어요. 현재 판독 상태와 리롤 기록은 그대로예요.');});
         document.getElementById('sr-hub-copy-trace')?.addEventListener('click',()=>{void copyText(JSON.stringify(executionReport({hub,failureStop:judgmentFailureState(),settings:getSettings(),version}),null,2)).catch(()=>{const status=document.getElementById('sr-hub-run-status');if(status)status.textContent='실행 기록을 복사하지 못했습니다.';});});
         render();
     }
+    view?.addEventListener('scenelog-100log-diagnostics', renderBacklog);
     const unsubscribe=hub.subscribe(render);
-    return {bind,render,dispose:unsubscribe};
+    return {bind,render,dispose:()=>{unsubscribe();view?.removeEventListener('scenelog-100log-diagnostics',renderBacklog);}};
 }

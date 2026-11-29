@@ -10,6 +10,7 @@ const backupLabel=require('./storage/backup-label.cjs');
 const transactionsV2=require('./storage/transactions.cjs');
 const {registerRetrieval}=require('./retrieval/routes.cjs');
 const maintenance=require('./storage/maintenance.cjs');
+const { register100logConnections } = require('./100log-connections.cjs');
 
 const UPSTREAM = 'https://api.typesafe.ai/v1/systemone';
 const MODEL = 'jev-latest';
@@ -139,6 +140,7 @@ async function migrateChatIdentity(request, chatKey, legacyChatKey) {
     await scheduleCleanup(files.root,request.user.directories,{collections:changedCharacterCollections(legacyChatKey,previousCharacters,null)});
 }
 async function init(router) {
+    register100logConnections(router, { pathsFor, load: legacyV2.load, save: legacyV2.save, storageHandler, typesafeUrl: UPSTREAM });
     require('./nanogpt-jev.cjs').register(router,{pathsFor,load:legacyV2.load,save:legacyV2.save,storageHandler});
     const getNanoEmbeddingKey=async request=>{
         const files=pathsFor(request),saved=await legacyV2.load(files.root,files.secret,{});

@@ -42,14 +42,15 @@ export async function checkCompilerCopies(page,requests,store) {
     assert.equal(store.characters.characters.find(entry=>entry.name==='Copy A').cardCast.cardName,'Hunter','source-free cast remains bound to the current card');
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption('current');
-    await page.locator('[data-sr-tab="advanced"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
+    await page.locator('#sr-advanced-enabled').check();
     await page.locator('#sr-world-advanced-copy').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
     await page.locator('#sr-world-advanced-copy').click();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/No source attached/);
     const chosen=await page.locator('#sr-world-profile option').evaluateAll(options=>options.find(o=>o.value!=='current')?.value);
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption(chosen);
-    await page.locator('[data-sr-tab="advanced"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
     assert.match(await page.locator('#sr-world-copy-note').textContent(),/세계관 원문.*포함/);
     await page.locator('#sr-world-advanced-copy').click();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/WORLD SOURCE DATA/);

@@ -109,7 +109,7 @@ export function createSharedStorageUi(deps) {
         if(!deps.ready()){
             inspected.delete(key);
             const roomLink=doc.getElementById('sr-room-link');if(roomLink)roomLink.hidden=true;
-            const line=doc.getElementById('sr-story-status');if(line)line.textContent='현재 채팅의 자료를 불러오는 중';
+            const line=doc.getElementById('sr-story-status');if(line){line.textContent='현재 채팅의 자료를 불러오는 중';line.hidden=false;}
             return;
         }
         void deps.service.maintenance?.refreshContext().catch(()=>{});
@@ -118,7 +118,8 @@ export function createSharedStorageUi(deps) {
         else if(!state){inspected.set(key,{status:'loading'});try{state=await deps.service.inspect();inspected.set(key,state);}catch{state={status:'unavailable'};inspected.set(key,state);}}
         if(key!==deps.chatKey())return;
         const line=doc.getElementById('sr-story-status');
-        line.textContent=({active:'같은 이야기로 이어가는 중',archived:'이전 방의 기록 · 최신 이야기와 분리',legacy:'기존 방식 · 자료 이관 가능',choose:'새 채팅 · 이야기 연결 선택 가능',empty:'기존 방식',loading:'자료 연결 확인 중',unavailable:'자료 연결 확인 필요'})[state.status] || '자료 연결 확인 필요';
+        line.textContent=({active:'같은 이야기로 이어가는 중',archived:'이전 방의 기록 · 최신 이야기와 분리',legacy:'',choose:'새 채팅 · 이야기 연결 선택 가능',empty:'기존 방식',loading:'자료 연결 확인 중',unavailable:'자료 연결 확인 필요'})[state.status] ?? '자료 연결 확인 필요';
+        line.hidden=!line.textContent;
         const identity=key+':'+state.status;
         const migration=await deps.service.account.inspect();if(key!==deps.chatKey())return;
         // Reading a room must not migrate it or create a protective backup.

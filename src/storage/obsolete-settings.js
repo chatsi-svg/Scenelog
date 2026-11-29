@@ -1,7 +1,7 @@
 import {OLD_PLACEMENT_KEYS,PLACEMENT_KEY} from './injection-placement.js';
 import {normalizeSeasonalReferences} from '../world/seasonal.js';
 // Only explicitly retired Hub-owned fields. World calendars and user documents are not junk.
-const RETIRED_GLOBAL=['continuityInterval','collectPersonaChanges','characterReviewPrompt','pauseOnOoc','jevProvider'];
+const RETIRED_GLOBAL=['continuityInterval','collectPersonaChanges','characterReviewPrompt','pauseOnOoc','jevProvider','showChatIcon'];
 export function cleanGlobalSettings(settings) {
     if(!settings||typeof settings!=='object')return false;
     let changed=false;

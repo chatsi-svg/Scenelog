@@ -3,6 +3,8 @@ import {checkSeasonal} from './browser-seasonal.mjs';
 import {checkBehaviorToggle} from './browser-behavior-toggle.mjs';
 import {checkCharacterMacro} from './browser-character-macro.mjs';
 import {checkNegativeRouting} from './browser-negative-routing.mjs';
+import {checkSettingsTabs} from './browser-settings-tabs.mjs';
+import {checkWorkspaceTabs} from './browser-workspace-tabs.mjs';
 import {checkFinalRouting} from './browser-final-routing.mjs';
 import {checkWorldAgency} from './browser-world-agency.mjs';
 import {checkRecordFiles} from './browser-record-files.mjs';
@@ -144,7 +146,56 @@ try{
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
-    if(process.env.SR_BROWSER_CASE==='preset-entry'){await page.locator('#scene-reader-quick-button').click();await checkPresetSlots(page,store,requests);assert.deepEqual(errors,[]);}
+    if(process.env.SR_BROWSER_CASE==='workspace'){
+        await checkWorkspaceTabs(page,setViewportSize,root);
+        assert.deepEqual(errors,[]);
+    }
+    else if(process.env.SR_BROWSER_CASE==='settings'){
+        await checkSettingsTabs(page,store,setViewportSize,root);
+        assert.deepEqual(errors,[]);
+    }
+    else if(process.env.SR_BROWSER_CASE==='developer'){
+        await page.locator('#scene-reader-quick-button').click();
+        await page.locator('#sr-settings-button').click();
+        await page.locator('.sr-developer-lock').evaluate(node=>node.open=true);
+        assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
+        assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),false);
+        await page.evaluate(()=>localStorage.setItem('scene-reader-owner-unlocked-v1','yes'));
+        await page.locator('#sr-close').click();
+        await page.locator('#scene-reader-quick-button').click();
+        await page.locator('#sr-settings-button').click();
+        await page.locator('.sr-developer-lock').evaluate(node=>node.open=true);
+        assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),true);
+        assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),true);
+        await page.waitForFunction(()=>document.querySelector('#sr-backlog-copy-diagnostics').disabled);
+        assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),true);
+        await page.evaluate(()=>{
+            window.SceneLogHundredlogDiagnostics={report:()=> '백로그 테스트 진단'};
+            window.dispatchEvent(new Event('scenelog-100log-diagnostics'));
+        });
+        await page.locator('#sr-backlog-diagnostics-panel').evaluate(node=>node.open=true);
+        assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'백로그 테스트 진단');
+        assert.equal(await page.locator('#sr-backlog-copy-diagnostics').isDisabled(),false);
+        await page.locator('#sr-backlog-copy-diagnostics').click();
+        await page.waitForFunction(async()=>await navigator.clipboard.readText()==='백로그 테스트 진단');
+        await page.evaluate(()=>{
+            window.SceneLogHundredlogDiagnostics={report:()=>{throw new Error('PRIVATE_DIAGNOSTIC');}};
+            window.dispatchEvent(new Event('scenelog-100log-diagnostics'));
+        });
+        assert.equal(await page.locator('#sr-backlog-diagnostics-status').textContent(),'백로그 진단 조회 실패');
+        assert.equal(await page.locator('#sr-backlog-diagnostics-output').textContent(),'');
+        await page.locator('[data-sr-tab="flow"]').click();
+        assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
+        await page.locator('#sr-settings-button').click();
+        await page.evaluate(()=>localStorage.removeItem('scene-reader-owner-unlocked-v1'));
+        await page.locator('#sr-close').click();
+        await page.locator('#scene-reader-quick-button').click();
+        assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
+        assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),false);
+        assert.deepEqual(errors,[]);
+        console.log('Developer diagnostics browser checks passed.');
+    }
+    else if(process.env.SR_BROWSER_CASE==='preset-entry'){await page.locator('#scene-reader-quick-button').click();await checkPresetSlots(page,store,requests);assert.deepEqual(errors,[]);}
     else if(process.env.SR_BROWSER_CASE==='negative-routing'){
         await checkRecordProtection(page,store,requests,review=>{recordReview=review;});
         await checkNegativeRouting(page,store,requests);assert.deepEqual(errors,[]);
@@ -164,7 +215,13 @@ try{
     assert.equal(await page.locator('#scene-reader-wand img').getAttribute('src'),await page.locator('#scene-reader-quick-button img').getAttribute('src'));
     await page.evaluate(()=>localStorage.setItem('scene-reader-owner-unlocked-v1','yes'));
     await page.locator('#sr-close').click();await page.locator('#scene-reader-quick-button').click();
+    assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false,'trace is contained in settings');
+    await page.locator('#sr-settings-button').click();
+    await page.locator('.sr-developer-lock').evaluate(node=>node.open=true);
     assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),true,'existing developer unlock reveals trace');
+    assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),true,'backlog diagnostics are grouped in developer settings');
+    await page.locator('[data-sr-tab="flow"]').click();
+    assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false,'trace is hidden outside settings');
     await page.evaluate(()=>localStorage.removeItem('scene-reader-owner-unlocked-v1'));
     await page.locator('#sr-close').click();await page.locator('#scene-reader-quick-button').click();
     assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false,'relocking hides trace');
@@ -185,8 +242,8 @@ try{
         assert.ok(Math.abs(heading.y+heading.height/2-layout.buttons[0].top-layout.buttons[0].height/2)<2,'title and buttons share a row');
         assert.ok(heading.x+heading.width<=layout.buttons[0].left,'title and buttons do not overlap');
         if(width===390){
-            assert.equal(await page.locator('.sr-header p').evaluate(node=>getComputedStyle(node).whiteSpace),'nowrap');
-            assert.ok(await page.locator('.sr-header p').evaluate(node=>node.scrollWidth<=node.clientWidth+1),'mobile description stays on one complete line');
+            assert.equal(await page.locator('.sr-header p').count(),0,'descriptions belong to workspace content');
+            assert.equal(await page.locator('#sr-scene-description').isVisible(),true);
             assert.equal(await page.locator('#sr-embedding-rebuild span').isVisible(),true);
             assert.equal(await page.locator('#sr-tab-flow .sr-explanation').first().evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10.5);
             assert.equal(await page.locator('.sr-injection-credit').count(),0,'native placement has no Card Inject UI credit');
@@ -219,14 +276,12 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.locator('#scene-reader-quick-button img').evaluate(node=>node.offsetWidth),26);
     assert.equal(await page.locator('#scene-reader-extension-settings').evaluate(e=>e.open),false);
     await page.locator('#scene-reader-extension-settings > summary').click();
-    await page.locator('#sr-extension-icon').uncheck();
-    await page.waitForFunction(()=>document.getElementById('scene-reader-quick-button').hidden);
-    assert.equal(store.settings.global.showChatIcon,false);
-    assert.equal(store.settings.global.enabled,true,'hiding icon does not disable the extension');
+    assert.equal(await page.locator('#sr-extension-icon').count(),0);
+    store.settings.global.showChatIcon=false;
     await page.reload();
     await page.locator('#scene-reader-extension-settings').waitFor();
     assert.equal(await page.locator('#scene-reader-extension-settings').evaluate(e=>e.open),false);
-    assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),false);
+    assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true,'legacy hidden-icon preference no longer hides the entry');
     await page.locator('#scene-reader-extension-settings > summary').click();
     await page.locator('#sr-extension-enabled').uncheck();
     await page.waitForFunction(()=>!document.getElementById('sr-enabled').checked);
@@ -240,8 +295,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').checked);
     assert.equal(store.settings.global.enabled,true);
     await page.locator('#sr-close').click();
-    await page.locator('#sr-extension-icon').check();
-    await page.waitForFunction(()=>!document.getElementById('scene-reader-quick-button').hidden);
+    assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true);
     await page.locator('#scene-reader-quick-button').click();
     await page.locator('#scene-reader-dialog[open]').waitFor();
     await page.evaluate(()=>window.toastr.info('toast layer check'));
@@ -330,7 +384,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const width of [320,390,768,1280]){
         await setViewportSize({width,height:850});
-        for(const tab of ['flow','advanced','conflict','characters','settings']){
+        for(const tab of ['results','flow','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,`${width}/${tab}: overflow`);
             for(const open of [false,true]){
@@ -339,7 +393,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
             }
             await page.locator('#sr-hub-trace-panel').evaluate(node=>node.open=false);
             await page.locator(`#sr-tab-${tab}`).evaluate(node=>node.scrollTop=0);
-            if ([390,1280].includes(width) && ['flow','advanced'].includes(tab)) {
+            if ([390,1280].includes(width) && ['results','flow'].includes(tab)) {
                 await mkdir(path.join(root,'artifacts'),{recursive:true});
                 await page.screenshot({path:path.join(root,'artifacts',`release-${width}-${tab}.png`)});
             }
@@ -348,7 +402,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const size of [{width:320,height:480},{width:390,height:667},{width:740,height:360}]){
         await setViewportSize(size);
-        for(const tab of ['flow','advanced','conflict','characters','settings']){
+        for(const tab of ['results','flow','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             await checkPanelBottom(`${size.width}x${size.height}/${tab}`);
         }
@@ -595,24 +649,24 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     for (const value of ['static','dynamic','balanced']) {
         await page.locator('#sr-development-style').selectOption(value);
         await page.waitForFunction(value=>document.getElementById('sr-development-style').value===value,value);
-        await page.locator('[data-sr-tab="advanced"]').click();await page.locator('[data-sr-tab="flow"]').click();
+        await page.locator('[data-sr-tab="flow"]').click();await page.locator('[data-sr-tab="flow"]').click();
         assert.equal(await page.locator('#sr-development-style').inputValue(),value);
         assert.equal(store.chat.preferences.developmentStyle,value);
     }
     for (const [id,key,value] of [['sr-relationship-pace','relationshipPace','slow'],['sr-resolution-pace','resolutionPace','fast'],['sr-physical-intimacy-pace','physicalIntimacyPace','fast'],['sr-appearance-chance','appearanceChance','35']]) {
         await page.locator('#'+id).selectOption(value);
-        await page.locator('[data-sr-tab="advanced"]').click();await page.locator('[data-sr-tab="flow"]').click();
+        await page.locator('[data-sr-tab="flow"]').click();await page.locator('[data-sr-tab="flow"]').click();
         assert.equal(String(store.chat.preferences[key]),value);
         assert.equal(await page.locator('#'+id).inputValue(),value);
     }
-    await page.locator('[data-sr-tab="advanced"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-advanced-enabled').check();
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-advanced-style').selectOption('active');
-    await page.locator('[data-sr-tab="flow"]').click();await page.locator('[data-sr-tab="advanced"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();await page.locator('[data-sr-tab="flow"]').click();
     assert.equal(store.chat.preferences.advancedStyle,'active');
     assert.equal(await page.locator('#sr-advanced-style').inputValue(),'active');
-    await page.locator('[data-sr-tab="advanced"]').click();await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);await page.locator('#sr-world-new').click();
+    await page.locator('[data-sr-tab="flow"]').click();await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);await page.locator('#sr-world-new').click();
     await page.locator('#sr-world-edit-name').fill('Garden world');await page.locator('#sr-world-edit-prompt').fill('An ordinary garden with no supernatural powers.');await page.locator('#sr-world-save').click();
     await page.locator('#sr-world-editor').waitFor({state:'hidden'});assert.ok(store.settings.worlds.some(w=>w.name==='Garden world'));
     await page.locator('#sr-world-manager-list button').filter({hasText:'Garden world'}).click();
@@ -747,7 +801,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.reload();
     await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
     await page.locator('#sr-extension-open').click();
-    await page.locator('[data-sr-tab="advanced"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);
     assert.equal(await page.locator('#sr-world-advanced').evaluate(e=>e.hidden),false,'advanced world importer is available without developer unlock');
     assert.equal(await page.locator('#sr-owner-card').evaluate(e=>e.hidden),true,'other developer tools remain locked');
