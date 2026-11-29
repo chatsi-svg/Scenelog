@@ -187,6 +187,9 @@ export function bindSettingsTabs({ document, dialog }) {
     }
     const observer = new MutationObserver(mountBacklog);
     observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('close', event => {
+        if (event.target.id === 'hundredlog-wand-overlay') mountBacklog();
+    }, true);
     dialog.addEventListener('close', restoreBacklog);
     dialog.addEventListener('toggle', () => {
         if (dialog.open) mountBacklog();

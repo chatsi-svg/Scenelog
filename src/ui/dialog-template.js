@@ -96,7 +96,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <section class="sr-settings-card"><h3>확장 사용</h3>
                             <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span><strong>씬판독기 사용</strong></span></label>
-                            <div id="sr-backlog-enabled-slot" class="sr-backlog-surface"><label id="sr-backlog-enabled-placeholder" class="checkbox_label"><input type="checkbox" disabled><span>백로그 사용 · 확장 연결 대기</span></label></div>
+                            <div id="sr-backlog-enabled-slot" class="sr-backlog-surface"><p id="sr-backlog-enabled-placeholder" role="status">백로그 화면 연결 대기 중. <a href="https://github.com/chatsi-svg/100log-copy" target="_blank" rel="noopener noreferrer">100log-copy</a>가 실리태번 확장 목록에서 켜져 있는지 확인해 주세요. 백로그 단독 창이 열려 있으면 닫아 주세요.</p></div>
                         </section>
                         <section class="sr-settings-card sr-connection-card"><h3>모델·키 설정</h3><div class="sr-connection-grid">
                         <div class="sr-connection-pane"><h4>Jev 판독</h4><label for="sr-jev-connection">연결 방식</label><select id="sr-jev-connection" class="text_pole"><option value="typesafe">공홈 · TypeSafe</option><option value="nanogpt">나노GPT · 구독 전용</option></select>
