@@ -1,0 +1,2 @@
+export const JSON_FILE_DELIVERY = `## FILE DELIVERY
+Create and attach the complete result as a downloadable UTF-8 .json file. Name it after the person or world and include the entire JSON in the file. "Output JSON only" governs the file contents. Do not substitute generation code or a link string for the JSON body. Only if this environment cannot create or attach files, provide the complete JSON for the user to save as .json; do not claim to have attached a file you did not create. Preserve all analysis criteria, required fields, and the output structure.`;

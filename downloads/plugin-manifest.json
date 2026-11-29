@@ -1,0 +1,191 @@
+{
+  "name": "scene-reader-jev-plugin",
+  "version": "0.10.7",
+  "files": [
+    {
+      "path": "index.cjs",
+      "bytes": 20662,
+      "sha256": "17c66be9f62817379cc9b45b21579d42147d06bd9d55466b7f90eeedad498782"
+    },
+    {
+      "path": "nanogpt-jev.cjs",
+      "bytes": 6336,
+      "sha256": "fc0d696600eaf64968b9ab48716df896092368e038c71e404dadb0ff74ebd383"
+    },
+    {
+      "path": "package.json",
+      "bytes": 127,
+      "sha256": "88581ee0077fef6a0f47e60f9a7b2ade40752a78688ab3bdfaf75dc015f4bc23"
+    },
+    {
+      "path": "retrieval/host.cjs",
+      "bytes": 6877,
+      "sha256": "12761df0af4c2d62ce382434393df048f3c72fbe46ec0a7c7b62d43b70bf9376"
+    },
+    {
+      "path": "retrieval/native-vectors.cjs",
+      "bytes": 5199,
+      "sha256": "a6c42965a310717d62fe9198b57e989c244f5c9a0b279ca5ad4e4fdde67255ab"
+    },
+    {
+      "path": "retrieval/routes.cjs",
+      "bytes": 3549,
+      "sha256": "d30e33dc8c94a2d77847536b6597161be356a651bbc29ffc32a7b6cf9d17f7ae"
+    },
+    {
+      "path": "retrieval/scene-cache.cjs",
+      "bytes": 2105,
+      "sha256": "ebd7e179b607b20805766ea8a5d6e54d5d3a1eb2bb3ee4d6744349ae6e86d986"
+    },
+    {
+      "path": "retrieval-cache.cjs",
+      "bytes": 3847,
+      "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
+    },
+    {
+      "path": "storage/backup-archive.cjs",
+      "bytes": 5948,
+      "sha256": "b1009d846086c2e352f61ef69d7f971058d3b15bca022ff6f47282f9a99f19a8"
+    },
+    {
+      "path": "storage/backup-label.cjs",
+      "bytes": 979,
+      "sha256": "f1296e120181707e76da95b4c3d67b3a926ee9af0eebd6f3819ca9c588392cd7"
+    },
+    {
+      "path": "storage/backups.cjs",
+      "bytes": 11174,
+      "sha256": "ee9e3513be4c135a863d50153c0de7d34f47f9dae8f3a744bb507353e916ea52"
+    },
+    {
+      "path": "storage/canonical.cjs",
+      "bytes": 424,
+      "sha256": "1271a361a01a0fd52f3757fb2909756cb3a1e512650af5560c7b6c6b4a78c1a0"
+    },
+    {
+      "path": "storage/character-export.cjs",
+      "bytes": 3112,
+      "sha256": "bd1683f6f56f9ad0e63d05f6cc7bd176367de59605b7199fed15ae14c7e38bb9"
+    },
+    {
+      "path": "storage/character-import-worker.mjs",
+      "bytes": 1581,
+      "sha256": "149104a40af96fb869ddf05a85205fb26af506dcdf8e27fa6ad73738197eb617"
+    },
+    {
+      "path": "storage/character-import.cjs",
+      "bytes": 4737,
+      "sha256": "5f31903c9a0bc3ad145f4a58f3ea8dbee986ea7ef967ea0d70765ca8be54109b"
+    },
+    {
+      "path": "storage/character-packer.cjs",
+      "bytes": 2260,
+      "sha256": "27b1eae0a9cf6c6a52e7b8f1767db97e8650cc48ec39fd98a04b5ab54763f97c"
+    },
+    {
+      "path": "storage/character-records.cjs",
+      "bytes": 4132,
+      "sha256": "634e8d722a5091c446c4cdb0ba57b81cfc20895a2d59cf59cc8c9f4233f60720"
+    },
+    {
+      "path": "storage/character-stream.cjs",
+      "bytes": 1691,
+      "sha256": "ce2d37b2320b82dc4e01951e77c15a161fbe1d4da598f06460b0f2b4d91d652e"
+    },
+    {
+      "path": "storage/chunks.cjs",
+      "bytes": 9186,
+      "sha256": "3d64e9dc3a0de015eebb8f5bb417cb4e6840a93536feb275dd5189100b734091"
+    },
+    {
+      "path": "storage/cleanup.cjs",
+      "bytes": 1146,
+      "sha256": "acde61bfb3fa3cd230483688b48065e185b67a179cf992993dfc8c89b97d80d3"
+    },
+    {
+      "path": "storage/legacy.cjs",
+      "bytes": 1763,
+      "sha256": "72cd0d08b34ed563460b85838b2aea6431c0f0e00d9a84f2057ebe8cd5b4297a"
+    },
+    {
+      "path": "storage/limits.cjs",
+      "bytes": 306,
+      "sha256": "450c6b8beed00e1d9377d66274125a22adebb7b63b43092fbe3678d60884f49e"
+    },
+    {
+      "path": "storage/live-documents.cjs",
+      "bytes": 4911,
+      "sha256": "516a83b50dc6f601312e8eb72201c0ad0557b674bd92c318a3bb75df74df6e22"
+    },
+    {
+      "path": "storage/maintenance.cjs",
+      "bytes": 4769,
+      "sha256": "3f5690e373b9db7cb02a9acbca13763902081f100601bd013cd920882e5aaac8"
+    },
+    {
+      "path": "storage/migration.cjs",
+      "bytes": 4190,
+      "sha256": "c726449b3007191e01ad922cc7434680c98e35ab2c6e4ddd767e46a4f3a54036"
+    },
+    {
+      "path": "storage/paths.cjs",
+      "bytes": 4820,
+      "sha256": "fb2c6f58e41e954229b17cf0d512ca065314e558cb556d1c9b29cb0c8e6ee58c"
+    },
+    {
+      "path": "storage/reclaim-operations.cjs",
+      "bytes": 3032,
+      "sha256": "decfb3b4ada04425c111c3d3f03aec4b15defd08229f52452e1054da919a7824"
+    },
+    {
+      "path": "storage/reclaim-scope.cjs",
+      "bytes": 2327,
+      "sha256": "ee6e65460633450130f17069137b2c7256e9ed539c28e49f714bd059213723a6"
+    },
+    {
+      "path": "storage/reclaim.cjs",
+      "bytes": 7967,
+      "sha256": "30cabf7cde003b6479d84b9a95ff91f46c9398e2e34d3e0e50671a69b217a0a0"
+    },
+    {
+      "path": "storage/room-cleanup.cjs",
+      "bytes": 6200,
+      "sha256": "90906e768c3a0b04b0459c75763cdb6024c1977419785b480c8551d047c282c1"
+    },
+    {
+      "path": "storage/room-restore.cjs",
+      "bytes": 11724,
+      "sha256": "63812fd0b3d91880d33be3a139d37487ce1ec9706031732d8119d1b1c1af9db2"
+    },
+    {
+      "path": "storage/routes.cjs",
+      "bytes": 11984,
+      "sha256": "8c2d65cc412207614ffec9621247db21adf09d7fabbb2ee4a5d306447ff7e443"
+    },
+    {
+      "path": "storage/story-delete.cjs",
+      "bytes": 3402,
+      "sha256": "ee912581d6b2566dcec8631f5667b14ff33bb8a731fec3db095902e014758edc"
+    },
+    {
+      "path": "storage/transactions.cjs",
+      "bytes": 6396,
+      "sha256": "72a4d1cd321b447e71414bef1b4454f3c07414af057b4da52e072831e3675dfd"
+    },
+    {
+      "path": "storage/world-library.cjs",
+      "bytes": 1552,
+      "sha256": "7ff6af39cbad208a277cebae247be542a865914f7d100f411cc9fc102ab0d1b5"
+    },
+    {
+      "path": "storage.cjs",
+      "bytes": 6702,
+      "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
+    },
+    {
+      "path": "vendor/character-core.mjs",
+      "bytes": 23150,
+      "sha256": "57958076cb49fbc4c5bec8f4ef30f4570fa9ee7c07d34bb43cdb4d84045787b7"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {auxiliaryFixture} from './fixtures/auxiliary-runtime.mjs';
+import {fixture} from './regression/audit-v012.mjs';
+const f=auxiliaryFixture();
+f.deps.requestWithConnectionProfile=async(...args)=>{f.requests.push(args);return {result:{current_situation:'They discuss the current exchange.',remaining_effects:'Tension remains.',topic_fixation:{target:'RETIRED_TOPIC',instruction:'RETIRED_RULE'}}};};
+await f.turn();assert.equal(f.requests.length,1);assert.doesNotMatch(f.requests[0][2],/REPETITION_SYSTEM|topic_fixation|TOPIC_BALANCE/);assert.equal(f.deps.record().repetitionGuard,undefined);
+const hub=fixture();hub.ctx.chat=[{is_user:true,mes:'Continue the discussion.'}];
+hub.sandbox.syntheticJev=async body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>[key,q.type==='noul'?{noul:0}:{choice:key==='scene_status'?'ordinary':Object.hasOwn(q.criteria,'none')?'none':Object.keys(q.criteria)[0],confidence:1}]))});
+hub.run("record(true).repetitionGuard={instruction:'RETIRED_RULE'};callJev=syntheticJev;settings.continuityEnabled=true;");
+const result=await hub.run('runJudge({force:true})');assert.doesNotMatch(result.payload,/TOPIC_BALANCE|RETIRED_RULE/);
+assert.ok(hub.run("Object.keys(buildQuestions({preferences:record().preferences})).includes('circularity')"),'ordinary automatic progression still checks repetition');
+console.log('Topic collection retirement passed: no extra collection/injection and ordinary progression correction remains.');
