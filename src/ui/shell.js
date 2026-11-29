@@ -1,4 +1,5 @@
 import {bindWindowSize} from './window-size.js';
+import {bindFontSize} from './font-size.js';
 // Extracted from Scene Reader 0.26.2; behavior preserved.
 export function createShell(deps) {
 function optionsHtml(items) {
@@ -11,6 +12,7 @@ function createDialog() {
     deps.dialog.innerHTML = deps.dialogTemplate({optionsHtml, escapeHtml: deps.escapeHtml, WORLD_DIRECTIONS: deps.WORLD_DIRECTIONS, RELATIONSHIP_DIRECTIONS: deps.RELATIONSHIP_DIRECTIONS, PROGRESSION_MODES: deps.PROGRESSION_MODES, JUDGMENT_STYLES: deps.JUDGMENT_STYLES, DEVELOPMENT_STYLES: deps.DEVELOPMENT_STYLES, PACE_OPTIONS: deps.PACE_OPTIONS, PHYSICAL_PACES: deps.PHYSICAL_PACES, ADVANCED_STYLES: deps.ADVANCED_STYLES, ADVANCED_ELEMENTS: deps.ADVANCED_ELEMENTS});
     deps.document.body.append(deps.dialog);
     bindWindowSize({dialog:deps.dialog,window:deps.window});
+    bindFontSize({dialog:deps.dialog,window:deps.window});
     // A modal dialog sits in the browser's top layer. Body-level toasts would
     // render behind it regardless of z-index, so keep the shared toast container
     // inside the dialog only while the dialog is open.

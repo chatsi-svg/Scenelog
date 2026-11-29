@@ -7,7 +7,7 @@
   "js": "index.js",
   "css": "style.css",
   "author": "bongbong11",
-  "version": "0.2.58",
+  "version": "0.2.59",
   "homePage": "https://github.com/chatsi-svg/Scenelog",
   "auto_update": true,
   "minimum_client_version": "1.18.0",

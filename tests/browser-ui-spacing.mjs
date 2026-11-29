@@ -1,3 +1,4 @@
+import { checkFontSize } from './browser-font-size.mjs';
 import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -191,6 +192,8 @@ export async function checkUiSpacing(page, setViewportSize, root) {
     await page.locator('#hundredlog-cleanup-now').click();
     assert.equal(await page.evaluate(() => cleanupClicks), 1, 'moving the cleanup button preserves its handler');
     await page.locator('#sr-close').click();
+    await page.waitForFunction(() => document.getElementById('hundredlog-cleanup-now')?.parentElement.classList.contains('hundredlog-actions'));
     assert.equal(await page.locator('#hundredlog-cleanup-now').evaluate(node => node.parentElement.className), 'hundredlog-actions', 'closing restores the original button location');
+    await checkFontSize(page, setViewportSize, root);
     console.log('UI spacing passed: both workspaces → settings, 4 widths × 2 themes, card spacing, key status, tags, circles, injection fields and checkbox alignment.');
 }
