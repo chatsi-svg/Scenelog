@@ -12,9 +12,8 @@ const {registerRetrieval}=require('./retrieval/routes.cjs');
 const maintenance=require('./storage/maintenance.cjs');
 const { register100logConnections } = require('./100log-connections.cjs');
 
-const UPSTREAM = 'https://api.typesafe.ai/v1/systemone';
-const MODEL = 'jev-latest';
-const MAX_BODY_BYTES = 1_000_000;
+const officialJev = require('./official-jev.cjs');
+const MODEL = officialJev.DEFAULT_MODEL;
 const MAX_STORAGE_BYTES = 20_000_000;
 const TIMEOUT_MS = 35_000;
 const STORE_FOLDER = 'scene-reader';
@@ -261,17 +260,13 @@ async function init(router) {
         let saved = {};
         try { const files=pathsFor(request);saved = await legacyV2.load(files.root,files.secret, {}); } catch { /* compatibility with tests without a user root */ }
         const apiKey = String(request.get('X-Jev-Key') || saved.jevKey || '').trim();
-        if (!apiKey) return sendError(response, 401, 'Jev API key is missing.');
-        const body = request.body;
-        if (!body || typeof body !== 'object' || Array.isArray(body)) return sendError(response, 400, 'A JSON request body is required.');
-        const selectedModel=body.model||MODEL;
-        if(!['jev-latest','jev-1.14.0','jev-1.13.0'].includes(selectedModel))return sendError(response,400,'Unsupported TypeSafe Jev model.');
-        const payload = JSON.stringify({ ...body, model: selectedModel });
-        if (Buffer.byteLength(payload, 'utf8') > MAX_BODY_BYTES) return sendError(response, 413, 'The Jev request is too large.');
+        let payload;
+        try { payload = officialJev.prepare(apiKey, request.body); }
+        catch(error) { return sendError(response,error.status,error.message); }
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
         try {
-            const upstream = await fetch(UPSTREAM, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' }, body: payload, signal: controller.signal });
+            const upstream = await officialJev.request({key:apiKey,payload,signal:controller.signal});
             const text = await upstream.text();
             response.status(upstream.status).set('Content-Type', upstream.headers.get('content-type') || 'application/json; charset=utf-8').send(text);
         } catch (error) {
@@ -290,7 +285,7 @@ async function init(router) {
     });
 }
 
-async function exit() {}
+async function exit() { require('./native-host.cjs').closeAll(); }
 
 module.exports = {
     init,

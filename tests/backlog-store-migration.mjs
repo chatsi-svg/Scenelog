@@ -25,8 +25,10 @@ test('readback retires only the migrated plugin snapshot and retries do not dupl
     const next = structuredClone(old);
     next.revision='v2';
     next.data.characterStores.a.facts.push('C');
-    const write = () => call('write',{expected:'v1', document:next});
-    await Promise.all([write(),write()]);
+    const nativeStore = store.openBacklogStore(root, {root:user, files});
+    const update = {expected:'v1', document:next};
+    await Promise.all([nativeStore.write(update), call('write',update)]);
+    assert.deepEqual(await nativeStore.read(), next);
     assert.deepEqual(await call('read'),next);
     assert.equal((await readdir(path.join(folder,'characters'))).length,2);
     await assert.rejects(call('write',{expected:'v1',document:{...old,revision:'v2'}}),{code:'BACKLOG_CONFLICT'});

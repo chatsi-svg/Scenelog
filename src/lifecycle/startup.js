@@ -5,6 +5,7 @@ import {HUB_VERSION} from '../version.js';
 // Lifecycle coordination only; feature implementation lives in its module.
 export function createStartup(deps) {
 async function init() {
+    await deps.initExecution?.();
     deps.settings = { ...deps.DEFAULTS, ...(deps.extension_settings[deps.MODULE] || {}) };
     delete deps.settings.continuityInterval;delete deps.settings.collectPersonaChanges;
     delete deps.settings.characterReviewPrompt;
@@ -19,23 +20,30 @@ async function init() {
     try { registerEmptyLegacyMacros(deps.getContext().macros); }
     catch(error) { deps.noteDiagnostic('legacy_macro_compatibility_failed',{error:error.message}); }
     await deps.initPresetRequest?.();
-    try { deps.worldInfoModule = await import('/scripts/world-info.js'); } catch { deps.worldInfoModule = null; }
+    try { deps.worldInfoModule = await (deps.loadWorldInfo ? deps.loadWorldInfo() : import('/scripts/world-info.js')); } catch { deps.worldInfoModule = null; }
     if (deps.event_types.WORLDINFO_UPDATED) deps.eventSource.on(deps.event_types.WORLDINFO_UPDATED, (...args) => deps.runEventTask(() => deps.onLorebookUpdated(...args), '수정된 로어북의 판정 대기를 갱신하지 못했습니다.'));
-    deps.createExtensionSettings();
-    deps.createDialog();
-    deps.createWandEntry();
-    deps.ensureQuickEntry();
+    if (!deps.nativeHost) {
+        deps.createExtensionSettings();
+        deps.createDialog();
+        deps.createWandEntry();
+        deps.ensureQuickEntry();
+    }
     await deps.loadStateHistory();
     deps.eventSource.on(deps.event_types.GENERATION_AFTER_COMMANDS, deps.onBeforeGeneration);
     if(deps.event_types.GENERATION_STARTED)deps.eventSource.on(deps.event_types.GENERATION_STARTED,(...args)=>deps.observeGenerationStart?.(...args));
     if(deps.event_types.GENERATE_AFTER_DATA)deps.eventSource.on(deps.event_types.GENERATE_AFTER_DATA,(data,dryRun)=>deps.observeFinalPrompt?.(data,dryRun));
     if(deps.event_types.CHAT_COMPLETION_SETTINGS_READY)deps.eventSource.on(deps.event_types.CHAT_COMPLETION_SETTINGS_READY,data=>deps.observeBackendRequest?.(data));
     deps.eventSource.on(deps.event_types.CHAT_CHANGED, () => {deps.resetPresetRequest?.();return deps.runEventTask(deps.onChatChanged, '채팅 상태를 불러오지 못했습니다.');});
-    if (deps.event_types.MESSAGE_SENT) deps.eventSource.on(deps.event_types.MESSAGE_SENT, (messageId) => deps.runEventTask(() => deps.onUserMessageSent(messageId), 'OOC 입력 상태를 처리하지 못했습니다.'));
-    if (deps.event_types.MESSAGE_RECEIVED) deps.eventSource.on(deps.event_types.MESSAGE_RECEIVED, (messageId) => deps.runEventTask(() => deps.onCharacterMessageReceived(messageId), '생성 결과의 이행 검증 대기를 저장하지 못했습니다.'));
-    if (deps.event_types.MESSAGE_SWIPED) deps.eventSource.on(deps.event_types.MESSAGE_SWIPED, (messageId) => {deps.clearTransmissionPreview?.();return deps.runEventTask(() => deps.onAssistantOutputChanged(messageId, 'swiped'), '리롤 상태를 복원하지 못했습니다.');});
-    if (deps.event_types.MESSAGE_EDITED) deps.eventSource.on(deps.event_types.MESSAGE_EDITED, (messageId) => {deps.clearTransmissionPreview?.();return deps.runEventTask(() => deps.onAssistantOutputChanged(messageId, 'edited'), '수정된 출력 상태를 반영하지 못했습니다.');});
-    if (deps.event_types.MESSAGE_DELETED) deps.eventSource.on(deps.event_types.MESSAGE_DELETED, (messageId) => {deps.clearTransmissionPreview?.();return deps.runEventTask(() => deps.onAssistantOutputChanged(messageId, deps.pendingGenerationType === 'regenerate' ? 'regenerated' : 'deleted'), '삭제된 출력 상태를 복원하지 못했습니다.');});
+    if (deps.event_types.MESSAGE_SENT) deps.eventSource.on(deps.event_types.MESSAGE_SENT, (messageId) => deps.serverExecutionActive?.()?undefined:deps.runEventTask(() => deps.onUserMessageSent(messageId), 'OOC 입력 상태를 처리하지 못했습니다.'));
+    if (deps.event_types.MESSAGE_RECEIVED) deps.eventSource.on(deps.event_types.MESSAGE_RECEIVED, (messageId) => deps.serverExecutionActive?.()?undefined:deps.runEventTask(() => deps.onCharacterMessageReceived(messageId), '생성 결과의 이행 검증 대기를 저장하지 못했습니다.'));
+    const sourceChanged=(event,messageId,kind,message)=>{
+        deps.clearTransmissionPreview?.();
+        if(deps.serverExecutionActive?.())return deps.serverSourceChanged?.(event,messageId);
+        return deps.runEventTask(()=>deps.onAssistantOutputChanged(messageId,kind),message);
+    };
+    if (deps.event_types.MESSAGE_SWIPED) deps.eventSource.on(deps.event_types.MESSAGE_SWIPED, messageId=>sourceChanged('MESSAGE_SWIPED',messageId,'swiped','리롤 상태를 복원하지 못했습니다.'));
+    if (deps.event_types.MESSAGE_EDITED) deps.eventSource.on(deps.event_types.MESSAGE_EDITED, messageId=>sourceChanged('MESSAGE_EDITED',messageId,'edited','수정된 출력 상태를 반영하지 못했습니다.'));
+    if (deps.event_types.MESSAGE_DELETED) deps.eventSource.on(deps.event_types.MESSAGE_DELETED, messageId=>sourceChanged('MESSAGE_DELETED',messageId,deps.pendingGenerationType === 'regenerate' ? 'regenerated' : 'deleted','삭제된 출력 상태를 복원하지 못했습니다.'));
     if (deps.event_types.CONNECTION_PROFILE_CREATED) deps.eventSource.on(deps.event_types.CONNECTION_PROFILE_CREATED, () => { void deps.loadReasonerProfiles(); });
     for (const type of [deps.event_types.CONNECTION_PROFILE_UPDATED, deps.event_types.CONNECTION_PROFILE_DELETED].filter(Boolean)) {
         deps.eventSource.on(type, (...profiles) => deps.runEventTask(async () => {
@@ -68,8 +76,8 @@ async function init() {
     });
     if (deps.event_types.GENERATION_ENDED) deps.eventSource.on(deps.event_types.GENERATION_ENDED, () => { (deps.finishPresetRequest||deps.resetPresetRequest)?.();deps.pendingGenerationType = '';deps.hub?.endCycle(); });
     await deps.clearInjection();
-    deps.initVisibility?.();
-    if(deps.chatReadyKey===deps.stateChatKey())deps.analysis?.restore?.();
+    if (!deps.nativeHost) deps.initVisibility?.();
+    if(!deps.nativeHost&&!deps.serverExecutionActive?.()&&deps.chatReadyKey===deps.stateChatKey())deps.analysis?.restore?.();
     deps.noteDiagnostic?.('startup_ready',{module:'src/lifecycle/startup.js',status:'succeeded',version:HUB_VERSION});
 }
 return {init};

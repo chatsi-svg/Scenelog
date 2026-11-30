@@ -10,7 +10,7 @@ function fileFor(root, room) {
     return path.join(root, 'storage-v2', 'turns', id(room) + '.json');
 }
 function publicState(state) {
-    return state && {jobId:state.jobId, source:state.source, phase:state.phase, saved:state.saved, failedPhase:state.failedPhase,error:state.error};
+    return state && {jobId:state.jobId, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
 }
 
 async function status(root, room) {
@@ -37,7 +37,8 @@ function createTurnWorker(host) {
             }
             if ((prior?.jobId ?? null) !== previousJobId || running.has(file))
                 throw conflict('TURN_ROOM_CHANGED');
-            if (prior && !terminal.has(prior.phase) && prior.source === source) throw conflict('TURN_NEEDS_RECOVERY');
+            // An interrupted process has no live owner. The matching previousJobId
+            // is the explicit retry boundary; a live job remains protected above.
             if (!await host.sourceIsCurrent(input)) throw conflict('TURN_SOURCE_CHANGED');
             const state = {jobId, source, phase:'accepted', saved:false};
             const persist = () => atomic(root, file, JSON.stringify(state));
@@ -46,20 +47,16 @@ function createTurnWorker(host) {
             const task = Promise.resolve().then(async () => {
                 async function phase(name) {
                     state.phase = name;
+                    if(host.report)state.report=host.report();
+                    if(host.inputSaved)state.inputSaved=host.inputSaved();
+                    if(host.outputSaved)state.saved=host.outputSaved();
+                    if(host.settingsChanges)state.settingsChanges=host.settingsChanges();
                     await persist();
                 }
                 async function guard() {
                     if (!await host.sourceIsCurrent(input)) throw conflict('TURN_SOURCE_CHANGED');
                 }
                 try {
-                    if (host.run) {
-                        await host.run(input, async name => {
-                            if (name === 'collecting') state.saved = true;
-                            await phase(name);
-                        }, guard);
-                        await phase('completed');
-                        return;
-                    }
                     await phase('preparing');
                     const prompt = await host.prepare(input);
                     await guard();
@@ -74,11 +71,16 @@ function createTurnWorker(host) {
                     state.saved = true;
                     await phase('collecting');
                     await host.collect(input, receipt);
+                    if(host.result)state.result=host.result();
+                    if(host.settingsChanges)state.settingsChanges=host.settingsChanges();
                     await phase('completed');
-                } catch (err) {
+                } catch (error) {
+                    const err = host.resolveError?.(error) ?? error;
                     state.error = /^TURN_[A-Z_]+$/.test(err.code || '') ? err.code : 'TURN_STAGE_FAILED';
                     state.failedPhase = state.phase;
                     await phase(state.error === 'TURN_SOURCE_CHANGED' ? 'stale' : state.error==='TURN_CANCELLED'?'cancelled':'failed');
+                } finally {
+                    await host.close?.();
                 }
             }).finally(() => running.delete(file));
             running.set(file, task);

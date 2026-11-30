@@ -174,6 +174,7 @@ function scheduleProfileStateCollection({ chatKey, outputIndex, text, roster, mi
 async function collectCurrentEmotion() {
     if(deps.emotionStorage?.blocked())throw new Error('감정 저장소를 읽지 못했습니다. 채팅을 다시 불러온 뒤 수집하세요.');
     await deps.waitForOutputChanges();
+    deps.record(true);
     const rec=emotionView();
     if (!deps.settings.enabled || !deps.characterStore.enabled) throw new Error('씬판독기와 인물 판정을 먼저 켜 주세요.');
     if (!deps.settings.reasonerProfileId) throw new Error('설정 → 모델·키 설정에서 확장 연결 프로필을 먼저 선택하세요.');

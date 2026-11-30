@@ -1,0 +1,436 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {EventEmitter} from 'node:events';
+import plugin from '../server-plugin/index.cjs';
+import nativeHost from '../server-plugin/native-host.cjs';
+import worker from '../server-plugin/turn-worker.cjs';
+import output from '../server-plugin/turn-output.cjs';
+import {normalizeCharacterStore} from '../src/character/store.js';
+import {createRecordBank} from '../src/character/records.js';
+
+const serverRoot=process.env.SCENELOG_ST_TEST_ROOT;
+const options={skip:!serverRoot && 'Set SCENELOG_ST_TEST_ROOT to a SillyTavern checkout with npm dependencies.'};
+const eventNames=['GENERATION_STARTED','GENERATION_AFTER_COMMANDS','GENERATE_AFTER_DATA','CHAT_COMPLETION_SETTINGS_READY',
+    'CHAT_COMPLETION_PROMPT_READY','CHAT_CHANGED','MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED',
+    'GENERATION_ENDED','GENERATION_STOPPED','CHARACTER_MESSAGE_RENDERED','WORLD_INFO_ACTIVATED','GROUP_WRAPPER_STARTED','GROUP_MEMBER_DRAFTED','GROUP_WRAPPER_FINISHED'];
+const encode=rows=>rows.map(row=>JSON.stringify(row)).join('\n');
+const character=name=>({name,avatar:name+'.png',chat:'room',description:'A careful librarian.',personality:'Careful',scenario:'A library.',mes_example:'',
+    data:{name,description:'A careful librarian.',personality:'Careful',scenario:'A library.',mes_example:'',extensions:{}}});
+
+async function fixture(t) {
+    const root=await fs.mkdtemp(path.join(tmpdir(),'scenelog-native-turn-'));
+    const files=path.join(root,'files');await fs.mkdir(files);
+    const settings=JSON.parse(await fs.readFile(path.join(serverRoot,'default/content/settings.json')));
+    await fs.writeFile(path.join(root,'settings.json'),JSON.stringify(settings));
+    settings.power_user.reasoning={add_to_prompts:false,max_additions:1,prefix:'<think>',suffix:'</think>',auto_parse:false};
+    const routes=new Map();await plugin.init({get:(key,fn)=>routes.set('GET '+key,fn),post:(key,fn)=>routes.set('POST '+key,fn)});
+    const user={profile:{handle:'fixture'},directories:{root,files}};
+    const calls=[],hosts=[];
+    let model=async()=>({choices:[{message:{role:'assistant',content:'Dana waves hello.'}}]});
+    let tokenCount=()=>1;
+    let jev=body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
+        const choice=key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary'].find(value=>value in (q.criteria||{}))||Object.keys(q.criteria||{})[0];
+        return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];
+    }))});
+    async function request(input,options={}) {
+        const url=new URL(String(input),'http://fixture.invalid'),body=options.body?JSON.parse(options.body):{};
+        calls.push({path:url.pathname,body});
+        if(url.pathname.includes('/tokenizers/'))return Response.json({token_count:tokenCount(body),count:tokenCount(body),ids:[1]});
+        if(url.pathname==='/api/stats/get')return Response.json({});
+        if(url.pathname==='/api/stats/update')return Response.json({ok:true});
+        if(['/api/backends/chat-completions/generate','/api/backends/text-completions/generate','/api/backends/kobold/generate','/api/novelai/generate'].includes(url.pathname)) {
+            const result=await model(body);
+            return result instanceof Response?result:Response.json(result);
+        }
+        if(url.pathname==='/api/horde/text-models')return Response.json([{name:'fixture-horde'}]);
+        if(url.pathname==='/api/horde/text-workers')return Response.json([]);
+        if(url.pathname==='/api/horde/generate-text')return Response.json({id:'fixture-task'});
+        if(url.pathname==='/api/horde/task-status')return Response.json({done:true,generations:[{text:'Dana waves hello.',worker_name:'fixture',model:'fixture-horde'}]});
+        if(url.origin==='https://api.typesafe.ai')return Response.json(await jev(body));
+        const key=(options.method||'GET')+' '+url.pathname.replace('/api/plugins/scene-reader-jev','');
+        const handler=routes.get(key);if(!handler)throw Error('Unexpected request '+key);
+        let result;
+        const response=Object.assign(new EventEmitter(),{statusCode:200,writableEnded:false,destroyed:false,
+            status(code){this.statusCode=code;return this;},set(){return this;},
+            json(value){result=JSON.stringify(value);this.writableEnded=true;return this;},send(value){result=value;this.writableEnded=true;return this;}});
+        const headers=new Headers(options.headers);
+        await handler({body,user,get:name=>headers.get(name),query:Object.fromEntries(url.searchParams),params:{}},response);
+        return new Response(result,{status:response.statusCode,headers:{'Content-Type':'application/json'}});
+    }
+    const previousFetch=globalThis.fetch;globalThis.fetch=request;
+    t.after(async()=>{globalThis.fetch=previousFetch;for(const host of hosts)await host.close();await fs.rm(root,{recursive:true,force:true});});
+    const post=async(route,body={})=>{
+        const response=await request('/api/plugins/scene-reader-jev/'+route,{method:'POST',body:JSON.stringify(body)});
+        assert.equal(response.status,200,route+' '+await response.clone().text());return response.json();
+    };
+    await post('storage/key',{key:'fixture-jev'});
+    await post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:false}}});
+    const snapshot={protocol:1,context:{characterId:0,chatId:'room',groupId:null,mainApi:'openai',name1:'User',name2:'Dana',onlineStatus:'gpt-4o'},
+        characters:[character('Dana')],groups:[],extensionSettings:settings.extension_settings,powerUserSettings:settings.power_user,
+        chatCompletionSettings:{...settings.oai_settings,chat_completion_source:'openai',openai_model:'gpt-4o',preset_settings_openai:'fixture',stream_openai:false},
+        textCompletionSettings:settings.textgenerationwebui_settings,eventTypes:Object.fromEntries(eventNames.map(name=>[name,name])),accountStorage:{},input:'Hello Dana.',
+        worldInfoSettings:{world_info:{charLore:[]},selected_world_info:[],world_info_depth:2,world_info_budget:25,world_info_include_names:true,
+            world_info_min_activations:0,world_info_min_activations_depth_max:0,world_info_recursive:false,world_info_character_strategy:1,world_info_budget_cap:0,
+            world_info_max_recursion_steps:0},locale:'en-US',timezone:'UTC',
+        promptConfiguration:{promptOrder:{strategy:'global',dummyId:100000}}};
+    const file=path.join(root,'chat.jsonl');let previousJobId=null,sequence=0;
+    async function start(rows,{kind='normal',group='',action}={}) {
+        await fs.writeFile(file,encode(rows));
+        const input={kind,snapshot,action,source:output.projection(rows.slice(1)),jobId:'fixture-'+(++sequence),room:'fixture',previousJobId};
+        const req=Object.assign(new EventEmitter(),{user,headers:{},socket:{localAddress:'127.0.0.1',localPort:18738}});
+        const host=nativeHost.createNativeHost(req,{root,location:{file,avatar:group?'':'Dana.png',group},input,serverRoot,
+            send:(url,options)=>request(url,options),saveChat:(rows,file)=>fs.writeFile(file,encode(rows))});
+        hosts.push(host);const w=worker.createTurnWorker(host);await w.submit(root,input);previousJobId=input.jobId;
+        async function finish() {
+            let state;
+            for(let i=0;i<1500;i++) {
+                state=await w.status(root,input.room);
+                if(['completed','failed','stale','cancelled'].includes(state.phase))break;
+                await new Promise(resolve=>setTimeout(resolve,20));
+            }
+            return {state,rows:(await fs.readFile(file,'utf8')).split('\n').map(line=>JSON.parse(line)),error:host.error};
+        }
+        return {host,input,req,finish,file};
+    }
+    return {snapshot,calls,post,start,setModel:value=>{model=value;},setJev:value=>{jev=value;},setTokenCount:value=>{tokenCount=value;}};
+}
+const initial=()=>[{chat_metadata:{integrity:'fixture'}},{name:'User',is_user:true,mes:'Hello Dana.',send_date:'fixture'}];
+
+for(const kind of ['normal','regenerate','swipe','continue'])test('detached native '+kind+' preserves source and saves the original lifecycle result',options,async t=>{
+    const f=await fixture(t),rows=initial();
+    if(kind!=='normal')rows.push({name:'Dana',is_user:false,mes:'Old answer.',send_date:'old',swipe_id:0,swipes:['Old answer.'],swipe_info:[{extra:{}}],extra:{}});
+    const job=await f.start(rows,{kind});job.req.emit('close');
+    const result=await job.finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,kind==='continue'?'Old answer. Dana waves hello.':'Dana waves hello.');
+    assert.equal(result.rows.at(-1).extra.sceneLogTurnId,job.input.jobId);
+    if(kind==='swipe'){assert.equal(result.rows.at(-1).swipe_id,1);assert.equal(result.rows.at(-1).swipes[0],'Old answer.');}
+    assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,1);
+});
+
+test('group list activation runs every member in the detached job',options,async t=>{
+    const f=await fixture(t);f.snapshot.context.groupId='group';f.snapshot.characters.push(character('Eli'));
+    f.snapshot.groups=[{id:'group',members:['Dana.png','Eli.png'],disabled_members:[],activation_strategy:1}];
+    const job=await f.start(initial(),{group:'group'}),result=await job.finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.deepEqual(result.rows.slice(-2).map(row=>row.name),['Dana','Eli']);
+    assert.equal(result.rows.at(-1).extra.gen_id,result.rows.at(-2).extra.gen_id);
+});
+
+test('source edits and cancellation stop detached work without overwriting the chat',options,async t=>{
+    for(const cancel of [false,true]) {
+        const f=await fixture(t);let unblock,entered;
+        const waiting=new Promise(resolve=>{entered=resolve;});
+        f.setModel(async()=>{entered();await new Promise(resolve=>{unblock=resolve;});return {choices:[{message:{content:'late'}}]};});
+        const job=await f.start(initial());await waiting;
+        const edited=[...initial(),{name:'User',is_user:true,mes:'Edited while generating.'}];
+        if(cancel)job.host.cancel();else await fs.writeFile(job.file,encode(edited));
+        unblock();const result=await job.finish();
+        assert.equal(result.state.phase,cancel?'cancelled':'stale');
+        assert.equal(result.state.saved,false);
+        assert.deepEqual(result.rows,cancel?initial():edited);
+    }
+});
+
+test('100LOG shares the scene key, rewrites a conflict and collects through the native current-model service',options,async t=>{
+    const f=await fixture(t);
+    const first=await (await f.start(initial())).finish();assert.equal(first.state.phase,'completed');
+    const document=await f.post('100log/store/read');
+    const owner=Object.values(document.data.characterStores)[0];
+    owner.facts.push({id:'manual-fact',text:'Dana owns a red notebook.',kind:'state',active:true,origin:'manual',knowledge:{}});
+    document.data.autoMemory=true;document.data.reviewEnabled=true;document.data.autoCleanup=false;document.data.analysisInterval=1;
+    const expected=document.revision;document.revision='enable-native-memory';
+    await f.post('100log/store/write',{expected,document});
+    let conflicts=0,rewrites=0,collections=0;
+    f.setJev(body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
+        const criteria=q.criteria||{};
+        const choice=key==='scene_status'?'ordinary':('contradiction' in criteria ? (conflicts++===0?'contradiction':'no_conflict'):
+            ['none','no','hold','normal','ordinary'].find(value=>value in criteria)||Object.keys(criteria)[0]);
+        return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];
+    }))}));
+    const corrected='Dana opens her red notebook and promises to visit the library on Friday.';
+    f.setModel(async body=>{
+        const prompt=body.messages.map(message=>message.content).join('\n');
+        let content='Dana opens her blue notebook.';
+        if(prompt.includes('Revise the following unpublished')){rewrites++;content=corrected;}
+        else if(prompt.includes('NEW_MESSAGES')) {
+            collections++;
+            content=JSON.stringify({operations:[{action:'add',kind:'commitment',progress:'planned',
+                text:'Dana promises to visit the library on Friday.',sourceId:3,evidence:corrected,
+                evidenceType:'explicit_statement',confidence:1,knowledge:{},reason:'Direct statement.'}]});
+        }
+        return {choices:[{message:{role:'assistant',content}}]};
+    });
+    const rows=[...first.rows,{name:'User',is_user:true,mes:'Show me the notebook and tell me your plans.',send_date:'second-user'}];
+    f.snapshot.input=rows.at(-1).mes;
+    const job=await f.start(rows),result=await job.finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,corrected);
+    assert.equal(rewrites,1);assert.ok(collections>0);
+    const saved=await f.post('100log/store/read');
+    const facts=Object.values(saved.data.characterStores).flatMap(owner=>owner.facts);
+    assert.ok(facts.some(fact=>fact.text==='Dana promises to visit the library on Friday.'),JSON.stringify(saved.data));
+    assert.ok(f.calls.some(call=>call.path==='/api/backends/chat-completions/generate' && JSON.stringify(call.body.messages).includes('Dana owns a red notebook.')));
+});
+
+test('native streaming uses the upstream SSE parser and retains reasoning',options,async t=>{
+    const f=await fixture(t);f.snapshot.chatCompletionSettings.stream_openai=true;f.snapshot.chatCompletionSettings.show_thoughts=true;
+    f.snapshot.chatCompletionSettings.chat_completion_source='deepseek';f.snapshot.chatCompletionSettings.deepseek_model='deepseek-chat';
+    f.setModel(async()=>new Response([
+        'data: '+JSON.stringify({choices:[{index:0,delta:{reasoning_content:'A careful thought.',content:'Dana '}}]}),
+        'data: '+JSON.stringify({choices:[{index:0,delta:{content:'waves hello.'}}]}),
+        'data: [DONE]',
+    ].join('\n\n')+'\n\n',{headers:{'Content-Type':'text/event-stream'}}));
+    const result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
+    assert.equal(result.rows.at(-1).extra.reasoning,'A careful thought.');
+});
+
+test('original connection profiles finish continuity and Vault auditing before the detached job completes',options,async t=>{
+    const f=await fixture(t);
+    f.snapshot.extensionSettings.disabledExtensions=[];
+    f.snapshot.extensionSettings.connectionManager={profiles:[{id:'fixture-profile',name:'Fixture',api:'openai',model:'fixture-model','secret-id':'fixture-secret-id'}]};
+    f.snapshot.extensionSettings['knowledge-vault']={version:1,enabled:true};f.snapshot.vaultEnabled=true;
+    await f.post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:true,reasonerProfileId:'fixture-profile'}}});
+    let auxiliary=0;
+    f.setModel(async body=>{
+        let content='Dana waves hello.';
+        if(body.model==='fixture-model') {
+            auxiliary++;
+            assert.equal(body.secret_id,'fixture-secret-id');
+            content=JSON.stringify({current_situation:'Dana greets the user in the library.',remaining_effects:'',
+                vault_results:[{card_id:'private-card',status:'no_change',learners:[]}]});
+        }
+        return {choices:[{message:{role:'assistant',content}}]};
+    });
+    f.setJev(body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
+        const choice=key.startsWith('vault_')?'mixed_or_uncertain':key==='scene_status'?'ordinary':
+            ['none','no','hold','normal','ordinary'].find(value=>value in (q.criteria||{}))||Object.keys(q.criteria||{})[0];
+        return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];
+    }))}));
+    const rows=initial();rows[0].chat_metadata.knowledgeVaultV1={version:1,cards:[{id:'world-card',title:'Hours',text:'The library closes at nine.',
+        knownBy:[],truthScope:'world',route:'world',enabled:true,public:true},
+        {id:'private-card',title:'Spare key',text:'Dana keeps a spare key in a sealed envelope.',knownBy:['Dana'],truthScope:'private',route:'character',enabled:true,public:false}],actors:[],auditReceipts:[]};
+    const result=await (await f.start(rows)).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.ok(auxiliary>0,JSON.stringify(result.state.report));
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.equal(saved.chat.continuity.context.current_situation,'Dana greets the user in the library.');
+    assert.ok(result.rows[0].chat_metadata.knowledgeVaultV1.auditReceipts.length>0,JSON.stringify({vault:result.state.report.find(report=>report.kind==='diagnostics')?.vault,aux:saved.chat.auxiliaryStateV1}));
+    assert.ok(f.calls.some(call=>call.path==='/api/backends/chat-completions/generate' && JSON.stringify(call.body.messages).includes('The library closes at nine.')));
+});
+
+test('native macros persist local/global variables while preserving concurrent unrelated UI settings',options,async t=>{
+    const f=await fixture(t);f.snapshot.powerUserSettings.experimental_macro_engine=true;
+    f.snapshot.chatCompletionSettings.prompts.find(prompt=>prompt.identifier==='main').content+=' {{setvar::roomFlag::ready}}{{setglobalvar::nativeFlag::saved}}';
+    let settingsFile;
+    f.setModel(async()=>{
+        const current=JSON.parse(await fs.readFile(settingsFile));current.otherContributorUi={keep:true};
+        await fs.writeFile(settingsFile,JSON.stringify(current));
+        return {choices:[{message:{role:'assistant',content:'Dana waves hello.'}}]};
+    });
+    const job=await f.start(initial());settingsFile=path.join(path.dirname(job.file),'settings.json');
+    const result=await job.finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.equal(result.rows[0].chat_metadata.variables.roomFlag,'ready');
+    const saved=JSON.parse(await fs.readFile(settingsFile));
+    assert.equal(saved.extension_settings.variables.global.nativeFlag,'saved',JSON.stringify({changes:result.state.settingsChanges,vars:saved.extension_settings.variables}));
+    assert.deepEqual(saved.otherContributorUi,{keep:true});
+    assert.ok(!JSON.stringify(result.state.report).includes('fixture-jev'));
+});
+
+test('manual judgment is accepted as a detached server action without adding a reply',options,async t=>{
+    const f=await fixture(t),rows=initial();
+    const result=await (await f.start(rows,{kind:'action',action:{name:'scene.judge',args:{force:true,pendingUserText:''}}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.deepEqual(result.rows.slice(1),rows.slice(1));
+    assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,0);
+});
+
+test('raw input is built and checkpointed on the server; input/card/preset macros run once in order',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;f.snapshot.powerUserSettings.experimental_macro_engine=true;
+    f.snapshot.input='{{incglobalvar::counter}} Hello Dana.';
+    f.snapshot.characters[0].description='Card step {{incglobalvar::counter}}';
+    f.snapshot.characters[0].data.description=f.snapshot.characters[0].description;
+    f.snapshot.chatCompletionSettings.prompts.find(prompt=>prompt.identifier==='main').content='Preset step {{incglobalvar::counter}}';
+    let modelPrompt;
+    f.setModel(async body=>{modelPrompt=body.messages;return {choices:[{message:{role:'assistant',content:'Dana waves hello.'}}]};});
+    const rows=[{chat_metadata:{integrity:'fixture'}},{name:'Dana',is_user:false,mes:'Welcome.',send_date:'greeting'}];
+    const job=await f.start(rows),result=await job.finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
+    assert.equal(result.state.inputSaved,true);
+    assert.equal(result.rows.at(-2).mes,'1 Hello Dana.');
+    assert.ok(JSON.stringify(modelPrompt).includes('Card step 2'),JSON.stringify(modelPrompt));
+    assert.ok(JSON.stringify(modelPrompt).includes('Preset step 3'),JSON.stringify(modelPrompt));
+    const settings=JSON.parse(await fs.readFile(path.join(path.dirname(job.file),'settings.json')));
+    assert.equal(Number(settings.extension_settings.variables.global.counter),3);
+});
+
+test('a failed main model preserves the server-accepted raw user message',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;f.snapshot.input='Keep this input even if the provider fails.';
+    f.setModel(async()=>Response.json({error:{message:'fixture provider failed'}},{status:502}));
+    const rows=[{chat_metadata:{integrity:'fixture'}},{name:'Dana',is_user:false,mes:'Welcome.',send_date:'greeting'}];
+    const result=await (await f.start(rows)).finish();
+    assert.equal(result.state.phase,'failed');assert.equal(result.state.inputSaved,true);assert.equal(result.state.saved,false);
+    assert.equal(result.rows.at(-1).mes,f.snapshot.input);assert.equal(result.rows.at(-1).is_user,true);
+});
+
+test('a later group member failure keeps the already reviewed first member reply',options,async t=>{
+    const f=await fixture(t);f.snapshot.context.groupId='group';f.snapshot.characters.push(character('Eli'));
+    f.snapshot.groups=[{id:'group',members:['Dana.png','Eli.png'],disabled_members:[],activation_strategy:1}];
+    let count=0;f.setModel(async()=>++count===1?{choices:[{message:{content:'Dana waves hello.'}}]}:Response.json({error:{message:'fixture failure'}},{status:502}));
+    const result=await (await f.start(initial(),{group:'group'})).finish();
+    assert.equal(result.state.phase,'failed');assert.equal(result.state.saved,true);
+    assert.equal(result.rows.at(-1).name,'Dana');assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
+});
+
+test('configured automatic swipe completes server-side and retains the rejected alternative',options,async t=>{
+    const f=await fixture(t);Object.assign(f.snapshot.powerUserSettings,{auto_swipe:true,auto_swipe_minimum_length:20,auto_swipe_blacklist:[],auto_swipe_blacklist_threshold:0});
+    let count=0;f.setModel(async()=>({choices:[{message:{content:++count===1?'Bad.':'A sufficiently long approved response.'}}]}));
+    const result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack,state:result.state.phase}));
+    assert.equal(count,2);assert.deepEqual(result.rows.at(-1).swipes,['Bad.','A sufficiently long approved response.']);
+    assert.equal(result.rows.at(-1).swipe_id,1);
+});
+
+test('configured automatic continuation reaches its target on the server',options,async t=>{
+    const f=await fixture(t);f.snapshot.powerUserSettings.auto_continue={enabled:true,allow_chat_completions:true,target_length:20};
+    f.setTokenCount(body=>Math.ceil(JSON.stringify(body).length/4));
+    let count=0;f.setModel(async()=>({choices:[{message:{content:++count===1?'First reply.':' This continuation is long enough to finish the configured response.'}}]}));
+    const result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack,state:result.state.phase}));
+    assert.equal(count,2);assert.ok(result.rows.at(-1).mes.startsWith('First reply.'));
+    assert.ok(result.rows.at(-1).mes.includes('long enough'));
+});
+
+test('raw user image attachments reach the original main-model media prompt',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;f.snapshot.input='Describe this image.';
+    f.snapshot.chatCompletionSettings.media_inlining=true;
+    const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8X8AAAAASUVORK5CYII=';
+    f.snapshot.pendingAttachments={media:[{url:image,type:'image',source:'upload',title:'fixture.png'}],media_index:0};
+    const rows=[{chat_metadata:{integrity:'fixture'}},{name:'Dana',is_user:false,mes:'Welcome.',send_date:'greeting'}];
+    const result=await (await f.start(rows)).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack,state:result.state.phase}));
+    assert.equal(result.rows.at(-2).extra.media[0].url,image);
+    assert.ok(f.calls.some(call=>call.path==='/api/backends/chat-completions/generate'&&JSON.stringify(call.body.messages).includes('image_url')));
+});
+
+for(const api of ['textgenerationwebui','kobold','novel','koboldhorde'])test('native '+api+' uses the original text prompt assembly and request payload',options,async t=>{
+    const f=await fixture(t);f.snapshot.context.mainApi=api;f.snapshot.maxContext=4096;f.snapshot.amountGen=256;
+    f.snapshot.textCompletionSettings={type:'generic',generic_model:'fixture-text',server_urls:{generic:'http://fixture.invalid'},streaming:false};
+    f.snapshot.kaiSettings={preset_settings:'gui',api_server:'http://fixture.invalid',streaming_kobold:false};
+    f.snapshot.naiSettings={model_novel:'kayra-v1',streaming_novel:false};
+    f.snapshot.hordeSettings={models:['fixture-horde'],trusted_workers_only:false};
+    f.setModel(async()=>api==='novel'?{output:'Dana waves hello.'}:api==='textgenerationwebui'?{choices:[{text:'Dana waves hello.'}]}:{results:[{text:'Dana waves hello.'}]});
+    const result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack,state:result.state.phase}));
+    assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
+    const request=f.calls.find(call=>['/api/backends/text-completions/generate','/api/backends/kobold/generate','/api/novelai/generate','/api/horde/generate-text'].includes(call.path));
+    assert.ok(JSON.stringify(request.body).includes('Hello Dana.'));
+});
+
+const compiledPerson={entity_type:'character',entity_name:'Dana',records:[{type:'core',target:'self',when:['always'],
+    rule:'Speaks carefully in the library.',modality:'habit',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]};
+async function storePerson(f,{compiled=true}={}) {
+    const person={id:'dana',kind:'character',name:'Dana',source:'Dana speaks carefully in the library.',selectedLore:[],sourceVisibleToMain:true};
+    if(compiled)person.recordBank=createRecordBank(compiledPerson,person,'fixture');
+    await f.post('storage/characters',{chatKey:'character-avatar:Dana.png|chat:room',value:normalizeCharacterStore({enabled:true,characters:[person]})});
+    f.snapshot.extensionSettings.connectionManager={profiles:[{id:'fixture-profile',name:'Fixture',api:'openai',model:'fixture-model'}]};
+    await f.post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:false,reasonerProfileId:'fixture-profile'}}});
+}
+
+test('native manual sheet compilation saves the same validated record bank and version',options,async t=>{
+    const f=await fixture(t);await storePerson(f,{compiled:false});
+    f.setModel(async()=>({choices:[{message:{content:JSON.stringify(compiledPerson)}}]}));
+    const result=await (await f.start(initial(),{kind:'action',action:{name:'scene.compileCharacter',args:{kind:'character',id:'dana'}}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({phase:result.state.phase,error:result.error?.stack}));
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.equal(saved.characters.characters[0].recordBank.records[0].rule,compiledPerson.records[0].rule);
+    assert.ok(saved.characters.recordGroups[0].versions.length>0);assert.equal(result.state.result.recordCount,1);
+});
+
+test('native manual world description uses the original connection and persists the world',options,async t=>{
+    const f=await fixture(t);await storePerson(f);
+    f.setModel(async()=>({choices:[{message:{content:JSON.stringify({short_description:'A library where books remember their readers.'})}}]}));
+    const result=await (await f.start(initial(),{kind:'action',action:{name:'scene.saveWorld',args:{id:'custom-fixture',name:'Library',prompt:'Books remember their readers.',hint:'',franchise:false}}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({phase:result.state.phase,error:result.error?.stack}));
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.ok(saved.settings.worlds.some(world=>world.id==='custom-fixture'&&world.hint==='A library where books remember their readers.'));
+});
+
+test('native manual emotion collection awaits its profile and persists the completed state',options,async t=>{
+    const f=await fixture(t);await storePerson(f);
+    f.setModel(async()=>({choices:[{message:{content:JSON.stringify({states:[{code:'C0',participation:'present',a:0,c:75,anger:0,joy:20,fear:0,sadness:0,shame:0,interest:30}]})}}]}));
+    const rows=[...initial(),{name:'Dana',is_user:false,mes:'Dana smiles at the visitor.',send_date:'old'}];
+    const result=await (await f.start(rows,{kind:'action',action:{name:'scene.emotion'}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({phase:result.state.phase,error:result.error?.stack}));
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.equal(saved.chat.characterStateEvents.at(-1).states[0].values.joy,20);
+});
+
+test('a legacy direct-Generate handoff rebases card macros after the already-built input',options,async t=>{
+    const f=await fixture(t);f.snapshot.powerUserSettings.experimental_macro_engine=true;
+    f.snapshot.extensionSettings.variables={global:{counter:2}};
+    f.snapshot.macroSeed={variables:{},global:{counter:1},accountStorage:{}};
+    f.snapshot.characters[0].description='Card step {{incglobalvar::counter}}';
+    f.snapshot.chatCompletionSettings.prompts.find(prompt=>prompt.identifier==='main').content='Preset step {{incglobalvar::counter}}';
+    let prompt;f.setModel(async body=>{prompt=JSON.stringify(body.messages);return {choices:[{message:{content:'Dana waves hello.'}}]};});
+    const job=await f.start(initial());
+    const settingsFile=path.join(path.dirname(job.file),'settings.json'),settings=JSON.parse(await fs.readFile(settingsFile));
+    settings.extension_settings.variables={global:{counter:2}};await fs.writeFile(settingsFile,JSON.stringify(settings));
+    const result=await job.finish();assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
+    assert.ok(prompt.includes('Card step 2'));assert.ok(prompt.includes('Preset step 3'));
+    assert.equal(Number(JSON.parse(await fs.readFile(settingsFile)).extension_settings.variables.global.counter),3);
+});
+
+test('an idle source edit reconciles both engines in a detached action without generating another answer',options,async t=>{
+    const f=await fixture(t),first=await (await f.start(initial())).finish();
+    first.rows.at(-1).mes='Edited answer.';
+    const result=await (await f.start(first.rows,{kind:'action',action:{name:'scene.sourceMutation',args:{events:[{name:'MESSAGE_EDITED',index:1}]}}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,'Edited answer.');assert.equal(result.state.result.reconciled,true);
+    assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,1);
+});
+
+test('native main-output emotions are stripped from the reply and committed with the original person identity',options,async t=>{
+    const f=await fixture(t);await storePerson(f);
+    f.setJev(body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
+        const choice=key==='character_0_presence'?'active':key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary'].find(value=>value in(q.criteria||{}))||Object.keys(q.criteria||{})[0];
+        return [key,q.type==='noul'?{type:'noul',noul:0.9,confidence:1}:{type:'choice',choice,confidence:1}];
+    }))}));
+    f.setModel(async()=>({choices:[{message:{content:'Dana smiles at the visitor.\n[[SR_STATE]]\nC0|a0|c75|anger0|joy20|fear0|sadness0|shame0|interest30\n[[/SR_STATE]]'}}]}));
+    const result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,'Dana smiles at the visitor.');
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.equal(saved.chat.characterStateEvents.at(-1).states[0].id,'dana');
+    assert.equal(saved.chat.characterStateEvents.at(-1).states[0].values.joy,20);
+});
+
+test('native 100LOG manual translation saves Korean display text and preserves its English memory',options,async t=>{
+    const f=await fixture(t),first=await (await f.start(initial())).finish();await storePerson(f);
+    const document=await f.post('100log/store/read'),owner=Object.values(document.data.characterStores)[0];
+    owner.facts.push({id:'translate-fact',text:'Dana owns a red notebook.',kind:'state',active:true,origin:'manual',knowledge:{}});
+    document.data.translationProvider='profile';document.data.translationProfileId='fixture-profile';
+    const expected=document.revision;document.revision='translation-fixture';await f.post('100log/store/write',{expected,document});
+    f.setModel(async()=>({choices:[{message:{content:JSON.stringify({items:[{id:'0',text:'다나는 빨간 공책을 가지고 있다.',sourceText:''}]})}}]}));
+    const result=await (await f.start(first.rows,{kind:'action',action:{name:'backlog.translate',args:'all'}})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
+    const saved=await f.post('100log/store/read'),fact=Object.values(saved.data.characterStores).flatMap(owner=>owner.facts).find(fact=>fact.id==='translate-fact');
+    assert.equal(fact.text,'Dana owns a red notebook.');assert.equal(fact.translatedKo.text,'다나는 빨간 공책을 가지고 있다.');
+});
+
+for(const type of ['regenerate','swipe','continue'])test('legacy interceptor preserves the already prepared '+type+' boundary',options,async t=>{
+    const f=await fixture(t);f.snapshot.preparedKind=type;
+    const rows=initial();
+    if(type!=='regenerate')rows.push({name:'Dana',is_user:false,mes:'Old answer.',send_date:'old',swipe_id:type==='swipe'?1:0,
+        swipes:['Old answer.'],swipe_info:[{extra:{}}],extra:{}});
+    const result=await (await f.start(rows,{kind:type==='regenerate'?'normal':type})).finish();
+    assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
+    assert.equal(result.rows.at(-1).mes,type==='continue'?'Old answer. Dana waves hello.':'Dana waves hello.');
+    if(type==='swipe')assert.deepEqual(result.rows.at(-1).swipes,['Old answer.','Dana waves hello.']);
+});

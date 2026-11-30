@@ -111,7 +111,8 @@ const deps={characterStore:{enabled:true,characters:[person],npcs:[]},settings:{
 const frame={details:{},prefs:settings,decisions:{...FALLBACKS},liveCharacters:[person],continuityContext:selected,
     chosenContinuity:followup,chosenEventFollowups:[],rec:{...record,relationshipState:{tension:'high'}},questions:{},data:{answers:{}},
     staged:{},memory:{status:'unused'},context:{contextKey:'synthetic'},additions:[],npcTargets:[]};
-await createInjectionPreparation(deps).prepareInjection({identity:'synthetic'},frame);
+const run = {identity:'synthetic', controller:new AbortController(), assert(){ this.controller.signal.throwIfAborted(); }};
+await createInjectionPreparation(deps).prepareInjection(run,frame);
 assert.ok(!frame.rec.lastJudgment.characterDelivery.text.includes(promise.label),'stale selected task data cannot reactivate the retired delivery path');
 assert.match(frame.rec.lastJudgment.characterDelivery.text,/tension: high/);
 assert.doesNotMatch(frame.rec.lastJudgment.characterDelivery.scenePayload,/tension: high/);
@@ -123,6 +124,6 @@ assert.equal(diagnostics.find(e=>e.stage==='character_context_prepared').dedupli
 assert.ok(!JSON.stringify(diagnostics).includes(fact.summary),'diagnostics contain counts, not content');
 deps.settings.continuityEnabled=false;
 const offFrame={...frame,rec:{},details:{},characterDelivery:{},decisions:{...FALLBACKS}};
-await createInjectionPreparation(deps).prepareInjection({identity:'synthetic'},offFrame);
+await createInjectionPreparation(deps).prepareInjection(run,offFrame);
 assert.ok(!offFrame.payload.includes(promise.label),'continuity off does not revive stored context');
 console.log('Character context routing passed: scoped ownership, exact knowledge deduplication, budget/ambiguity fallback, unchanged story storage, actual preparation and macro on/off/missing delivery.');

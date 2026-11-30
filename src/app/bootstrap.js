@@ -1,5 +1,7 @@
-import {createServerTurns,turnSource} from '../adapters/server-turn.js';
-import {settleBundledBacklog,backlogTurnEnabled} from '../ui/bundled-backlog.js';
+import {createServerTurns} from '../adapters/server-turn.js';
+import {compileStoredCharacter} from '../character/compile-entry.js';
+import {saveWorldOnServer} from '../world/save.js';
+import {backlogTurnEnabled,registerBacklogRuntime,settleBundledBacklog,refreshBundledBacklog} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -70,7 +72,7 @@ import {collectProfileOutputState} from "../character/state-profile-output.js";
 import {latestStateForChat, latestStateEventForChat, selectedStateSwipe, storeStateEvent, dropStateEventsFrom} from "../character/state-contract.js";
 import {eventSource, event_types, saveSettingsDebounced, setExtensionPrompt, chat_metadata, getRequestHeaders, isStreamingEnabled} from '../../st-adapter.js';
 import {extension_settings} from '../../st-adapter.js';
-import {WORLD_DIRECTIONS, RELATIONSHIP_DIRECTIONS, PROGRESSION_MODES, JUDGMENT_STYLES, DEVELOPMENT_STYLES, normalizeDevelopmentPreferences, PACE_OPTIONS, buildQuestions, buildInjection, buildPausedInjection} from '../../prompt-library.js';
+import {WORLD_DIRECTIONS, RELATIONSHIP_DIRECTIONS, PROGRESSION_MODES, JUDGMENT_STYLES, DEVELOPMENT_STYLES, normalizeDevelopmentPreferences, PACE_OPTIONS, buildQuestions} from '../../prompt-library.js';
 import {ADVANCED_STYLES, ADVANCED_ELEMENTS, ADVANCED_DEFAULT_ELEMENTS, BUILTIN_WORLDS} from "../world/advanced-library.js";
 import {allWorlds, isFranchiseWorld, loadCustomWorlds, saveCustomWorlds} from "../world/catalog.js";
 import {buildInputKey, buildRecentContext, filterNonRpHistory, generationCycleSalt, isVisibleRoleplayMessage, pendingComposerText, splitOocText} from "../context/messages.js";
@@ -87,6 +89,7 @@ import {PHYSICAL_PACES, normalizePhysicalPace} from "../character/sexual-conduct
 import {StaleRunError} from "../lifecycle/jobs.js";
 import {messageSnapshot, firstChangedMessage, attachSelectedOutput} from "../context/message-identity.js";
 
+let nativeHost = null;
 const runtime = createRuntimeState(() => stateChatKey());
 let analysis;
 let visibility;
@@ -301,6 +304,7 @@ let {optionsHtml, createDialog, createWandEntry, createExtensionSettings, openSc
 });
 
 let {cachedJudgmentMatches, onLorebookUpdated, onBeforeGeneration, onChatChanged,prepareFallback} = createGenerationLifecycle({
+    serverExecutionActive:()=>!nativeHost && serverTurns.enabled,
     get analysis() { return analysis; },
     checkVisibility:()=>visibility?.check(),
     isStorageBusy:()=>sharedStorage.isBusy(),
@@ -373,6 +377,7 @@ const placement=createInjectionPlacement({host:presetEntries,getSettings:()=>run
 });
 const presetRequest=createPresetRequest({
     getPreset:presetEntries.read,
+    loadHost:()=>nativeHost ? Promise.resolve(nativeHost.openai) : import('/scripts/openai.js'),
     window,getContext,getCycle:()=>runtime.activeGenerationCycle,getChatKey:()=>stateChatKey(),isEnabled:()=>runtime.settings?.enabled,
     report:(...args)=>hub.report(...args),verifyRequest:promptObserver.verifyRequest,
     isCharacterMacroEnabled:()=>placement.read().characterMacroEnabled,
@@ -387,8 +392,39 @@ const seasonalDate=createSeasonalDate({
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
 const serverTurns=createServerTurns({context:getContext,enabled:()=>Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
+    executionState:()=>({debugInjectionArmed:runtime.debugInjectionArmed}),
+    accepted:kind=>{if(kind!=='action')runtime.debugInjectionArmed=false;},
+    progress:state=>{
+        const activity=state.report?.findLast(item=>item.kind==='activity'),status=state.report?.findLast(item=>item.kind==='status');
+        if(status?.text)updateStatus(status.text);
+        if(activity?.text)updateActivity(activity.text,{done:state.phase==='completed',error:['failed','stale'].includes(state.phase)});
+    },
+    flush:async()=>{await settleBundledBacklog();await runtime.queueWrite.settle();},
+    refresh:async state=>{
+        const ctx=getContext();
+        for(const group of state.settingsChanges||[]) {
+            const target=group.kind==='variables'?((ctx.extensionSettings.variables??={}).global??={}):ctx.accountStorage?.getState?.();
+            if(!target)continue;
+            for(const entry of group.entries) {
+                const current=target[entry.key];
+                if(Object.hasOwn(target,entry.key)!==entry.beforeExists||JSON.stringify(current)!==JSON.stringify(entry.before))continue;
+                if(group.kind==='accountStorage'){
+                    if(entry.remove)ctx.accountStorage.removeItem(entry.key);else ctx.accountStorage.setItem(entry.key,entry.value);
+                }else if(entry.remove)delete target[entry.key];
+                else Object.defineProperty(target,entry.key,{value:entry.value,writable:true,enumerable:true,configurable:true});
+            }
+        }
+        await refreshBundledBacklog();
+    },
     notice:text=>notifySceneReaderToast(window,'info',text,'씬로그')});
+const collectCurrentEmotionLocally=collectCurrentEmotion;
+collectCurrentEmotion=(...args)=>!nativeHost&&serverTurns.enabled?serverTurns.action('scene.emotion'):collectCurrentEmotionLocally(...args);
 let {init} = createStartup({
+    get nativeHost(){return nativeHost;},
+    initExecution:async()=>{if(!nativeHost){globalThis.SceneLogServerExecution=serverTurns;await serverTurns.check();}},
+    serverExecutionActive:()=>!nativeHost && serverTurns.enabled,
+    serverSourceChanged:(event,index)=>serverTurns.sourceChanged(event,index),
+    loadWorldInfo:()=>nativeHost ? Promise.resolve(nativeHost.worldInfo) : import('/scripts/world-info.js'),
     get analysis() { return analysis; },
     initVisibility:()=>{void visibility.check({notify:false});visibilityAdapter.init();seasonalDate.init(eventSource,event_types);},
     get hub() { return hub; },
@@ -398,7 +434,7 @@ let {init} = createStartup({
     resetPresetRequest:presetRequest.reset,
     finishPresetRequest:presetRequest.finish,
     clearTransmissionPreview:presetRequest.preview.clear,
-    observeGenerationStart:(...args)=>{presetRequest.start(...args);promptObserver.start(...args);},
+    observeGenerationStart:(...args)=>{if(!nativeHost)serverTurns.observeStart(...args);presetRequest.start(...args);promptObserver.start(...args);},
     observeFinalPrompt:(...args)=>{presetRequest.observeAssembly(...args);return promptObserver.observe(...args);},
     observeBackendRequest:data=>presetRequest.observeRequest(data)?promptObserver.inspectPrepared(data):promptObserver.observeRequest(data),
     get DEFAULTS() { return DEFAULTS; },
@@ -760,8 +796,12 @@ let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutpu
     get buildCharacterTurnQuestions() { return buildCharacterTurnQuestions; },
     get resolveLiveCharacterPlan() { return resolveLiveCharacterPlan; },
     get buildContinuityInjection() { return buildContinuityInjection; },
-    get buildInjection() { return buildInjection; },
-    get buildPausedInjection() { return buildPausedInjection; },
+    async buildInjection({delivery,...input}, signal) {
+        const assembled = await runPluginStage('scene-injection', input, getRequestHeaders(), signal);
+        Object.assign(delivery, assembled.delivery);
+        return assembled.payload;
+    },
+    buildPausedInjection: (input, signal) => runPluginStage('scene-paused-injection', input, getRequestHeaders(), signal),
     get buildQuestions() { return buildQuestions; },
     get buildVerificationQuestions() { return buildVerificationQuestions; },
     get callJev() { return callJev; },
@@ -989,7 +1029,10 @@ let {setFormValues, renderWorldControls, showWorldEditor, showWorldList, charact
 
 
 
-hub.commands.register('judge',options=>{presetRequest.preview.clear();return runJudge(options);});
+hub.commands.register('judge',options=>{
+    if(!nativeHost && serverTurns.enabled)return serverTurns.action('scene.judge',options);
+    presetRequest.preview.clear();return runJudge(options);
+});
 const traceView=createTraceView({hub,document,clearDiagnostics,notify:message=>notifySceneReaderToast(window,'info',message,'씬판독기'),judgmentFailureState,getSettings:()=>runtime.settings,isDeveloperMode:()=>ownerUnlocked(),copyText:value=>copyText(value)});
 const currentStatusView=createCurrentStatusView({hub,document,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled && runtime.settings?.continuityEnabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
 let startupPromise;
@@ -1001,21 +1044,7 @@ const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getC
     hydrate:async()=>{runtime.chatReadyKey='';if(await hydrateServerState())runtime.chatReadyKey=stateChatKey();else throw new Error('저장 상태를 다시 불러오지 못했습니다. 원본 복구나 백업 복원을 사용해 주세요.');},
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
 window.SceneReaderHub=Object.freeze({companionStorage,diagnostics:()=>hub.snapshot(),canUseKnowledgeVault:vaultLauncher.canUse,openKnowledgeVault:vaultLauncher.open});
-if (window.__sceneLogWorker) {
-    window.sceneLogWorkerApi={
-        appReady:false,
-        ready:()=>startupPromise,
-        source:()=>turnSource(getContext().chat),
-        async settle(){
-            await waitForOutputChanges();
-            await Promise.all([...runtime.pendingProfileStateRequests.values()]);
-            await analysis?.completion;
-            await settleBundledBacklog();
-        },
-    };
-}
-if(window.__sceneLogWorker)eventSource.on(event_types.APP_READY,()=>{window.sceneLogWorkerApi.appReady=true;});
-jQuery(() => void (startupPromise=init().then(()=>{
+if (typeof globalThis.document !== 'undefined') jQuery(() => void (startupPromise=init().then(()=>{
     void serverTurns.init();
     sharedStorageUi.watchDeletions(eventSource,event_types);
     registerSlashCommands({getContext,hub,document,openSceneReader,saveGlobal,setFormValues,invalidateReasonerJobs,clearInjection,updateStatus,diagnosticSnapshot,noteDiagnostic,get settings(){return runtime.settings;}});
@@ -1025,3 +1054,69 @@ jQuery(() => void (startupPromise=init().then(()=>{
 }));
 
 export function getSceneConnectionSettings() { return runtime.settings; }
+
+export async function createServerRuntime(host) {
+    if (nativeHost || !host?.openai || !host.worldInfo || !host.backlog || typeof host.report !== 'function')
+        throw new Error('SceneLog server host is incomplete or already initialized.');
+    nativeHost = host;
+    runtime.connectionRequestService = host.context.ConnectionManagerRequestService;
+    const render = () => {};
+    renderAll = render;
+    renderCharacterTurnResults = render;
+    renderJudgment = render;
+    renderProfiles = render;
+    renderStoredState = render;
+    renderCharacterStore = render;
+    renderCharacterAnalysisBrowser = render;
+    renderBackups = render;
+    renderReasonerProfiles = render;
+    renderContinuity = render;
+    setFormValues = render;
+    setBusy = render;
+    showActivity = text => host.report({kind:'activity',text});
+    updateActivity = (text,details) => host.report({kind:'activity',text,...details});
+    updateStatus = text => host.report({kind:'status',text});
+    await (startupPromise = init());
+    if(host.executionState)runtime.debugInjectionArmed=Boolean(host.executionState.debugInjectionArmed);
+    if (runtime.chatReadyKey !== stateChatKey()) throw new Error('SceneLog server storage could not be loaded.');
+    await host.prepareIntegrations?.(window.SceneReaderHub);
+    if(!host.deferRestore)await analysis?.restore?.();
+    await host.backlog.initializeNative(host.backlogHost,getSceneConnectionSettings);
+    registerBacklogRuntime(host.backlog);
+    return {
+        beforeGenerate:(...args) => window.SceneReaderHubBeforeGenerate(...args),
+        executeAction:(name,args)=>{
+            if(name==='scene.judge')return hub.commands.dispatch('judge',args);
+            if(name==='scene.emotion')return collectCurrentEmotion();
+            if(name==='scene.embeddings')return embeddingMaintenance.rebuild(args);
+            if(name==='scene.compileCharacter')return compileStoredCharacter({
+                get characterStore(){return runtime.characterStore;},set characterStore(value){runtime.characterStore=value;},
+                get settings(){return runtime.settings;},get connectionRequestService(){return runtime.connectionRequestService;},
+                stableFingerprint,StaleRunError,stateChatKey,jobs:runtime.jobs,loadReasonerProfiles,requestWithConnectionProfile,
+                sha256Hex,normalizeCharacterStore,saveCharacterStore,
+                invalidatePreparedJudgment:()=>{invalidateReasonerJobs();const rec=record(true);rec.lastJudgment=null;if(!rec.pendingPlan?.outputText)rec.pendingPlan=null;},
+                persistChat,record,clearInjection,
+            },args);
+            if(name==='scene.saveWorld')return saveWorldOnServer({
+                get settings(){return runtime.settings;},get connectionRequestService(){return runtime.connectionRequestService;},
+                stateChatKey,loadReasonerProfiles,requestWithConnectionProfile,loadCustomWorlds,saveCustomWorlds,saveServerSettings,
+                invalidatePreparedJudgment:()=>{invalidateReasonerJobs();const rec=record(true);rec.lastJudgment=null;if(!rec.pendingPlan?.outputText)rec.pendingPlan=null;},
+                persistChat,record,preferences,applyStoredInjection,
+            },args);
+            throw new Error('Unknown SceneLog action');
+        },
+        get cycle(){return runtime.activeGenerationCycle;},
+        get settings(){return runtime.settings;},
+        get record(){return record();},
+        get characterStore(){return runtime.characterStore;},
+        get companionStorage(){return companionStorage;},
+        get diagnostics(){return diagnosticSnapshot();},
+        async settle() {
+            await waitForOutputChanges();
+            await Promise.all([...runtime.pendingProfileStateRequests.values()]);
+            await analysis?.completion;
+            await settleBundledBacklog();
+            await runtime.queueWrite.settle();
+        },
+    };
+}

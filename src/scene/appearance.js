@@ -1,4 +1,4 @@
-import { rollNpcProfile, rollVillainProfile } from '../../prompt-library.js';
+import { rollNpcProfile, rollVillainProfile } from './profiles.js';
 import { overrideDecision } from './coordinator.js';
 import {normalizeChance} from './opportunity-settings.js';
 

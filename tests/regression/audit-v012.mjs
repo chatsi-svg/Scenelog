@@ -44,13 +44,24 @@ import * as identity from '../../src/context/message-identity.js';
 import * as toasts from '../../src/ui/toasts.js';
 import { MASCOT_ICON_URL } from '../../src/ui/mascot.js';
 const source = (await readFile(new URL('../../src/app/bootstrap.js', import.meta.url), 'utf8'))
-    .replace(/^export (?=function getSceneConnectionSettings\()/gm, '')
+    .replace(/^export (?=(?:async )?function (?:getSceneConnectionSettings|createServerRuntime)\()/gm, '')
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\r?\n/gm, '');
-import {classifyAnswers} from '../../src/decision/classify.js';
+import pluginExecution from '../../server-plugin/execution.cjs';
+const stageRoutes = new Map();
+pluginExecution.register({post: (path, handler) => stageRoutes.set(path, handler)}, () => {});
+async function runPluginStage(stage, input) {
+    let result;
+    const response = {
+        status(code) { throw new Error(stage + ' returned ' + code); },
+        json(value) { result = value; },
+    };
+    await stageRoutes.get('/execute/' + stage)({body: JSON.parse(JSON.stringify(input))}, response);
+    return result;
+}
 export function fixture({analysis=false,sceneFactory=createSceneExecution}={}) {
     const ctx = { characterId: 1, chatId: 'room-A', name1: 'User', name2: 'Hunter', chat: [], saveMetadata: async () => {} };
     const sandbox = {
-        createServerTurns:()=>({init(){},handles:()=>false,handoff:()=>false}), runPluginStage: (_stage, input) => classifyAnswers(input), ...hubBindings, createUiController,createSceneExecution:sceneFactory,createOutputLifecycle,createRepository, createVectorRetrieval, RETRIEVAL_PROVIDERS, ...knowledge, ...memory, createResults, createDraws, ...policy, ...coordinator, dialogTemplate, ...presentation, ...characterPrompts, ...npcSheet, ...jobs, ...identity, ...toasts, ...prompt, ...advanced, ...world, ...seasonal, ...runtime, ...decision, ...state, ...action, ...hooks, ...continuity, ...profile, ...character, ...legacyProfiles, ...security, ...stateContract, ...stateCollector, ...stateMainOutput, ...stateProfileOutput, ...sexualConduct,
+        createServerTurns:()=>({init(){},handles:()=>false,handoff:()=>false}), runPluginStage, ...hubBindings, createUiController,createSceneExecution:sceneFactory,createOutputLifecycle,createRepository, createVectorRetrieval, RETRIEVAL_PROVIDERS, ...knowledge, ...memory, createResults, createDraws, ...policy, ...coordinator, dialogTemplate, ...presentation, ...characterPrompts, ...npcSheet, ...jobs, ...identity, ...toasts, ...prompt, ...advanced, ...world, ...seasonal, ...runtime, ...decision, ...state, ...action, ...hooks, ...continuity, ...profile, ...character, ...legacyProfiles, ...security, ...stateContract, ...stateCollector, ...stateMainOutput, ...stateProfileOutput, ...sexualConduct,
         attachConsoleReporter,createAuxiliaryRuntime,currentContext: ctx, chat_metadata: {}, extension_settings: {}, MASCOT_ICON_URL,
         console, structuredClone, setTimeout, clearTimeout, AbortController, AbortSignal,
         jQuery() {}, document: { getElementById() { return null; } },

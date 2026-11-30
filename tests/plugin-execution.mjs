@@ -37,3 +37,31 @@ test('collection, injection and review share the packaged memory rules', async (
     assert.equal(review.value.issues[0].fact.id, fact.id);
     assert.equal(review.value.uncertain, 0);
 });
+import {buildChecks} from '../src/vendor/100log/core.js';
+import {buildPausedInjection} from '../src/injection/paused.js';
+import {buildInjection} from '../src/injection/assemble.js';
+import {correctionPrompt} from '../src/vendor/100log/review-prompt.js';
+
+test('server scene assembly preserves the complete prompt and character delivery', async () => {
+    const input = {settings: {}, decisions: {}, privatePrompt: 'owner instruction', characterBlock: 'Dana', activeWorldName: 'Library'};
+    const delivery = {};
+    const expected = buildInjection({...input, delivery});
+    const actual = await execute('scene-injection', input);
+    assert.equal(actual.code, 200);
+    assert.deepEqual(actual.value, {payload: expected, delivery});
+    const paused = {...input, referenceLines: ['Remember Dana']};
+    assert.equal((await execute('scene-paused-injection', paused)).value, buildPausedInjection(paused));
+});
+
+test('server review preserves questions, knowledge boundaries and rewrite context', async () => {
+    const draft = 'Dana reads the sealed letter.';
+    const facts = [{id: 'letter', text: 'The letter is missing.', active: true, knowledge: {Dana: 'unknown'}}];
+    const speaker = 'Dana';
+    const batches = await execute('backlog-checks', {draft, facts, speaker});
+    assert.deepEqual(batches.value, buildChecks(draft, facts, '', speaker));
+    const flagged = [{kind: 'knowledge_leak', fact: facts[0]}];
+    const activeContext = 'The letter was taken last night.';
+    const result = await execute('backlog-correction', {draft, flagged, activeContext});
+    assert.equal(result.value, correctionPrompt(draft, flagged, activeContext));
+    assert.ok(result.value.includes(activeContext) && result.value.includes(draft));
+});

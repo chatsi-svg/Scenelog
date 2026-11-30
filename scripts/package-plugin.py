@@ -13,23 +13,41 @@ runtime = plugin / 'runtime'
 runtime.mkdir(exist_ok=True)
 (runtime / 'package.json').write_text('{"type":"module"}\n', encoding='utf-8')
 src = root / 'src'
-pending = [src / 'decision/classify.js', src / 'vendor/100log/memory-engine.js']
+pending = [src / 'app/bootstrap.js', src / 'native/environment.js', src / 'vendor/100log/index.js', src / 'decision/classify.js', src / 'injection/paused.js', src / 'vendor/100log/memory-engine.js',
+           src / 'vendor/100log/review-prompt.js']
+def target_for(source):
+    return runtime / (source.relative_to(src) if source.is_relative_to(src) else source.relative_to(root))
+
 copied = set()
 while pending:
     source = pending.pop().resolve()
     if source in copied:
         continue
     copied.add(source)
-    target = runtime / source.relative_to(src)
+    target = target_for(source)
     target.parent.mkdir(parents=True, exist_ok=True)
-    code = source.read_text(encoding='utf-8')
+    text_source = src / 'native/st-adapter.js' if source == root / 'st-adapter.js' else source
+    code = text_source.read_text(encoding='utf-8')
+    if source == src / 'app/bootstrap.js':
+        code = "import {environment} from '../../st-adapter.js';\nconst {window,document,SillyTavern,fetch,localStorage,jQuery}=environment;\n" + code
+    def rewrite_import(match):
+        spec = match.group(2)
+        path, separator, query = spec.partition('?')
+        dependency = (text_source.parent / path).resolve()
+        if not dependency.is_relative_to(root):
+            raise ValueError(f'Native dependency is outside the repository: {dependency}')
+        pending.append(dependency)
+        import os
+        relative = os.path.relpath(target_for(dependency), target.parent).replace('\\','/')
+        if not relative.startswith('.'):
+            relative = './' + relative
+        return match.group(1) + relative + (separator + query if separator else '') + match.group(3)
+    code = re.sub(r"((?:from\s+|import\s*)['\"])(\.[^'\"]+)(['\"])", rewrite_import, code)
     target.write_text(code, encoding='utf-8')
-    for spec in re.findall(r"""(?:from\s+|import\s*)['"](\.[^'"]+)['"]""", code):
-        pending.append(source.parent / spec.partition('?')[0])
 provenance_path = root / 'scripts/provenance.json'
 provenance = json.loads(provenance_path.read_text(encoding='utf-8'))
 # Retire only files recorded as generated in the previous plugin manifest.
-expected = {runtime / module.relative_to(src) for module in copied}
+expected = {target_for(module) for module in copied}
 for old in runtime.rglob('*.js'):
     if old in expected:
         continue

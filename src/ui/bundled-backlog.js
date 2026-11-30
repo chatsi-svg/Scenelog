@@ -34,3 +34,11 @@ export async function settleBundledBacklog() {
 }
 
 export const backlogTurnEnabled=()=>Boolean(loaded?.serverTurnEnabled());
+export async function refreshBundledBacklog(){await (await engine)?.refreshAfterServerTurn?.();}
+
+export function registerBacklogRuntime(runtime) {
+    if (engine || !runtime || typeof runtime.beforeGenerate !== 'function' || typeof runtime.settleServerTurn !== 'function')
+        throw new Error('100LOG runtime cannot be registered.');
+    loaded = runtime;
+    engine = Promise.resolve(runtime);
+}

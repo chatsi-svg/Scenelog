@@ -1,36 +1,39 @@
 import assert from 'node:assert/strict';
-import {EventEmitter} from 'node:events';
 import {setImmediate as tick} from 'node:timers/promises';
 import {createModelRequestQueue,isModelRequest} from '../server-plugin/model-requests.cjs';
 import {requestWithConnectionProfile} from '../src/adapters/connection-profile.js';
 import {generateUtility} from '../src/vendor/100log/core.js';
 
 const started = [];
-const attach = createModelRequestQueue();
-function worker(user) {
-    const events = new EventEmitter();
-    const forward = attach(events,user);
-    function submit(id) {
-        const request = {};
-        const sent = forward({request:()=>request,continue:async()=>{started.push(id);}},()=>true);
-        return {sent,finish:()=>events.emit('requestfinished',request),fail:()=>events.emit('requestfailed',request)};
-    }
-    return {submit,close:()=>events.emit('close')};
+const run = createModelRequestQueue();
+const gates = new Map();
+function submit(user,id,signal) {
+    return run(user, async () => {
+        started.push(id);
+        await new Promise(resolve => gates.set(id,resolve));
+    }, {signal});
 }
-const a=worker('user'), b=worker('user'), c=worker('other');
-const stream=a.submit('reply'), cancelled=b.submit('cancelled'), review=b.submit('review'), other=c.submit('other');
-await Promise.all([stream.sent,other.sent]);
-cancelled.fail();
-await cancelled.sent;
+const controller = new AbortController();
+const stream = submit('user','reply');
+const cancelled = submit('user','cancelled',controller.signal);
+const review = submit('user','review');
+const other = submit('other','other');
+await tick();
+controller.abort(new Error('cancelled'));
+await assert.rejects(cancelled,/cancelled/);
 assert.deepEqual(started,['reply','other']);
-stream.finish();
-await review.sent;
+gates.get('reply')();
+await stream;
+await tick();
 assert.deepEqual(started,['reply','other','review']);
-const next=a.submit('next');
-b.close();
-await next.sent;
+const next = submit('user','next');
+gates.get('review')();
+await review;
+await tick();
 assert.equal(started.at(-1),'next');
-next.finish(); other.finish();
+gates.get('next')();
+gates.get('other')();
+await Promise.all([next,other]);
 for(const path of ['/api/backends/chat-completions/generate','/api/vector/query','/api/plugins/scene-reader-jev/100log/connections/jev'])assert.ok(isModelRequest(path));
 assert.equal(isModelRequest('/api/chats/save'),false);
 

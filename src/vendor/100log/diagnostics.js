@@ -251,11 +251,11 @@ function routeName(input) {
     return '기타';
 }
 
-export async function diagnosticFetch(input, options) {
+export async function diagnosticFetch(input, options, request = globalThis.fetch) {
     const route = routeName(input), id = ++sequence, started = Date.now();
     diagnostic('request', { route, id });
     try {
-        const response = await globalThis.fetch(input, options);
+        const response = await request(input, options);
         if (options?.signal?.reason?.hundredlogCancelled === true) throw Object.assign(new Error('Stopped'), { hundredlogCancelled: true });
         diagnostic('response', { route, id, http: response.status, ms: Date.now() - started }, response.ok ? 'info' : 'error');
         return response;

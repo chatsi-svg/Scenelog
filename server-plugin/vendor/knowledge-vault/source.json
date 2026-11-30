@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/bongbong11/Knowledge-isolation",
+  "version": "0.1.14",
+  "adaptation": "UI setup replaced by explicit native initialization; analysis, storage, selection and injection rules retained.",
+  "inputs": {
+    "index.js": "e5f0233c37206d25dad8580f18226710b8220c2c1ffa89a6e2426169570ed0ce",
+    "vault/core.js": "bafc9954b0d77cbee073fd1b6aaacaa62f47d2ce6a6620e580f464d7be58e882",
+    "vault/identity.js": "8e536468d733450f198c12479baeff2802422025bf87ed92fbb97b97857d1a5d",
+    "vault/knowledge-scope.js": "237daa86207c4713aab122ec532214bfece2b98a9dfebbed5a303073ee8e00d9",
+    "vault/knowledge-boundary.js": "d6dc1ff5bbe1a2880fb4fa0a1c20eba9a82cff71e550dd88463c9cdec44e91d4",
+    "vault/analysis-runtime.js": "0573921a1863b013e356c8327b7d087e4eb2739bd7af210f82a626d232627437",
+    "vault/acquisition.js": "ca61c443e6390d4a30b0a008d8dd27c3fefa8a81ff7ea41b4df4f26d95d93ac3",
+    "vault/store.js": "18341df99adfa4e1eb0770027c5abf2283de4f04ab497c85b4066d62049dc6dc",
+    "vault/storage-connection.js": "ed1f7eade14bbdfaa7853c1938b2d374b4ce29d4ca381833feaa9e1d8dfc7ff1",
+    "vault/storyline-scope.js": "34f78089f78d8e8b96302de6dbe7972b64fb364390249a580a4023007aecc0ec",
+    "vault/receipt.js": "d2290487a6e3fe6cf3d9c893576655a21737e4c8f6a3a01ed869f45c5318c6af",
+    "vault/turn.js": "acdcf56767acbcbfccdb01b4b151bb2800b88f078a0266ad3833b8827a7061ec",
+    "vault/access.js": "61a235411313df2395c437df75f81afd1a61e83a1e214911bcd994dbb0c859df",
+    "vault/diagnostics.js": "52b6997adec9bcacfaa7b73627a20f32ac750dccd701995f57115f434def4bed"
+  }
+}

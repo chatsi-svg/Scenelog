@@ -2,7 +2,11 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
-for(const test of ['tests/backlog-shared-keys.mjs','tests/model-request-order.mjs','tests/plugin-execution.mjs','tests/backlog-store-migration.mjs','tests/turn-worker.mjs','tests/backlog-source-mutations.mjs','tests/hub-affect-delivery.mjs','tests/hub-independent-delivery.mjs','tests/hub-character-interpretation.mjs','tests/hub-emotion-fields-v2.mjs','tests/hub-emotion-completion.mjs','tests/hub-emotion-storage-links.mjs','tests/hub-independent-emotions.mjs','tests/hub-emotion-preparation.mjs']){
+for(const test of ['tests/native-client.mjs','tests/server-request.mjs','tests/native-application.mjs','tests/native-turns.mjs']){
+    const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
+    if(result.status!==0)process.exit(result.status||1);
+}
+for(const test of ['tests/backlog-native.mjs','tests/backlog-shared-keys.mjs','tests/model-request-order.mjs','tests/plugin-execution.mjs','tests/backlog-store-migration.mjs','tests/turn-worker.mjs','tests/backlog-source-mutations.mjs','tests/hub-affect-delivery.mjs','tests/hub-independent-delivery.mjs','tests/hub-character-interpretation.mjs','tests/hub-emotion-fields-v2.mjs','tests/hub-emotion-completion.mjs','tests/hub-emotion-storage-links.mjs','tests/hub-independent-emotions.mjs','tests/hub-emotion-preparation.mjs']){
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);
 }

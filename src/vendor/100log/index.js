@@ -1,5 +1,5 @@
 import {jevConnection,sendStoredJev} from '../../adapters/jev-connection.js';
-import {runPluginStage} from '../../shared/plugin-stage.js';
+import {runPluginStage as requestPluginStage} from '../../shared/plugin-stage.js';
 import {rememberChange} from './source-mutations.js';
 import { createFileStorage } from './file-storage.js?v=plugin1';
 import { compactConfig, shortSignature, pruneDeletedRoomProgress, renameRoom } from './retention.js?v=scenelog-story1';
@@ -8,8 +8,8 @@ import { createNativeReview } from './native-review.js?v=1.10.23';
 import { retryCapacityOperations, evictOldestMemories, normalizeMemoryLimit } from './memory-engine.js?v=scenelog-sources1';
 import { availableSupportingEvidence, normalizeAliases, canonicalName, linkAlias, resolveFactNames, normalizeSupportingEvidence, addRejectedMemory } from './continuity-tools.js?v=1.10.23';
 import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, pruneToRecentWindow, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=scenelog-sources1';
-import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
-import { diagnostic, diagnosticError, traceDiagnostic, traceGeneration, diagnosticFetch, diagnosticReport, clearDiagnostics, subscribeDiagnostics } from './diagnostics.js?v=1.10.23';
+import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
+import { diagnostic, diagnosticError, traceDiagnostic, traceGeneration, diagnosticFetch as requestDiagnosticFetch, diagnosticReport, clearDiagnostics, subscribeDiagnostics } from './diagnostics.js?v=1.10.23';
 import { normalizeKnowledgeEvidence, KNOWLEDGE_LABELS, COMMITMENT_LABELS, commitmentState } from './core.js?v=1.10.23';
 
 import { normalizeCollectionRanges, stripCollectionRanges } from './collection-ranges.js?v=1.10.23';
@@ -18,6 +18,14 @@ import { createCollectionEventGate } from './collection-events.js?v=1.10.23';
 import { inheritBranchProgress } from './branch-progress.js?v=1.10.23';
 
 const NAME = 'hundredlog';
+let nativeHost = null;
+const fetch = (...args) => (nativeHost?.request || globalThis.fetch)(...args);
+const diagnosticFetch = (input, options) => requestDiagnosticFetch(input, options, fetch);
+async function runPluginStage(stage, input, headers, signal) {
+    if (!nativeHost) return requestPluginStage(stage, input, headers, signal);
+    const result = await nativeHost.executeStage(stage, JSON.parse(JSON.stringify(input)), {signal});
+    return JSON.parse(JSON.stringify(result));
+}
 let sceneSettings = () => ({});
 const extractionProfile = () => sceneSettings()?.reasonerProfileId || '';
 let savedJevKeys = {};
@@ -58,6 +66,7 @@ let previousFocus = null;
 let memoryRun = null;
 let memoryTimer = null;
 let sourceMutationTimer = null;
+const sourceMutationRuns = new Set();
 let pendingDeletion = null;
 let memoryPending = false;
 let memoryPendingKey = null;
@@ -67,10 +76,10 @@ let normalGenerating = false;
 let memoryHooksInstalled = false;
 let nativeReview = null;
 
-const context = () => SillyTavern.getContext();
+const context = () => nativeHost ? nativeHost.context : SillyTavern.getContext();
 const collectionEvents = createCollectionEventGate({ key: chatKey, signature: messageSignature,
     visible: isVisibleChatMessage, windowStart: recentWindowStart });
-const $id = (id) => document.getElementById(`hundredlog-${id}`);
+const $id = (id) => typeof document === 'undefined' ? null : document.getElementById(`hundredlog-${id}`);
 
 
 let storageInit = null;
@@ -469,7 +478,7 @@ async function requestJevOnce(state, questions, connection, job) {
     checkReviewJob(job);
     let response;
     try {
-        response = await sendStoredJev(connection, state, questions, context().getRequestHeaders(), job?.controller.signal);
+        response = await sendStoredJev(connection, state, questions, context().getRequestHeaders(), job?.controller.signal, fetch);
     } catch {
         checkReviewJob(job);
         throw jevRequestError('씬로그 Jev 연결에 실패했어요.', {retryable:true});
@@ -837,6 +846,7 @@ function refreshProfiles() {
 }
 
 export async function translateRecords(mode = 'missing') {
+    if(!nativeHost && globalThis.SceneLogServerExecution?.enabled)return globalThis.SceneLogServerExecution.action('backlog.translate',mode);
     if (busy || extracting || translating) return;
     const ctx = context();
     const key = chatKey(ctx);
@@ -1480,6 +1490,7 @@ function bindMemoryScope() {
 }
 
 function render() {
+    if (nativeHost) return;
     const restoreScroll = captureSettingsScroll();
     try { renderContent(); } finally { restoreScroll(); }
 }
@@ -1809,6 +1820,7 @@ function scheduleMemory({ force = false } = {}) {
 }
 
 export function syncMemories(options = {}) {
+    if(!nativeHost && globalThis.SceneLogServerExecution?.enabled)return globalThis.SceneLogServerExecution.action('backlog.sync',options);
     if (options.cleanupOnly && (busy || normalGenerating || extracting || translating || memoryRun)) return Promise.resolve();
     if (memoryRun) return memoryRun;
     if (extracting || translating || !chatKey(context())) return Promise.resolve();
@@ -1881,7 +1893,9 @@ function queueSourceMutation(index, eventType) {
     sourceMutationTimer = setTimeout(() => {
         sourceMutationTimer = null;
         if (chatKey(context()) !== scheduledKey) return;
-        void processSourceMutation().catch((error) => { diagnosticError('규칙 저장', error, { site: 1522 }); status(error.message); });
+        const run = processSourceMutation().catch((error) => { diagnosticError('규칙 저장', error, { site: 1522 }); status(error.message); });
+        sourceMutationRuns.add(run);
+        void run.finally(() => sourceMutationRuns.delete(run));
     }, 900);
 }
 
@@ -2092,6 +2106,7 @@ export function installMemoryHooks(ctx = context()) {
     const receiveEvent = (ctx.eventTypes ?? ctx.event_types)?.MESSAGE_RECEIVED;
     if (receiveEvent) {
         const receive = async (index, type) => {
+            if(!nativeHost && globalThis.SceneLogServerExecution?.enabled)return;
             try { await nativeReview.receive(index, type); }
             catch (error) { diagnosticError('JEV 답변 검수', error); }
         };
@@ -2102,6 +2117,8 @@ export function installMemoryHooks(ctx = context()) {
     const types = ctx.eventTypes ?? ctx.event_types ?? {};
     const on = (name, callback) => {
         if (types[name]) ctx.eventSource.on(types[name], (...args) => {
+            if(!nativeHost && globalThis.SceneLogServerExecution?.enabled &&
+                ['GENERATION_STARTED','GENERATION_AFTER_COMMANDS','MESSAGE_RECEIVED','GENERATION_ENDED','GENERATION_STOPPED','MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED'].includes(name))return;
             diagnostic('event', { event: name, busy, extracting, translating });
             try {
                 const result = callback(...args);
@@ -2156,7 +2173,7 @@ function recentChat(ctx, excludeLast = false) {
 }
 
 async function judge(draft, facts, speaker, job = null, stage = 'JEV 답변 검수') {
-    const batches = buildChecks(draft, facts, '', speaker);
+    const batches = await runPluginStage('backlog-checks', {draft, facts, speaker}, context().getRequestHeaders(), job?.controller.signal);
     const found = [];
     found.uncertain = 0;
     if (!batches.length) return found;
@@ -2194,14 +2211,6 @@ async function judge(draft, facts, speaker, job = null, stage = 'JEV 답변 검�
     }
 }
 
-function correctionPrompt(draft, flagged, continuityContext = '') {
-    const issues = flagged.map((item) => ({
-        issue: item.kind === 'knowledge_leak' ? 'This character acts on information they have not learned.' : 'Current story state conflicts with an established fact.',
-        established_fact: item.fact.text,
-        explicitly_unknown_to: Object.entries(normalizeKnowledge(item.fact.knowledge)).filter(([, state]) => state === 'unknown').map(([name]) => name),
-    }));
-    return `${continuityContext ? `${continuityContext}\n\n` : ''}Revise the following unpublished character reply. The listed issues conflict with approved recent-continuity rules. Fix only those conflicts; preserve the rest of the reply, its language, voice, pacing, POV, and formatting. Do not quote these instructions or explain the edit. Output only the full revised character reply.\n\nApproved issues: ${JSON.stringify(issues)}\n\nUnpublished reply:\n${draft}`;
-}
 
 async function applyReviewedReply(text, job, message) {
     checkReviewJob(job);
@@ -2330,7 +2339,8 @@ async function runReceivedReview(job, message) {
             updateReport({ stage, rewriteRequested: true });
             status(`설정 충돌 ${flagged.length}곳을 발견했어요. 메인 AI에게 수정 요청 중이에요…`);
             try {
-                const quietPrompt = correctionPrompt(draft, flagged, activeContext);
+                const quietPrompt = await runPluginStage('backlog-correction', {draft, flagged, activeContext}, ctx.getRequestHeaders(), job.controller.signal);
+                checkReviewJob(job);
                 job.rewriteAttempt = 1;
                 relay?.checkpoint?.(relayReviewCheckpoint(job));
                 const rewrite = () => {
@@ -2809,8 +2819,9 @@ export async function main(getSceneConnectionSettings) {
 
 
 export async function settleServerTurn() {
-    while (busy || extracting || normalGenerating || memoryRun || memoryTimer !== null || translating) {
-        if(memoryRun) await memoryRun;
+    while (busy || extracting || normalGenerating || memoryRun || memoryTimer !== null || sourceMutationTimer !== null || sourceMutationRuns.size || translating) {
+        if(sourceMutationRuns.size) await Promise.all([...sourceMutationRuns]);
+        else if(memoryRun) await memoryRun;
         else await new Promise(resolve=>setTimeout(resolve,120));
     }
     if(storageTimer) { clearTimeout(storageTimer); storageTimer=null; }
@@ -2818,3 +2829,29 @@ export async function settleServerTurn() {
 }
 
 export function serverTurnEnabled() { return Boolean(fileStorage.ready && fileStorage.value.autoMemory); }
+export function nativeDiagnostics(){return diagnosticReport(diagnosticSnapshot());}
+export async function refreshAfterServerTurn() {
+    if(!fileStorage.ready)return;
+    await fileStorage.refresh();
+    collectionEvents.loaded(context());
+    render();
+}
+
+// Each server worker owns one module instance and one authenticated room.
+export async function initializeNative(host, getSceneConnectionSettings) {
+    if (nativeHost || storageInit) throw new Error('100LOG runtime is already initialized.');
+    if (!host?.context || typeof host.request !== 'function' || typeof host.executeStage !== 'function' || typeof getSceneConnectionSettings !== 'function')
+        throw new Error('100LOG server host is incomplete.');
+    nativeHost = host;
+    sceneSettings = getSceneConnectionSettings;
+    const ctx = context();
+    await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
+    installMemoryHooks(ctx);
+    installStorageHooks(ctx);
+    const initial = data();
+    collectionEvents.loaded(ctx);
+    const initialState = chatState(initial, ctx, false);
+    if (initialState) initializeAuto(initialState, ctx.chat);
+    await clearLegacyPrompt();
+    await fileStorage.save();
+}

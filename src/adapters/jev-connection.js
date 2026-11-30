@@ -13,8 +13,8 @@ export function jevRoute(provider) {
     return provider === 'nanogpt' ? '/nanogpt/systemone' : '/systemone';
 }
 
-export function sendStoredJev(connection, state, questions, headers, signal) {
-    return fetch('/api/plugins/scene-reader-jev' + jevRoute(connection.provider), {
+export function sendStoredJev(connection, state, questions, headers, signal, request = fetch) {
+    return request('/api/plugins/scene-reader-jev' + jevRoute(connection.provider), {
         method: 'POST',
         headers: {...headers, 'Content-Type':'application/json'},
         body: JSON.stringify({state, questions, model:connection.model}),

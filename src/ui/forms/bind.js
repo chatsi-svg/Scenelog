@@ -89,9 +89,11 @@ function bindForm() {
                 backlog = typeof report === 'string' && report.trim() ? report.split(/\r?\n/) : '100로그 진단 조회 실패';
             }
         } catch { backlog = '100로그 진단 조회 실패'; }
+        const server=await globalThis.SceneLogServerExecution?.diagnostics?.().catch(()=>({error:'TURN_STATUS_UNAVAILABLE'}));
         await deps.copyText(JSON.stringify({
             '씬판독기': {...scene, ...vaultDiagnosticReport(deps.window)},
             '100로그': backlog,
+            ...(server?{'서버 실행':server}:{}),
         }, null, 2));
         notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬로그');
     })(),'전체 진단 로그를 복사하지 못했습니다.'));
@@ -247,6 +249,11 @@ function bindForm() {
         const worlds = deps.loadCustomWorlds();
         const oldId = String(deps.document.getElementById('sr-world-edit-id')?.value || '');
         const id = oldId || `custom-${Date.now()}`;
+        if(globalThis.SceneLogServerExecution?.enabled) {
+            await globalThis.SceneLogServerExecution.action('scene.saveWorld',{id,name,hint,prompt,franchise});
+            if(chatKey===deps.stateChatKey())deps.showWorldList();
+            return;
+        }
         let finalHint = hint;
         if (!finalHint) {
             if (!deps.settings.reasonerProfileId) throw new Error('짧은 세계관 설명을 직접 적거나 설정에서 SillyTavern 연결 프로필을 선택하세요.');

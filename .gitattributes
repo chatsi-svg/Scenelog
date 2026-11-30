@@ -8,3 +8,6 @@
 *.css text eol=lf
 *.py text eol=lf
 *.zip binary
+# Generated copies retain their original source whitespace.
+server-plugin/runtime/** -whitespace
+server-plugin/vendor/** -whitespace

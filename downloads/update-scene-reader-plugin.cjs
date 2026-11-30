@@ -24,7 +24,7 @@ async function findRoot(explicit){
     throw new Error('SillyTavern folder not found. Run from that folder, or add its path after the command.');
 }
 function validateManifest(manifest){
-    if(!['scenelog-server-plugin','scene-reader-jev-plugin'].includes(manifest.name)||!/^\d+\.\d+\.\d+$/.test(manifest.version)||!Array.isArray(manifest.files)||!manifest.files.length||manifest.files.length>128)throw new Error('Invalid plugin manifest.');
+    if(!['scenelog-server-plugin','scene-reader-jev-plugin'].includes(manifest.name)||!/^\d+\.\d+\.\d+$/.test(manifest.version)||!Array.isArray(manifest.files)||!manifest.files.length||manifest.files.length>512)throw new Error('Invalid plugin manifest.');
     const names=new Set();let total=0;
     for(const file of manifest.files){
         if(typeof file.path!=='string'||!/^([a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/.test(file.path)||file.path.split('/').some(part=>part==='.'||part==='..')||names.has(file.path.toLowerCase())||!/^[a-f0-9]{64}$/.test(file.sha256)||!Number.isInteger(file.bytes)||file.bytes<1||file.bytes>2_000_000)throw new Error('Invalid plugin file.');
@@ -98,7 +98,6 @@ async function main(){
     const result=await install({root,manifest,getFile:file=>download(`${BASE}server-plugin/${file}`)});
     console.log(`Installed SceneLog server plugin ${result.version}.`);
     if(result.backup)console.log(`Previous plugin: ${result.backup}`);
-    require(path.join(root,'plugins','scene-reader-jev','install-worker.cjs')).install(root);
     console.log('Restart SillyTavern to load this version. This tool does not stop or start your server.');
 }
 if(require.main===module)main().catch(error=>{console.error(`Update stopped: ${error.message}`);process.exitCode=1;});

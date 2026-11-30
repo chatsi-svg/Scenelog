@@ -48,11 +48,13 @@ export function createJobScope(readIdentity) {
 /** Serialize writes using the snapshot supplied at enqueue time, not live UI state. */
 export function createWriteQueue() {
     const queues = new Map();
-    return function enqueue(key, task) {
+    function enqueue(key, task) {
         const previous = queues.get(key) || Promise.resolve();
         const next = previous.catch(() => {}).then(task);
         queues.set(key, next);
         void next.finally(() => { if (queues.get(key) === next) queues.delete(key); }).catch(() => {});
         return next;
-    };
+    }
+    enqueue.settle=async()=>{while(queues.size)await Promise.all([...queues.values()]);};
+    return enqueue;
 }

@@ -1,0 +1,502 @@
+import {bindOpportunitySettings} from '../opportunity-settings.js';
+import {bindSettingsTabs} from '../settings-tabs.js';
+import {bindWorkspaceTabs} from '../workspace-tabs.js';
+import {changeAnalysisProfile} from '../profile-settings.js';
+import {bindBehaviorToggle} from '../behavior-toggle.js';
+import {openMacroPreview} from '../macro-preview.js';
+import {normalizeChance} from '../../scene/opportunity-settings.js';
+import {downloadStoredFile, importBackupStream} from '../../storage/backup-stream.js';
+import {backupSource, backupFilename} from '../../storage/backup-label.js';
+import {openBackupCharacters} from '../backup-characters.js';
+import {openBackupRestore} from '../backup-restore.js';
+import {bindEmbeddingMaintenance} from '../embedding-maintenance.js';
+import {wholeDiagnosticReport} from '../../debug/whole-report.js';
+import {vaultDiagnosticReport} from '../../integration/vault-diagnostics.js';
+import {bindRetrievalSettings} from '../retrieval-settings.js';
+import {bindPresetSlots} from '../preset-slots.js';
+import {bindJevSettings} from '../jev-settings.js';
+import {notifySceneReaderToast} from "../toasts.js";
+import {MEMORY_REFERENCE_ENABLED} from "../../context/memory.js";
+import {bindCharacterTransfer} from "../character-transfer.js";
+import {openPersonPreview} from "../person-preview.js";
+import {worldCompilerPrompt, parseAdvancedWorld, advancedWorldToStored} from "../../world/advanced.js";
+import {characterCopyNotice, worldCopyNotice} from '../compiler-copy.js';
+import {ensureSharedWorld} from '../../world/shared-library.js';
+import {SEASONAL_OPTIONS} from "../../world/seasonal.js";
+
+export function createFormBindings(deps) {
+function bindForm() {
+    bindWorkspaceTabs(deps);
+    bindSettingsTabs(deps);
+    bindBehaviorToggle(deps);
+    deps.document.getElementById('sr-season-date-check')?.addEventListener('click',()=>deps.runUiTask(deps.seasonalDate.recheck(),'날짜를 다시 확인하지 못했습니다.'));
+    bindPresetSlots(deps);
+    bindOpportunitySettings(deps);
+    const updateWorldCopy=()=>worldCopyNotice(deps.document,deps.availableWorlds());
+    for(const id of ['sr-world-edit-name','sr-world-edit-prompt','sr-world-advanced-json'])deps.document.getElementById(id)?.addEventListener('input',updateWorldCopy);
+    deps.document.getElementById('sr-world-profile')?.addEventListener('change',updateWorldCopy);
+    deps.document.getElementById('sr-world-advanced')?.addEventListener('toggle',updateWorldCopy);
+    bindRetrievalSettings(deps);
+    bindEmbeddingMaintenance(deps);
+    bindCharacterTransfer(deps,{characterForm: deps.characterForm,invalidatePreparedJudgment: deps.invalidatePreparedJudgment,downloadJson: deps.downloadJson,ensureLoreLoaded: deps.ensureLoreLoaded,captureCharacterError: deps.captureCharacterError,showVersionEditor: deps.showVersionEditor,showVersionPreview: deps.showVersionPreview});
+    const importCurrentSheet=async()=>{
+        const kind=deps.characterEditorKind, context=deps.getContext();
+        let name='', source='';
+        if(kind==='character') {
+            const character=context.characters?.[context.characterId], card=character?.data || character;
+            name=card?.name || character?.name || context.name2 || '';
+            source=[['DESCRIPTION',card?.description],['PERSONALITY',card?.personality]].filter(([,value])=>String(value || '').trim()).map(([label,value])=>`${label}:\n${value}`).join('\n\n');
+        } else if(kind==='persona') {
+            const revision=deps.characterEditorRevision;
+            const personas=await import('/scripts/personas.js').catch(()=>null);
+            if(revision!==deps.characterEditorRevision)throw new deps.StaleRunError();
+            const entry=context.powerUserSettings?.persona_descriptions?.[personas?.user_avatar];
+            name=context.name1 || entry?.name || '';
+            source=context.personaDescription || context.persona?.description || (typeof entry==='string'?entry:entry?.description) || context.powerUserSettings?.persona_description || '';
+        }
+        if(!String(source).trim())throw new Error('현재 인물의 시트 원문을 찾지 못했습니다. 캐릭터 카드나 페르소나 설정을 확인한 뒤 다시 가져오세요.');
+        const input=deps.document.getElementById('sr-character-source');
+        if(input.value.trim() && !deps.window.confirm('입력 중인 원문을 현재 시트로 바꿀까요?'))return;
+        const cast=deps.document.getElementById('sr-character-cast-names');
+        input.value=source;
+        if(cast?.dataset.member!=='true')deps.document.getElementById('sr-character-name').value=name;
+        if(cast)cast.dataset.cardName=kind==='character'?name:'';
+        deps.updateSheetButton();
+        deps.document.getElementById('sr-character-sheet-summary').textContent=`${name} · 시트 ${source.length}자 가져옴`;
+        deps.characterEditorRevision++;await deps.beginLoreRefresh();deps.taskStatus('현재 시트와 연결 로어북을 가져왔습니다. 분석 명령문을 복사하세요.');
+    };
+    deps.document.getElementById('sr-character-read-sheet')?.addEventListener('click',()=>{
+        const source=deps.document.getElementById('sr-character-source').value.trim();
+        if(source)openPersonPreview(deps.document,deps.escapeHtml,{entry:{name:deps.document.getElementById('sr-character-name').value,source},sourceOnly:true});
+        else deps.runUiTask(importCurrentSheet(),'현재 시트를 가져오지 못했습니다.');
+    });
+    deps.document.getElementById('sr-character-sheet-refresh')?.addEventListener('click',()=>deps.runUiTask(importCurrentSheet(),'현재 시트를 가져오지 못했습니다.'));
+    for (const [id,key] of [['sr-memory-charm','charmMemory'],['sr-memory-lorebook','lorebookMemory']]) deps.document.getElementById(id)?.addEventListener('change', event => { if (MEMORY_REFERENCE_ENABLED && deps.ownerUnlocked()) deps.runUiTask(deps.savePreference(key,event.target.checked)); });
+
+    deps.document.getElementById('sr-close')?.addEventListener('click', () => deps.dialog.close());
+    deps.document.getElementById('sr-copy-debug')?.addEventListener('click', () => deps.runUiTask((async () => {
+        const record = deps.record();
+        const scene = wholeDiagnosticReport({
+            execution: deps.executionDebugReport(), judgment: record?.lastJudgment,
+            record: deps.emotionStorage?.view(record) || record,
+            chat: deps.getContext().chat, fingerprint: deps.stableFingerprint,
+        });
+        let backlog = '100로그 진단 연결 대기';
+        try {
+            const service = deps.window.SceneLogHundredlogDiagnostics;
+            if (service) {
+                const report = service.report();
+                backlog = typeof report === 'string' && report.trim() ? report.split(/\r?\n/) : '100로그 진단 조회 실패';
+            }
+        } catch { backlog = '100로그 진단 조회 실패'; }
+        const server=await globalThis.SceneLogServerExecution?.diagnostics?.().catch(()=>({error:'TURN_STATUS_UNAVAILABLE'}));
+        await deps.copyText(JSON.stringify({
+            '씬판독기': {...scene, ...vaultDiagnosticReport(deps.window)},
+            '100로그': backlog,
+            ...(server?{'서버 실행':server}:{}),
+        }, null, 2));
+        notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬로그');
+    })(),'전체 진단 로그를 복사하지 못했습니다.'));
+    deps.dialog.addEventListener('click', (event) => { if (event.target === deps.dialog) deps.dialog.close(); });
+    deps.document.getElementById('sr-settings-button')?.addEventListener('click', () => {
+        void deps.retrievalSecretState();
+        deps.dialog.querySelectorAll('[data-sr-tab]').forEach((item) => item.classList.remove('active'));
+        deps.dialog.querySelectorAll('.sr-tab-panel').forEach((panel) => panel.classList.toggle('active', panel.id === 'sr-tab-settings'));
+    });
+    deps.document.getElementById('sr-run')?.addEventListener('click', () => {
+        const pendingUserText = String(deps.document.getElementById('send_textarea')?.value || '').trim();
+        void deps.runJudge({ force: true, pendingUserText }).catch(() => {});
+    });
+    deps.document.getElementById('sr-development-style')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('developmentStyle', event.target.value)));
+    deps.document.getElementById('sr-world-direction')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('worldDirection', event.target.value)));
+    deps.document.getElementById('sr-relationship-direction')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('relationshipDirection', event.target.value)));
+    deps.document.getElementById('sr-world-profile')?.addEventListener('change', (event) => deps.runUiTask((async()=>{await ensureSharedWorld(event.target.value);await deps.savePreference('selectedWorldId',event.target.value);updateWorldCopy();})()));
+    for (const key of Object.keys(SEASONAL_OPTIONS)) deps.document.getElementById(`sr-season-${key}`)?.addEventListener('change', () => {
+        const selected = Object.keys(SEASONAL_OPTIONS).filter(option => deps.document.getElementById(`sr-season-${option}`)?.checked);
+        deps.runUiTask(deps.savePreference('seasonalReferences', selected).then(deps.setFormValues));
+    });
+    deps.document.getElementById('sr-advanced-enabled')?.addEventListener('change', ({ target }) => {
+        deps.document.getElementById('sr-advanced-settings-content').hidden = !target.checked;
+        deps.runUiTask(deps.savePreference('advancedEnabled', target.checked).finally(deps.setFormValues));
+    });
+    deps.document.getElementById('sr-advanced-style')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('advancedStyle', event.target.value)));
+    for (const key of Object.keys(deps.ADVANCED_ELEMENTS)) deps.document.getElementById(`sr-advanced-${key}`)?.addEventListener('change', () => {
+        const selected = Object.keys(deps.ADVANCED_ELEMENTS).filter((item) => deps.document.getElementById(`sr-advanced-${item}`)?.checked);
+        deps.runUiTask(deps.savePreference('advancedElements', selected));
+    });
+    deps.document.getElementById('sr-character-macro-copy')?.addEventListener('click',()=>deps.runUiTask(deps.copyText(deps.placement?.read().character==='entry'?'{{scene-reader-hub-character}}':'{{scene-reader-character}}')));
+    deps.document.getElementById('sr-character-macro-preview')?.addEventListener('click',()=>deps.runUiTask(Promise.resolve().then(()=>openMacroPreview({document:deps.document,preview:deps.macroTransmissionPreview})).catch(error=>{
+        deps.noteDiagnostic?.('macro_preview',{module:'src/ui/macro-preview.js',status:'failed',phase:'render',errorKind:'MACRO_PREVIEW_FAILED'});
+        throw error;
+    }),'인물 매크로 전송 내용을 표시하지 못했습니다.'));
+    deps.document.getElementById('sr-relationship-pace')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('relationshipPace', event.target.value)));
+    deps.document.getElementById('sr-resolution-pace')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('resolutionPace', event.target.value)));
+    deps.document.getElementById('sr-physical-intimacy-pace')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('physicalIntimacyPace', event.target.value)));
+    for (const [id, key] of [['sr-world-agency', 'worldAgencyEnabled'], ['sr-negative-priority', 'negativePriority'], ['sr-fight-sustain', 'fightSustain'], ['sr-social-enabled', 'socialEnabled'], ['sr-world-hostility', 'worldHostility'], ['sr-npc-user', 'npcToUser'], ['sr-user-misfortune', 'userMisfortune']]) {
+        deps.document.getElementById(id)?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference(key, event.target.checked)));
+    }
+    deps.document.getElementById('sr-private-prompt-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        if (event.target.checked && !deps.ownerPrompt()) {
+            event.target.checked = false;
+            notifySceneReaderToast(deps.window, 'warning', '먼저 제작자 전용 원문을 저장하세요.', '씬판독기');
+            return;
+        }
+        await deps.savePreference('privatePromptEnabled', event.target.checked);
+    })()));
+    const unlockOwner = async () => {
+        const input = deps.document.getElementById('sr-owner-password');
+        const candidate = String(input?.value || '').trim();
+        if (!candidate || await deps.sha256Hex(candidate) !== deps.OWNER_PASSWORD_HASH) {
+            notifySceneReaderToast(deps.window, 'error', '제작자 비밀번호가 맞지 않습니다.', '씬판독기');
+            return;
+        }
+        try { deps.localStorage.setItem(deps.OWNER_UNLOCK_STORAGE, 'yes'); } catch { /* extension settings still persist unlock */ }
+        await deps.saveGlobal('ownerUnlocked', true);
+        if (input) input.value = '';
+        deps.renderOwnerMode();
+        notifySceneReaderToast(deps.window, 'success', '개발자 모드를 열었습니다.', '씬판독기');
+    };
+    deps.document.getElementById('sr-owner-unlock')?.addEventListener('click', () => deps.runUiTask(unlockOwner(), '잠금을 해제하지 못했습니다.'));
+    deps.document.getElementById('sr-owner-password')?.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        deps.runUiTask(unlockOwner(), '잠금을 해제하지 못했습니다.');
+    });
+    deps.document.getElementById('sr-owner-save')?.addEventListener('click', () => deps.runUiTask((async () => {
+        if (!deps.ownerUnlocked()) return;
+        const value = String(deps.document.getElementById('sr-owner-prompt')?.value || '').trim();
+        deps.privateOwnerPrompt = value;
+        try { deps.localStorage.removeItem(deps.OWNER_PROMPT_STORAGE); } catch { /* legacy cache cleanup */ }
+        const rec = deps.record(true);
+        if (!value) rec.preferences.privatePromptEnabled = false;
+        rec.lastJudgment = null;
+        await deps.persistChat();
+        await deps.clearInjection();
+        deps.setFormValues();
+        notifySceneReaderToast(deps.window, 'success', value ? '제작자 전용 원문을 전용 저장소에 저장했습니다.' : '제작자 전용 원문을 비웠습니다.', '씬판독기');
+    })(), '제작자 전용 원문을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-villain-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        await deps.savePreference('villainEnabled', event.target.checked);
+        if (!event.target.checked) { const rec = deps.record(true); rec.villainProfile = null; rec.lastVillainRoll = null; await deps.persistChat(); deps.renderProfiles(); }
+    })()));
+    deps.document.getElementById('sr-appearance-chance')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('appearanceChance', normalizeChance(event.target.value))));
+    for (const id of ['sr-enabled', 'sr-extension-enabled']) deps.document.getElementById(id)?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        const enabled = event.target.checked;
+        await deps.saveGlobal('enabled', enabled);
+        if (!enabled) {
+            deps.invalidateReasonerJobs();
+            await deps.clearInjection();
+            deps.updateStatus('씬판독기 꺼짐 · 판독과 주입 중단');
+        } else deps.updateStatus('씬판독기 켜짐 · 다음 생성부터 판독');
+        deps.setFormValues();
+    })()));
+    deps.document.getElementById('sr-auto')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('autoJudge', event.target.checked)));
+    deps.document.getElementById('sr-arm-ooc-debug')?.addEventListener('click', () => {
+        const rec = deps.record();
+        if (!rec?.lastJudgment?.payload) {
+            notifySceneReaderToast(deps.window, 'warning', '먼저 정상 RP 판독을 한 번 실행해 직전 주입문을 저장하세요.', '씬판독기');
+            return;
+        }
+        deps.debugInjectionArmed = !deps.debugInjectionArmed;
+        deps.setFormValues();
+        notifySceneReaderToast(deps.window, 'info', deps.debugInjectionArmed ? '다음 OOC-only 응답에 직전 주입문을 한 번 유지합니다.' : '검사용 OOC 대기를 취소했습니다.', '씬판독기', { timeOut: 1800 });
+    });
+    deps.document.getElementById('sr-recent-turns')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('recentTurns', Math.max(1, Math.min(5, Number(event.target.value) || 3)))));
+    deps.document.getElementById('sr-confidence')?.addEventListener('change', (event) => { deps.runUiTask(deps.saveGlobal('showConfidence', event.target.checked).then(deps.renderJudgment)); });
+    bindJevSettings(deps);
+    deps.document.getElementById('sr-continuity-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        const enabled=event.target.checked;
+        await deps.saveGlobal('continuityEnabled', enabled);
+        if (enabled && !deps.settings.reasonerProfileId) notifySceneReaderToast(deps.window, 'warning', '연속성 추론에 사용할 연결 프로필을 선택하세요.', '씬판독기');
+        deps.renderAll();
+    })(), '연속성 추론 설정을 바꾸지 못했습니다.'));
+    deps.document.getElementById('sr-reasoner-profile')?.addEventListener('change', (event) => deps.runUiTask(
+        changeAnalysisProfile(deps, event.target.value), '확장 연결 프로필 설정 처리 중 오류가 발생했습니다.'));
+    deps.document.getElementById('sr-reasoner-refresh')?.addEventListener('click', () => deps.runUiTask((async () => {
+        await deps.loadReasonerProfiles();
+        if (deps.reasonerProfileError) throw new Error(deps.reasonerProfileError);
+        notifySceneReaderToast(deps.window, 'info', `SillyTavern 연결 프로필 ${deps.reasonerProfiles.length}개를 읽었습니다.`, '씬판독기', { timeOut: 1800 });
+    })(), 'SillyTavern 연결 프로필을 새로 읽지 못했습니다.'));
+    deps.document.getElementById('sr-reasoner-test')?.addEventListener('click', () => deps.runUiTask((async () => {
+        if (!deps.settings.reasonerProfileId) throw new Error('연결 프로필을 선택하세요.');
+        const status = deps.document.getElementById('sr-reasoner-status');
+        if (status) status.textContent = '연결 확인 중…';
+        if (!deps.connectionRequestService) await deps.loadReasonerProfiles();
+        if (!deps.connectionRequestService) throw new Error(deps.reasonerProfileError || 'SillyTavern 연결 기능을 찾지 못했습니다.');
+        try {
+            const result = await deps.requestWithConnectionProfile(deps.connectionRequestService, deps.settings.reasonerProfileId, '', {}, { testing: true });
+            notifySceneReaderToast(deps.window, 'success', `연결 성공 · ${result.profile.model}`, '씬판독기');
+        } finally { deps.renderReasonerProfiles(); }
+    })(), 'Reasoner 연결 확인에 실패했습니다.'));
+    deps.dialog.addEventListener('click', (event) => {
+        if (event.target.closest('#sr-end-active-event')) { deps.runUiTask(deps.endActiveEvent(), '사건을 종료하지 못했습니다.'); return; }
+        const item = event.target.closest('.sr-world-item');
+        if (item) {
+            const world = deps.loadCustomWorlds().find((entry) => entry.id === item.dataset.worldId);
+            if (world)deps.runUiTask((async()=>{const loaded=await ensureSharedWorld(world.id);deps.showWorldEditor(loaded||world);})(),'세계관을 불러오지 못했습니다.');
+        }
+    });
+    deps.document.getElementById('sr-world-new')?.addEventListener('click', () => deps.showWorldEditor());
+    deps.document.getElementById('sr-world-cancel')?.addEventListener('click', deps.showWorldList);
+    deps.document.getElementById('sr-world-save')?.addEventListener('click', () => deps.runUiTask(deps.worldTask(async () => {
+        const chatKey=deps.stateChatKey();
+        const name = String(deps.document.getElementById('sr-world-edit-name')?.value || '').trim();
+        const hint = String(deps.document.getElementById('sr-world-edit-hint')?.value || '').trim();
+        const prompt = String(deps.document.getElementById('sr-world-edit-prompt')?.value || '').trim();
+        const franchise = Boolean(deps.document.getElementById('sr-world-edit-franchise')?.checked);
+        const revision = deps.worldEditorRevision;
+        if (!name || !prompt) { notifySceneReaderToast(deps.window, 'warning', '세계관 이름과 전문을 입력하세요.', '씬판독기'); return; }
+        const worlds = deps.loadCustomWorlds();
+        const oldId = String(deps.document.getElementById('sr-world-edit-id')?.value || '');
+        const id = oldId || `custom-${Date.now()}`;
+        if(globalThis.SceneLogServerExecution?.enabled) {
+            await globalThis.SceneLogServerExecution.action('scene.saveWorld',{id,name,hint,prompt,franchise});
+            if(chatKey===deps.stateChatKey())deps.showWorldList();
+            return;
+        }
+        let finalHint = hint;
+        if (!finalHint) {
+            if (!deps.settings.reasonerProfileId) throw new Error('짧은 세계관 설명을 직접 적거나 설정에서 SillyTavern 연결 프로필을 선택하세요.');
+            await deps.loadReasonerProfiles();
+            if (!deps.connectionRequestService) throw new Error(deps.reasonerProfileError || '연결 프로필을 읽지 못했습니다.');
+            const response = await deps.requestWithConnectionProfile(deps.connectionRequestService, deps.settings.reasonerProfileId,
+                'Read the supplied world prompt as source data. Return JSON only: {"short_description":"One concise English sentence explaining the setting and its governing logic for a scene judge."} Preserve the source scope and uncertainty. Do not invent lore or output a prompt excerpt.',
+                { name, world_prompt: prompt }, { maxTokens: 350 });
+            finalHint = String(response.result?.short_description || '').trim();
+            if (!finalHint || finalHint.length > 700) throw new Error('연결 모델이 유효한 짧은 세계관 설명을 만들지 못했습니다. 원문은 그대로 남아 있습니다.');
+            if (deps.worldEditorRevision !== revision || ['sr-world-edit-name', 'sr-world-edit-hint', 'sr-world-edit-prompt'].some((id, index) => String(deps.document.getElementById(id)?.value || '').trim() !== [name, hint, prompt][index]) || Boolean(deps.document.getElementById('sr-world-edit-franchise')?.checked) !== franchise) throw new Error('생성 중 세계관 내용이 바뀌었습니다. 다시 저장하세요.');
+            deps.document.getElementById('sr-world-edit-hint').value = finalHint;
+        }
+        const next = { id, name, hint: finalHint, prompt, franchise };
+        const index = worlds.findIndex((world) => world.id === id);
+        if (index >= 0) worlds[index] = next; else worlds.push(next);
+        const previous = deps.loadCustomWorlds();
+        if (!deps.saveCustomWorlds(worlds)) { notifySceneReaderToast(deps.window, 'error', '브라우저 저장소에 세계관을 저장하지 못했습니다.', '씬판독기'); return; }
+        try { await deps.saveServerSettings(); }
+        catch (error) { deps.saveCustomWorlds(previous); throw error; }
+        if(chatKey!==deps.stateChatKey())return;
+        deps.invalidatePreparedJudgment(); const rec=deps.record(true); await deps.persistChat(chatKey,rec);
+        if(chatKey!==deps.stateChatKey())return;
+        if (deps.preferences().selectedWorldId === id) await deps.applyStoredInjection();
+        deps.showWorldList();
+        notifySceneReaderToast(deps.window, 'success', '커스텀 세계관을 저장했습니다.', '씬판독기');
+    }), '커스텀 세계관을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-world-advanced-copy')?.addEventListener('click', () => deps.runUiTask((async () => {
+        const {source}=updateWorldCopy();
+        await deps.copyText(worldCompilerPrompt(source));
+        notifySceneReaderToast(deps.window, 'success', source?'선택한 세계관 원문을 포함해 분석 명령문을 복사했습니다.':'기본 분석 명령문만 복사했습니다. 사용할 세계관 원문을 함께 넣어 주세요.', '씬판독기');
+    })(), '분석 명령문을 복사하지 못했습니다.'));
+    deps.document.getElementById('sr-world-advanced-file')?.addEventListener('change', event => deps.runUiTask(deps.worldTask(async () => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const chatKey=deps.stateChatKey();
+        const value = await file.text();
+        if(chatKey!==deps.stateChatKey())return;
+        deps.document.getElementById('sr-world-advanced-json').value = value;
+        deps.document.getElementById('sr-world-advanced-status').textContent = `${file.name} · 검증 후 저장을 누르세요.`;
+        event.target.value = '';
+    }), 'JSON 파일을 읽지 못했습니다.'));
+    deps.document.getElementById('sr-world-advanced-cancel')?.addEventListener('click', deps.showWorldList);
+    deps.document.getElementById('sr-world-advanced-save')?.addEventListener('click', () => deps.runUiTask(deps.worldTask(async () => {
+        const chatKey=deps.stateChatKey();
+        const status = deps.document.getElementById('sr-world-advanced-status');
+        let parsed;
+        try { parsed = parseAdvancedWorld(deps.document.getElementById('sr-world-advanced-json').value); }
+        catch (error) { status.textContent = `검증 실패 · ${error.message}`; return; }
+        const oldId = deps.document.getElementById('sr-world-advanced-edit-id').value;
+        const id = oldId || `advanced-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const previous = deps.loadCustomWorlds();
+        const next = [...previous];
+        const index = next.findIndex(world => world.id === id);
+        if (index >= 0) next[index] = advancedWorldToStored(parsed, id); else next.push(advancedWorldToStored(parsed, id));
+        if (!deps.saveCustomWorlds(next)) { status.textContent = '브라우저 저장소에 저장하지 못했습니다.'; return; }
+        try { await deps.saveServerSettings(); }
+        catch (error) { deps.saveCustomWorlds(previous); throw error; }
+        if(chatKey!==deps.stateChatKey())return;
+        deps.invalidatePreparedJudgment(); const rec=deps.record(true); await deps.persistChat(chatKey,rec);
+        if(chatKey!==deps.stateChatKey())return;
+        if (deps.preferences().selectedWorldId === id) await deps.applyStoredInjection();
+        deps.showWorldList();
+        notifySceneReaderToast(deps.window, 'success', `고급 세계관 ${parsed.name} · 기록 ${parsed.records.length}개 저장`, '씬판독기');
+    }), '고급 세계관을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-world-advanced-delete')?.addEventListener('click', () => deps.runUiTask(deps.worldTask(async () => {
+        const chatKey=deps.stateChatKey();
+        const id = deps.document.getElementById('sr-world-advanced-edit-id').value;
+        if (!id) return;
+        const previous = deps.loadCustomWorlds();
+        if (!deps.saveCustomWorlds(previous.filter(world => world.id !== id))) throw new Error('브라우저 저장소에서 삭제하지 못했습니다.');
+        try { await deps.saveServerSettings(); }
+        catch (error) { deps.saveCustomWorlds(previous); throw error; }
+        if(chatKey!==deps.stateChatKey())return;
+        if (deps.preferences().selectedWorldId === id) await deps.savePreference('selectedWorldId', 'current');
+        if(chatKey!==deps.stateChatKey())return;
+        deps.invalidatePreparedJudgment(); const rec=deps.record(true); await deps.persistChat(chatKey,rec);
+        if(chatKey!==deps.stateChatKey())return;
+        deps.showWorldList();
+        notifySceneReaderToast(deps.window, 'success', '고급 세계관을 삭제했습니다.', '씬판독기');
+    }), '고급 세계관을 삭제하지 못했습니다.'));
+    deps.document.getElementById('sr-world-delete')?.addEventListener('click', () => deps.runUiTask(deps.worldTask(async () => {
+        const chatKey=deps.stateChatKey();
+        const id = String(deps.document.getElementById('sr-world-edit-id')?.value || '');
+        if (!id) return;
+        const previous = deps.loadCustomWorlds();
+        if (!deps.saveCustomWorlds(previous.filter((world) => world.id !== id))) { notifySceneReaderToast(deps.window, 'error', '브라우저 저장소에서 세계관을 삭제하지 못했습니다.', '씬판독기'); return; }
+        try { await deps.saveServerSettings(); }
+        catch (error) { deps.saveCustomWorlds(previous); throw error; }
+        if(chatKey!==deps.stateChatKey())return;
+        if (deps.preferences().selectedWorldId === id) await deps.savePreference('selectedWorldId', 'current');
+        if(chatKey!==deps.stateChatKey())return;
+        deps.showWorldList();
+        notifySceneReaderToast(deps.window, 'success', '커스텀 세계관을 삭제했습니다.', '씬판독기');
+    }), '커스텀 세계관을 삭제하지 못했습니다.'));
+    deps.document.getElementById('sr-reset-villain')?.addEventListener('click', () => deps.runUiTask((async () => {
+        deps.invalidateReasonerJobs();
+        const chatKey = deps.stateChatKey();
+        const rec = structuredClone(deps.record(true));
+        rec.villainProfile = null;
+        rec.lastVillainRoll = null;
+        rec.lastJudgment = null;
+        rec.pendingPlan = null;
+        await deps.clearInjection({chatKey});
+        await deps.saveSession(chatKey, rec, []);
+        if(chatKey!==deps.stateChatKey())return;
+        deps.renderAll();
+        notifySceneReaderToast(deps.window, 'success', '현재 빌런을 종료하고 새 추첨 대기로 전환했습니다.', '씬판독기');
+    })(), '현재 빌런을 종료하지 못했습니다.'));
+    deps.document.getElementById('sr-reset-current-npc')?.addEventListener('click', () => deps.runUiTask((async () => {
+        deps.invalidateReasonerJobs();
+        const chatKey = deps.stateChatKey();
+        const rec = structuredClone(deps.record(true));
+        rec.npcProfile = null;
+        rec.lastNpcRoll = null;
+        rec.lastJudgment = null;
+        rec.pendingPlan = null;
+        rec.sceneOpportunity += 1;
+        await deps.clearInjection({chatKey});
+        await deps.saveSession(chatKey, rec, []);
+        if(chatKey!==deps.stateChatKey())return;
+        deps.renderAll();
+        notifySceneReaderToast(deps.window, 'success', '현재 일반 NPC를 종료하고 새 판독 대기로 전환했습니다.', '씬판독기');
+    })(), '현재 일반 NPC를 종료하지 못했습니다.'));
+    deps.document.getElementById('sr-reset-event')?.addEventListener('click', () => deps.runUiTask(deps.endActiveEvent(), '사건을 종료하지 못했습니다.'));
+    deps.document.getElementById('sr-character-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        const previous = deps.characterStore.enabled;
+        deps.characterStore.enabled = event.target.checked;
+        try { await deps.saveCharacterStore(); }
+        catch (error) { deps.characterStore.enabled = previous; event.target.checked = previous; throw error; }
+        deps.invalidatePreparedJudgment();
+        await deps.clearInjection(); await deps.persistChat(); deps.renderAll();
+    })(), '인물 판정 설정을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-user-impersonation')?.addEventListener('change', event => deps.runUiTask(deps.savePreference('allowUserImpersonation', event.target.checked), '사칭 허용 설정을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-emotion-now')?.addEventListener('click', event => {
+        const button=event.currentTarget;
+        if(button.disabled)return;
+        button.disabled=true; button.textContent='판독 중…';
+        deps.runUiTask((async()=>{
+            try { await deps.collectCurrentEmotion(); }
+            finally { button.disabled=false; button.textContent='빠진 감정 수집'; }
+        })(),'감정을 판독하지 못했습니다.');
+    });
+    deps.document.getElementById('sr-profile-emotion')?.addEventListener('change', event => deps.runUiTask((async () => {
+        if (event.target.checked && !deps.settings.reasonerProfileId) {
+            event.target.checked = false;
+            throw new Error('통합관리설정 → 씬로그 키설정에서 연결 프로필을 먼저 선택하세요.');
+        }
+        await deps.savePreference('profileEmotionJudgment', event.target.checked);
+        deps.setFormValues();
+    })(), '감정 판정 방식을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-character-volume')?.addEventListener('change', event => deps.runUiTask(deps.savePreference('characterVolume', event.target.value), '인물 주입량 설정을 저장하지 못했습니다.'));
+    deps.document.getElementById('sr-npc-record-limit')?.addEventListener('change', event => deps.runUiTask(deps.savePreference('npcRecordLimit', Number(event.target.value)), 'NPC 주입 개수 설정을 저장하지 못했습니다.'));
+    for (const [id, kind] of [['sr-character-new', 'character'], ['sr-persona-new', 'persona'], ['sr-npc-sheet-new', 'npc']]) deps.document.getElementById(id)?.addEventListener('click', () => deps.showCharacterEditor(kind));
+    deps.document.getElementById('sr-character-lore-options')?.addEventListener('change',()=>{
+        const checked=new Set([...deps.document.querySelectorAll('#sr-character-lore-options input:checked')].map(input=>input.value));
+        deps.editorLore=deps.availableEditorLore.filter(item=>checked.has(deps.loreKey(item)));
+        characterCopyNotice(deps.document,deps.editorLore);
+        deps.initialEditorLoreKeys=checked;
+        deps.document.getElementById('sr-character-lore-count').textContent=`${checked.size}개 엔트리 선택됨`;
+        for(const group of deps.document.querySelectorAll('#sr-character-lore-options .sr-character-lore-book')) {
+            const boxes=[...group.querySelectorAll('input')];
+            group.querySelector('summary').textContent=`${deps.availableEditorLore.find(item=>deps.loreKey(item)===boxes[0]?.value)?.book || ''} · ${boxes.filter(box=>box.checked).length}/${boxes.length}개 선택`;
+        }
+    });
+    deps.document.querySelectorAll('[data-record-kind]').forEach(button=>button.addEventListener('click',()=>{
+        deps.document.getElementById('sr-character-versions').dataset.kind=button.dataset.recordKind;
+        deps.renderCharacterStore();
+        deps.document.getElementById('sr-character-preview').hidden=true;
+    }));
+    deps.document.getElementById('sr-character-versions')?.addEventListener('change',event=>{
+        const input=event.target.closest('[data-npc-affect-id]');
+        if(!input)return;
+        deps.runUiTask((async()=>{
+            const old=deps.characterStore;
+            const next=deps.normalizeCharacterStore(old);
+            const npc=next.npcs.find(item=>item.id===input.dataset.npcAffectId);
+            if(!npc)throw new Error('NPC 등록을 찾지 못했습니다.');
+            npc.trackArousal=input.checked;
+            await deps.saveCharacterStore(deps.stateChatKey(),next);
+            deps.characterStore=next;
+            deps.invalidatePreparedJudgment();
+            await deps.clearInjection();await deps.persistChat();deps.renderAll();
+        })(),'NPC 충동 판독 설정을 저장하지 못했습니다.');
+    });
+    deps.document.getElementById('sr-character-record-close')?.addEventListener('click',()=>{deps.document.getElementById('sr-character-preview').hidden=true;});
+    for(const [tab,panel,other] of [['source','sr-character-preview-source','sr-character-analysis-result'],['record','sr-character-analysis-result','sr-character-preview-source']])deps.document.getElementById(`sr-character-preview-${tab}-tab`)?.addEventListener('click',()=>{
+        deps.document.getElementById(panel).hidden=false;deps.document.getElementById(other).hidden=true;
+        deps.document.getElementById('sr-character-preview-source-tab').classList.toggle('active',tab==='source');
+        deps.document.getElementById('sr-character-preview-record-tab').classList.toggle('active',tab==='record');
+    });
+    deps.document.getElementById('sr-character-editor-cancel')?.addEventListener('click', deps.closeCharacterEditor);
+    deps.document.getElementById('sr-character-lore-refresh')?.addEventListener('click',()=>deps.runUiTask(deps.beginLoreRefresh().catch(error=>{deps.captureCharacterError(error,'lorebook');throw error;}),'연결 로어북을 읽지 못했습니다.'));
+    deps.document.getElementById('sr-character-error-copy')?.addEventListener('click',()=>deps.runUiTask((async()=>{
+        if(!deps.lastCharacterError)return;
+        const value=JSON.stringify(deps.lastCharacterError,null,2);
+        try{await deps.copyText(value);}catch{
+            const preview=deps.document.getElementById('sr-character-error-preview');
+            if(preview){preview.value=value;preview.hidden=false;preview.focus();preview.select();}
+        }
+    })(),'오류 로그를 복사하지 못했습니다.'));
+    deps.dialog.addEventListener('click', (event) => {
+        const view = event.target.closest('[data-character-view-id]');
+        if (view) {
+            deps.showSavedPerson(view.dataset.characterViewKind,view.dataset.characterViewId);
+            return;
+        }
+        const backupButton = event.target.closest('[data-backup-action]');
+        if (!backupButton) return;
+        const action = backupButton.dataset.backupAction;
+        const id = backupButton.dataset.backupId;
+        deps.runUiTask((async () => {
+            if (action === 'restore') {
+                const data = await openBackupRestore({document:deps.document,post:deps.storagePost,getContext:deps.getContext,invalidate:deps.invalidateReasonerJobs},id);
+                if(!data)return;
+                deps.backupList = data.backups || [];
+                try{await deps.hydrateServerState({ migrate: false }); deps.setFormValues(); deps.renderAll();}
+                catch(error){throw Object.assign(new Error('백업은 복원됐지만 화면에서 자료를 다시 불러오지 못했어요. 다시 복원하지 말고 새로고침해 주세요.'),{code:'RESTORE_RELOAD_FAILED',cause:error});}
+                notifySceneReaderToast(deps.window, 'success', '백업을 복원했습니다. 복원 직전 상태도 자동 백업했습니다.', '씬판독기');
+            } else if (action === 'download') {
+                const data = await deps.storagePost('backup/export', { id });const item=deps.backupList.find(item=>item.id===id)||{id};if(data.stream)downloadStoredFile(deps.document,'backup/download',{id},backupFilename(item));else deps.downloadJson(backupFilename(data.snapshot,'json'), data.snapshot);
+                notifySceneReaderToast(deps.window, 'success', '백업 내려받기를 시작했습니다.', '씬판독기');
+            } else if(action==='characters') {
+                await openBackupCharacters({document:deps.document,post:deps.storagePost,notify:message=>notifySceneReaderToast(deps.window,'info',message,'씬판독기')},id);
+            } else if (action === 'delete') {
+                const data = await deps.storagePost('backup/delete', { id }); deps.backupList = data.backups || []; deps.renderBackups();
+                notifySceneReaderToast(deps.window, 'success', '백업을 삭제했습니다.', '씬판독기');
+            }
+        })(), '백업 작업에 실패했습니다.');
+    });
+    deps.document.getElementById('sr-backup-scope')?.addEventListener('change',()=>deps.renderBackups());
+    deps.document.getElementById('sr-backup-create')?.addEventListener('click', () => deps.runUiTask((async () => {
+        await deps.saveServerSettings(); await deps.saveServerChat(); await deps.saveCharacterStore();
+        const data = await deps.storagePost('backup/create',{source:backupSource(deps.getContext())}); deps.backupList = data.backups || []; deps.renderBackups();
+        notifySceneReaderToast(deps.window, 'success', '모든 방의 씬판독기 자료를 전체 백업했습니다.', '씬판독기');
+    })(), '백업을 만들지 못했습니다.'));
+    deps.document.getElementById('sr-backup-import')?.addEventListener('change', (event) => deps.runUiTask((async () => {
+        deps.invalidateReasonerJobs();
+        const file = event.target.files?.[0]; if (!file) return;
+        const data = await importBackupStream(file,deps.storagePost,{source:backupSource(deps.getContext())}); deps.backupList = data.backups || [];
+        await deps.hydrateServerState({ migrate: false }); deps.setFormValues(); deps.renderAll(); event.target.value = '';
+        notifySceneReaderToast(deps.window, 'success', '백업 파일을 가져와 복원했습니다.', '씬판독기');
+    })(), '백업 파일을 가져오지 못했습니다.'));
+}
+return {bindForm};
+}

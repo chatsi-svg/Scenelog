@@ -95,41 +95,49 @@ async function restore(ctx,index) {
     const doc=index.document;
     return index.hasStores ? {...doc,data:{...doc.data,characterStores:Object.fromEntries(stores)}} : doc;
 }
-function registerBacklogStore(router, {safeRoot,storageHandler}) {
-    const route = (name, handler) => router.post('/100log/store/' + name, storageHandler(async (req,res) => {
-        const root = safeRoot(req), folder=path.join(root,'backlog');
-        const characters=path.join(folder,'characters');
-        const files=req.user.directories.files || path.join(req.user.directories.root,'files');
-        const ctx={root,characters,index:path.join(folder,'index.json'),single:path.join(folder,'current.json'),legacy:path.join(files,'100log-data-v1.json')};
-        return res.json(await writer(root,async()=>{
-            await safeDirectory(root,characters);
-            return handler(ctx,req.body || {});
-        }));
-    }));
-    route('read',async ctx=>{
-        const index=await ensureIndex(ctx);
-        return index ? restore(ctx,index) : null;
+function openBacklogStore(root, directories) {
+    const folder = path.join(root, 'backlog');
+    const characters = path.join(folder, 'characters');
+    const files = directories.files || path.join(directories.root, 'files');
+    const ctx = {root, characters, index:path.join(folder,'index.json'), single:path.join(folder,'current.json'), legacy:path.join(files,'100log-data-v1.json')};
+    const locked = action => writer(root, async () => {
+        await safeDirectory(root,characters);
+        return action();
     });
-    route('write',async (ctx,body)=>{
-        const next=valid(body.document), previous=await ensureIndex(ctx);
-        if (previous?.document.revision === next.revision && isDeepStrictEqual(await restore(ctx,previous),next)) return {ok:true};
-        if (body.expected !== (previous?.document.revision ?? null) || next.revision === previous?.document.revision) fail('BACKLOG_CONFLICT',409);
-        await commit(ctx,next);
-        return {ok:true};
-    });
-    route('usage',async ctx=>{
-        const index=await ensureIndex(ctx);
-        const records=index?.document.data.characterIdentityRegistry?.records;
-        const characters=[];
-        for(const {key,file} of index?.characters ?? []) {
-            const id=key.replace(/^uuid:/,'');
-            const count=await bytes(path.join(ctx.characters,file));
-            if(count===null)fail('BACKLOG_MISSING_CHARACTER');
-            characters.push({id:key,name:records?.[id]?.name || key,bytes:count});
-        }
-        const settingsBytes=await bytes(ctx.index) ?? 0;
-        return {characters,settingsBytes,bytes:settingsBytes+characters.reduce((n,row)=>n+row.bytes,0),
-            legacyBytes:(await bytes(ctx.single) ?? 0)+(await bytes(ctx.legacy) ?? 0)};
-    });
+    return {
+        read: () => locked(async () => {
+            const index=await ensureIndex(ctx);
+            return index ? restore(ctx,index) : null;
+        }),
+        write: body => locked(async () => {
+            const next=valid(body.document), previous=await ensureIndex(ctx);
+            if (previous?.document.revision === next.revision && isDeepStrictEqual(await restore(ctx,previous),next)) return {ok:true};
+            if (body.expected !== (previous?.document.revision ?? null) || next.revision === previous?.document.revision) fail('BACKLOG_CONFLICT',409);
+            await commit(ctx,next);
+            return {ok:true};
+        }),
+        usage: () => locked(async () => {
+            const index=await ensureIndex(ctx);
+            const records=index?.document.data.characterIdentityRegistry?.records;
+            const characters=[];
+            for(const {key,file} of index?.characters ?? []) {
+                const id=key.replace(/^uuid:/,'');
+                const count=await bytes(path.join(ctx.characters,file));
+                if(count===null)fail('BACKLOG_MISSING_CHARACTER');
+                characters.push({id:key,name:records?.[id]?.name || key,bytes:count});
+            }
+            const settingsBytes=await bytes(ctx.index) ?? 0;
+            return {characters,settingsBytes,bytes:settingsBytes+characters.reduce((n,row)=>n+row.bytes,0),
+                legacyBytes:(await bytes(ctx.single) ?? 0)+(await bytes(ctx.legacy) ?? 0)};
+        }),
+    };
 }
-module.exports = {registerBacklogStore};
+function registerBacklogStore(router, {safeRoot, storageHandler}) {
+    for (const name of ['read', 'write', 'usage']) {
+        router.post('/100log/store/' + name, storageHandler(async (req, res) => {
+            const store = openBacklogStore(safeRoot(req), req.user.directories);
+            return res.json(await store[name](req.body || {}));
+        }));
+    }
+}
+module.exports = {registerBacklogStore, openBacklogStore};

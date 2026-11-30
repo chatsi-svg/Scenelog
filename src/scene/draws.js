@@ -1,7 +1,7 @@
 import {drawRandom} from './draw-opportunity.js';
 import {normalizeChance} from './opportunity-settings.js';
 import { rollAdvancedEvent, rollAdvancedEntity, advancedChance } from "../world/advanced-library.js";
-import { rollEventProfile, rollNpcProfile, rollVillainProfile } from '../../prompt-library.js';
+import { rollEventProfile, rollNpcProfile, rollVillainProfile } from './profiles.js';
 import { archiveCurrentEvent } from "./state-effects.js";
 import { overrideDecision } from './coordinator.js';
 export function createDraws(resolveWorld) {

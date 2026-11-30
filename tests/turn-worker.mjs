@@ -41,3 +41,42 @@ test('a detached turn is collected after its client leaves; same-room retries do
     assert.equal(steps.filter(x=>x==='save').length,1);
     assert.equal((await readdir(path.join(root,'storage-v2','turns'))).length,1);
 });
+import {writeFile} from 'node:fs/promises';
+import output from '../server-plugin/turn-output.cjs';
+
+test('a stopped server job requires an explicit retry id and can be resumed by a new accepted job',async t=>{
+    const root=await mkdtemp(path.join(tmpdir(),'scenelog-interrupted-'));t.after(()=>rm(root,{recursive:true,force:true}));
+    const {atomic,id}=await import('../server-plugin/storage/paths.cjs').then(module=>module.default);
+    await atomic(root,path.join(root,'storage-v2','turns',id('room')+'.json'),JSON.stringify({jobId:'prior',source:'source',phase:'generating',saved:false}));
+    let generated=0;
+    const w=worker.createTurnWorker({sourceIsCurrent:async()=>true,prepare:async()=>{},generate:async()=>{generated++;},review:async()=>{},saveReply:async()=>{},collect:async()=>{}});
+    assert.equal((await w.status(root,'room')).phase,'interrupted');
+    assert.equal((await w.submit(root,{room:'room',jobId:'prior',source:'source'})).phase,'interrupted');
+    assert.equal(generated,0);
+    await assert.rejects(w.submit(root,{room:'room',jobId:'retry',source:'source'}),{code:'TURN_ROOM_CHANGED'});
+    assert.equal((await w.submit(root,{room:'room',jobId:'retry',source:'source',previousJobId:'prior'})).phase,'accepted');
+    for(let i=0;i<100&&(await w.status(root,'room')).phase!=='completed';i++)await sleep(10);
+    assert.equal((await w.status(root,'room')).phase,'completed');assert.equal(generated,1);
+});
+
+test('room commit keeps prior replies intact and rejects edits made during generation', async t => {
+    const root = await mkdtemp(path.join(tmpdir(), 'scenelog-output-'));
+    t.after(() => rm(root,{recursive:true,force:true}));
+    const header = {chat_metadata:{integrity:'one'}}, user = {name:'User', is_user:true, mes:'Hi'};
+    const assistant = {name:'A', is_user:false, mes:'Hello', swipe_id:0};
+    const encode = rows => rows.map(row => JSON.stringify(row)).join('\n');
+    const file = path.join(root,'chat.jsonl');
+    const save = (rows,file) => writeFile(file,encode(rows));
+    const base = {file, user:'user', character:'A', jobId:'job', signal:new AbortController().signal};
+    for (const kind of ['normal','continue','swipe','regenerate']) {
+        const rows = kind === 'normal' ? [header,user] : [header,user,assistant];
+        const expectedFile = encode(rows);
+        await writeFile(file,expectedFile);
+        const next = {...assistant, mes:'Hello again', swipe_id:kind==='swipe'?1:0};
+        const args = {...base, kind, prefix:1, expectedFile, captured:[header,user,next]};
+        const saved = await output.saveTurnOutput(args,save);
+        assert.equal(JSON.parse(saved.split('\n').at(-1)).extra.sceneLogTurnId, 'job');
+        assert.equal(next.extra, undefined);
+        await assert.rejects(output.saveTurnOutput(args,save), {code:'TURN_SOURCE_CHANGED'});
+    }
+});

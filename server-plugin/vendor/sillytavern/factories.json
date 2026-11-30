@@ -1,0 +1,387 @@
+[
+  {
+    "factory": "createCoreRuntime",
+    "file": "core.js",
+    "roots": [
+      "getCharacterCardFieldsLazy",
+      "getCharacterCardFields",
+      "getGeneratingModel",
+      "parseMesExamples",
+      "substituteParams",
+      "substituteParamsExtended",
+      "baseChatReplace",
+      "createLazyFields",
+      "cleanUpMessage",
+      "extractMessageFromData",
+      "getExtensionPrompt",
+      "getExtensionPromptByName",
+      "setExtensionPrompt",
+      "getExtensionPromptMaxDepth",
+      "getExtensionPromptRoleByName",
+      "getMediaDisplay",
+      "getMediaIndex",
+      "getGenerateUrl",
+      "getStoppingStrings",
+      "depth_prompt_depth_default",
+      "depth_prompt_role_default",
+      "extension_prompt_types",
+      "extension_prompt_roles",
+      "MAX_INJECTION_DEPTH",
+      "talkativeness_default",
+      "getMaxContextTokens",
+      "getMaxResponseTokens",
+      "getMaxPromptTokens",
+      "extractJsonFromData",
+      "addPersonaDescriptionExtensionPrompt",
+      "saveReply",
+      "ensureSwipes",
+      "getGeneratingApi",
+      "saveImageToMessage",
+      "extractTitleFromData",
+      "extractImagesFromData",
+      "extractMultiSwipes",
+      "generateRaw",
+      "generateRawData",
+      "createRawPrompt",
+      "formatMessageHistoryItem",
+      "addChatsPreamble",
+      "addChatsSeparator",
+      "doChatInject",
+      "getBiasStrings",
+      "sendMessageAsUser",
+      "removeMacros",
+      "shouldAutoContinue"
+    ]
+  },
+  {
+    "factory": "createUtilityRuntime",
+    "file": "utils.js",
+    "roots": [
+      "getStringHash",
+      "isFalseBoolean",
+      "isTrueBoolean",
+      "timestampToMoment",
+      "convertValueType",
+      "escapeRegex",
+      "isDigitsOnly",
+      "uuidv4",
+      "clamp",
+      "stringFormat",
+      "onlyUnique",
+      "trimToEndSentence",
+      "trimSpaces",
+      "regexFromString",
+      "arraysEqual",
+      "isObject",
+      "delay",
+      "debounce",
+      "getCharaFilename",
+      "shuffle",
+      "extractAllWords",
+      "saveBase64AsFile",
+      "shiftUpByOne",
+      "shiftDownByOne",
+      "calculateThumbnailSize"
+    ]
+  },
+  {
+    "factory": "createStoryRuntime",
+    "file": "story-string.js",
+    "roots": [
+      "renderStoryString",
+      "getCustomStoppingStrings",
+      "collapseNewlines",
+      "fixMarkdown",
+      "flushEphemeralStoppingStrings",
+      "generatedTextFiltered"
+    ]
+  },
+  {
+    "factory": "createPersonaRuntime",
+    "file": "personas.js",
+    "roots": [
+      "persona_description_positions"
+    ]
+  },
+  {
+    "factory": "createVariableRuntime",
+    "file": "variables.js",
+    "roots": [
+      "getVariableMacros",
+      "getLocalVariable",
+      "setLocalVariable",
+      "addLocalVariable",
+      "incrementLocalVariable",
+      "decrementLocalVariable",
+      "existsLocalVariable",
+      "deleteLocalVariable",
+      "getGlobalVariable",
+      "setGlobalVariable",
+      "addGlobalVariable",
+      "incrementGlobalVariable",
+      "decrementGlobalVariable",
+      "existsGlobalVariable",
+      "deleteGlobalVariable"
+    ]
+  },
+  {
+    "factory": "createInstructRuntime",
+    "file": "instruct.js",
+    "roots": [
+      "getInstructMacros",
+      "formatInstructModeExamples",
+      "formatInstructModeChat",
+      "formatInstructModePrompt",
+      "formatInstructModeStoryString",
+      "getInstructStoppingSequences",
+      "force_output_sequence"
+    ]
+  },
+  {
+    "factory": "createReasoningRuntime",
+    "file": "reasoning.js",
+    "roots": [
+      "PromptReasoning",
+      "extractReasoningFromData",
+      "parseReasoningFromString",
+      "removeReasoningFromString",
+      "parseReasoningInSwipes",
+      "extractReasoningSignatureFromData"
+    ]
+  },
+  {
+    "factory": "createAttachmentRuntime",
+    "file": "attachments.js",
+    "roots": [
+      "appendFileContent"
+    ]
+  },
+  {
+    "factory": "createGroupRuntime",
+    "file": "groups.js",
+    "roots": [
+      "getGroupNames",
+      "getGroupCharacterCardsLazy",
+      "getGroupDepthPrompts",
+      "activateListOrder",
+      "activatePooledOrder",
+      "activateNaturalOrder",
+      "activateSwipe",
+      "group_activation_strategy",
+      "group_generation_mode"
+    ]
+  },
+  {
+    "factory": "createRegexRuntime",
+    "file": "regex.js",
+    "roots": [
+      "getRegexedString",
+      "regex_placement"
+    ]
+  },
+  {
+    "factory": "createAuthorNoteRuntime",
+    "file": "authors-note.js",
+    "roots": [
+      "setFloatingPrompt",
+      "shouldWIAddPrompt",
+      "metadata_keys",
+      "MODULE_NAME"
+    ]
+  },
+  {
+    "factory": "createAPIMapRuntime",
+    "file": "api-map.js",
+    "roots": [
+      "CONNECT_API_MAP",
+      "setupConnectAPIMap"
+    ]
+  },
+  {
+    "factory": "createSystemMessageRuntime",
+    "file": "system-messages.js",
+    "roots": [
+      "system_message_types"
+    ]
+  },
+  {
+    "factory": "createConstantsRuntime",
+    "file": "constants.js",
+    "roots": [
+      "inject_ids",
+      "MEDIA_DISPLAY",
+      "MEDIA_TYPE",
+      "MEDIA_SOURCE",
+      "IGNORE_SYMBOL",
+      "debounce_timeout"
+    ]
+  },
+  {
+    "factory": "createTimestampRuntime",
+    "file": "timestamp.js",
+    "roots": [
+      "getMessageTimeStamp"
+    ]
+  },
+  {
+    "factory": "createStatsRuntime",
+    "file": "stats.js",
+    "roots": [
+      "statMesProcess"
+    ]
+  },
+  {
+    "factory": "createStreamRuntime",
+    "file": "sse-stream.js",
+    "roots": [
+      "EventSourceStream",
+      "getEventSourceStream"
+    ]
+  },
+  {
+    "factory": "createConnectionRuntime",
+    "file": "connection-request.js",
+    "roots": [
+      "ConnectionManagerRequestService"
+    ]
+  },
+  {
+    "factory": "createCustomRequestRuntime",
+    "file": "custom-request.js",
+    "roots": [
+      "ChatCompletionService",
+      "TextCompletionService"
+    ]
+  },
+  {
+    "factory": "createWorldInfoRuntime",
+    "file": "world-info.js",
+    "roots": [
+      "getWorldInfoPrompt",
+      "loadWorldInfo",
+      "world_info",
+      "wi_anchor_position"
+    ]
+  },
+  {
+    "factory": "createTextgenRuntime",
+    "file": "textgen-settings.js",
+    "roots": [
+      "createTextGenGenerationData",
+      "getTextGenGenerationData",
+      "generateTextGenWithStreaming",
+      "getTextGenServer",
+      "getTextGenModel",
+      "setting_names",
+      "textgen_types",
+      "textgenerationwebui_banned_in_macros"
+    ]
+  },
+  {
+    "factory": "createTokenizerRuntime",
+    "file": "tokenizers.js",
+    "roots": [
+      "getTokenCountAsync",
+      "countTokensOpenAIAsync",
+      "getTokenizerModel",
+      "getTokenizerBestMatch",
+      "getTextTokens",
+      "tokenizers",
+      "TEXTGEN_TOKENIZERS",
+      "ENCODE_TOKENIZERS"
+    ]
+  },
+  {
+    "factory": "createLegacyMacroRuntime",
+    "file": "legacy-macros.js",
+    "roots": [
+      "evaluateMacros",
+      "MacrosParser"
+    ]
+  },
+  {
+    "factory": "createTagRuntime",
+    "file": "tags.js",
+    "roots": [
+      "getTagKeyForEntity"
+    ]
+  },
+  {
+    "factory": "createLogitBiasRuntime",
+    "file": "logit-bias.js",
+    "roots": [
+      "getLogitBiasListResult"
+    ]
+  },
+  {
+    "factory": "createTextgenModelRuntime",
+    "file": "textgen-models.js",
+    "roots": [
+      "getCurrentDreamGenModelTokenizer",
+      "getCurrentOpenRouterModelTokenizer"
+    ]
+  },
+  {
+    "factory": "createSecretMetadataRuntime",
+    "file": "secret-types.js",
+    "roots": [
+      "SECRET_KEYS"
+    ]
+  },
+  {
+    "factory": "createKoboldRuntime",
+    "file": "kobold.js",
+    "roots": [
+      "getKoboldGenerationData",
+      "generateKoboldWithStreaming"
+    ]
+  },
+  {
+    "factory": "createNovelRuntime",
+    "file": "novel.js",
+    "roots": [
+      "getNovelGenerationData",
+      "generateNovelWithStreaming",
+      "adjustNovelInstructionPrompt",
+      "getKayraMaxContextTokens"
+    ]
+  },
+  {
+    "factory": "createCFGRuntime",
+    "file": "cfg.js",
+    "roots": [
+      "getGuidanceScale",
+      "getCfgPrompt"
+    ]
+  },
+  {
+    "factory": "createHordeRuntime",
+    "file": "horde.js",
+    "roots": [
+      "generateHorde",
+      "adjustHordeGenerationParams",
+      "getModels"
+    ]
+  },
+  {
+    "factory": "createPromptEngine",
+    "file": "openai.js",
+    "roots": [
+      "prepareOpenAIMessages",
+      "createGenerationParameters",
+      "setOpenAIMessages",
+      "setOpenAIMessageExamples",
+      "parseExampleIntoIndividual",
+      "getChatCompletionModel",
+      "getStreamingReply",
+      "tryParseStreamingError",
+      "sendOpenAIRequest",
+      "chat_completion_sources",
+      "character_names_behavior",
+      "settingsToUpdate",
+      "custom_prompt_post_processing_types",
+      "oai_settings",
+      "promptManager"
+    ]
+  }
+]
