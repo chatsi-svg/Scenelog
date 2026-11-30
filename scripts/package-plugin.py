@@ -10,6 +10,19 @@ verify_runtime = "--check-runtime" in sys.argv
 root = Path(__file__).resolve().parents[1]
 plugin = root / 'server-plugin'
 package = json.loads((plugin / 'package.json').read_text(encoding='utf-8'))
+# Browser releases retain the existing storage/connection plugin unchanged.
+provenance = json.loads((root / 'scripts/provenance.json').read_text(encoding='utf-8'))
+if provenance.get('extensionExecution') == 'browser':
+    for relative, expected in provenance['sharedPluginFiles'].items():
+        assert hashlib.sha256((root / relative).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected, relative
+    with zipfile.ZipFile(root / f"downloads/scenelog-server-plugin-v{package['version']}.zip") as archive:
+        assert archive.testzip() is None
+        for relative in provenance['sharedPluginFiles']:
+            file = root / relative
+            assert archive.read('scene-reader-jev/' + file.relative_to(plugin).as_posix()) == file.read_bytes().replace(b'\r\n', b'\n'), relative
+    print(f"Verified unchanged storage/connection plugin {package['version']}")
+    sys.exit(0)
+
 # Package the same pure decision and memory rules used by the extension and headless runner.
 import re
 runtime = plugin / 'runtime'

@@ -271,11 +271,6 @@ async function analyzeAndSaveCharacter() {
     const { name, source } = characterForm();
     if (JSON.stringify(deps.editorLore) !== JSON.stringify(original.selectedLore || [])) throw new Error('수정한 로어북 선택을 먼저 저장하세요.');
     if (source !== original.source || name !== original.name || characterForm().sourceVisibleToMain !== original.sourceVisibleToMain || characterForm().aliases.join('|') !== (original.aliases || []).join('|') || (kind === 'npc' && characterForm().npcRole !== (original.npcRole || (original.antagonist ? 'villain' : 'mixed')))) throw new Error('수정한 시트를 먼저 저장하세요.');
-    if(globalThis.SceneLogServerExecution?.enabled) {
-        await globalThis.SceneLogServerExecution.action('scene.compileCharacter',{kind,id:targetId,expectedHash:originalHash});
-        if(chatKey===deps.stateChatKey())closeCharacterEditor();
-        return;
-    }
     taskStatus('연결 모델이 인물 시트를 해석하고 있습니다…');
     deps.updateActivity(`${name} 인물 시트 해석 중…`, { owner: activityOwner });
     await deps.loadReasonerProfiles(); job.assert();

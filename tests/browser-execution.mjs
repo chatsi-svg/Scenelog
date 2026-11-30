@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {installGenerationInterceptor} from '../src/adapters/generation-interceptor.js';
+import {applyCollectedMemory} from '../src/vendor/100log/collection-result.js';
+import stages from '../server-plugin/execution.cjs';
+
+test('non-execution updates remain identical to the 1.1.9 source',async()=>{
+    const manifest=JSON.parse(await readFile(new URL('./fixtures/browser-restore-preserved.json',import.meta.url),'utf8'));
+    for(const [file,hash] of Object.entries(manifest.files)){
+        const bytes=await readFile(new URL('../'+file,import.meta.url),'utf8');
+        assert.equal(createHash('sha256').update(bytes.replaceAll('\r\n','\n')).digest('hex'),hash,file);
+    }
+});
+
+test('the browser entry point cannot load server execution or headless UI adapters',async()=>{
+    const visited=new Set(),root=new URL('../',import.meta.url);
+    async function visit(url){
+        url=new URL(url.href.split('?')[0]);
+        if(!url.href.startsWith(root.href))return;
+        if(visited.has(url.href))return;
+        visited.add(url.href);
+        const file=url.href.slice(root.href.length);
+        assert.ok(!/(?:^src\/native\/|^src\/adapters\/server-|^src\/shared\/plugin-stage\.js|^src\/ui\/server-(?:check|progress)\.js)/.test(file),file);
+        const source=await readFile(url,'utf8');
+        assert.ok(!source.includes('SceneLogServerExecution'),file);
+        for(const match of source.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.[^'"]+\.js(?:\?[^'"]*)?)['"]/g))await visit(new URL(match[1],url));
+    }
+    await visit(new URL('index.js',root));
+    assert.ok(visited.has(new URL('src/app/bootstrap.js',root).href));
+    assert.ok(visited.has(new URL('src/vendor/100log/index.js',root).href));
+});
+
+test('the native ST generation is not aborted and existing scene/backlog ordering is preserved',async()=>{
+    const host={},calls=[];
+    installGenerationInterceptor({window:host,ready:async()=>calls.push('ready'),
+        prepareFallback:async type=>{calls.push(type);return 'prepared';},
+        integrateBacklog:()=>async memory=>calls.push(['memory',memory]),
+        serverTurns:{handoff(){assert.fail('Server handoff must not run');}}});
+    const abort=()=>assert.fail('Browser generation must continue through ST');
+    assert.equal(await host.SceneReaderHubBeforeGenerate([],100,abort,'swipe'),'prepared');
+    assert.deepEqual(calls,['ready','swipe',['memory','']]);
+    calls.length=0;
+    await host.SceneReaderHubBeforeGenerate([],100,abort,'quiet');
+    assert.deepEqual(calls,['ready','quiet']);
+});
+
+test('local collection retains current parsing/results and does not mutate the live store before validation',async()=>{
+    const text='Dana promises to visit the library on Friday.';
+    const rows=[{id:3,text,signature:'fixture'}];
+    const input={raw:JSON.stringify({operations:[{action:'add',kind:'commitment',progress:'planned',text,sourceId:3,evidence:text,evidenceType:'explicit_statement',confidence:1,knowledge:{},reason:'Direct statement.'}]}),rows,contextRows:rows,sourceChatId:'fixture',facts:[],nameAliases:{},rejectedMemories:[],autoEvict:false,memoryLimit:100};
+    const before=structuredClone(input);
+    const local=applyCollectedMemory(input);
+    const expected=await stages.executeStage('backlog-memory',structuredClone(input));
+    // Both existing parsers assign new IDs and timestamps independently.
+    const normalize=result=>JSON.stringify(result, (key,value)=>['id','createdAt','updatedAt'].includes(key)?undefined:value);
+    assert.equal(normalize(local),normalize(expected));
+    assert.deepEqual(input,before);
+});

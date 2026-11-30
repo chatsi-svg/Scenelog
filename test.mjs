@@ -30,7 +30,7 @@ const manifest = JSON.parse(await readFile(new URL('./manifest.json', import.met
 const pkg = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
 const pluginPkg = JSON.parse(await readFile(new URL('./server-plugin/package.json', import.meta.url), 'utf8'));
 async function sourceFiles(dir){const result=[];for(const e of await readdir(new URL(dir+'/',import.meta.url),{withFileTypes:true})){const file=dir+'/'+e.name;if(e.isDirectory())result.push(...await sourceFiles(file));else if(file.endsWith('.js'))result.push(file);}return result;}
-const source=(await Promise.all((await sourceFiles('src')).filter(file => !file.startsWith('src/vendor/100log/')).map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n').replaceAll('deps.','').replaceAll('frame.','').replaceAll('runtime.','');
+const source=(await Promise.all((await sourceFiles('src')).filter(file => !file.startsWith('src/vendor/100log/') && file!=='src/ui/server-check.js').map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n').replaceAll('deps.','').replaceAll('frame.','').replaceAll('runtime.','');
 const library=(await Promise.all(['src/decision/settings.js','src/decision/questions.js','src/injection/assemble.js','src/injection/paused.js','src/scene/profiles.js'].map(file=>readFile(new URL(file,import.meta.url),'utf8')))).join('\n');
 const characterLibrarySource=await readFile(new URL('./src/character/index.js',import.meta.url),'utf8');
 const decisionEngineSource=await readFile(new URL('./src/decision/policy.js',import.meta.url),'utf8');
@@ -41,7 +41,7 @@ const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
 await access(new URL(`./${manifest.js}`, import.meta.url));
 
 assert.equal(manifest.display_name, '씬로그');
-assert.equal(manifest.version, '1.1.9');
+assert.equal(manifest.version, '1.2.0');
 assert.equal(manifest.version,HUB_VERSION,'manifest and runtime diagnostics identify the same release');
 assert.equal(pkg.version, manifest.version);
 assert.match(decisionEngineSource, /optionalProbability\(answer\?\.confidence\)/);
@@ -52,7 +52,7 @@ assert.match(library, /If a new-event route fails, an existing event, relationsh
 assert.match(library, /A registered person being active does not prohibit another suitable NPC from entering/);
 assert.equal(pkg.main, 'index.js');
 assert.equal(pluginPkg.main, 'index.cjs');
-assert.equal(pluginPkg.version, manifest.version);
+assert.equal(pluginPkg.version, '1.1.9', 'browser execution retains the existing storage plugin');
 assert.match(source, /GENERATION_AFTER_COMMANDS/);
 assert.match(source, /extensionsMenu/);
 assert.match(source, /id = 'scene-reader-quick-button'/);

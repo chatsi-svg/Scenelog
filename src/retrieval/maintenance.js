@@ -18,8 +18,6 @@ export function createEmbeddingMaintenance(deps) {
     const revision = () => JSON.stringify([deps.vectorRetrieval.config(), banks().map(bank=>bank.pagedBank ? {kind:bank.kind,bankId:bank.bankId,paged:bank.pagedBank.pagedRecords,analysisId:bank.pagedBank.analysisId} : bank)]);
     const isBusy = () => Boolean(active?.valid());
     async function rebuild({forceRebuild=false,entryIds=null,background=false} = {}) {
-        if(globalThis.SceneLogServerExecution?.enabled)
-            return globalThis.SceneLogServerExecution.action('scene.embeddings',{forceRebuild,entryIds,background});
         if (active) throw new Error('임베딩 생성이 진행 중입니다. 완료 후 다시 시도하세요.');
         if (deps.chatReadyKey !== deps.stateChatKey()) throw new Error('현재 채팅의 저장 정보를 먼저 불러와 주세요.');
         const targets = structuredClone(banks().filter(bank=>!entryIds||entryIds.includes(bank.entryId)));

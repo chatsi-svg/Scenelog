@@ -64,12 +64,13 @@ test('finished scene and backlog toasts use the original dismissal timer exactly
     progress(done);assert.equal(activityToasts.size,0);assert.deepEqual(removed,['scene','backlog']);
 });
 
-test('connection button is between the existing status and embedding buttons, outside shared settings',async()=>{
+test('browser execution retains the existing status/embedding controls without a server execution button',async()=>{
     const template=await readFile(new URL('../src/ui/dialog-template.js',import.meta.url),'utf8');
-    const status=template.indexOf('id="sr-current-status"'),check=template.indexOf('id="sr-server-check"'),embedding=template.indexOf('id="sr-embedding-rebuild"');
-    assert.ok(status<check&&check<embedding);assert.equal(template.match(/id="sr-server-check"/g).length,1);
-    assert.ok(check<template.indexOf('id="sr-settings-shared"'));
+    assert.ok(template.includes('id="sr-current-status"'));
+    assert.ok(template.includes('id="sr-embedding-rebuild"'));
+    assert.ok(!template.includes('id="sr-server-check"'));
 });
+
 test('server checking prevents duplicate clicks and reports its own result without starting a generation',async()=>{
     let click,release,calls=0;const notifications=[];
     const button={innerHTML:'<span>서버<br>확인</span>',dataset:{},setAttribute(){},removeAttribute(){},addEventListener(_name,fn){click=fn;}};

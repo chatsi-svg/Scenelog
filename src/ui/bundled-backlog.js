@@ -28,19 +28,4 @@ export async function runBundledBacklog(...args) {
     if (module) return module.beforeGenerate(...args);
 }
 
-export async function flushBacklogStorage(){await (await engine)?.flushPendingStorage?.();}
-
-export async function settleBundledBacklog() {
-    const module=await engine;
-    if(module) await module.settleServerTurn();
-}
-
-export const backlogTurnEnabled=()=>Boolean(loaded?.serverTurnEnabled());
-export async function refreshBundledBacklog(){await (await engine)?.refreshAfterServerTurn?.();}
-
-export function registerBacklogRuntime(runtime) {
-    if (engine || !runtime || typeof runtime.beforeGenerate !== 'function' || typeof runtime.settleServerTurn !== 'function')
-        throw new Error('100LOG runtime cannot be registered.');
-    loaded = runtime;
-    engine = Promise.resolve(runtime);
-}
+export const backlogTurnEnabled=()=>Boolean(loaded?.browserTurnEnabled());

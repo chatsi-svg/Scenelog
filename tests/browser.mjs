@@ -89,7 +89,9 @@ new MutationObserver(()=>{for(const node of document.querySelectorAll('#scene-re
 window.eventSource={on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},removeListener(name,fn){listeners.set(name,(listeners.get(name)||[]).filter(item=>item!==fn))},makeLast(name,fn){this.removeListener(name,fn);this.on(name,fn)}};
 Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY',MESSAGE_RECEIVED:'MESSAGE_RECEIVED'}});
 </script><script type="module" src="${prefix}index.js"></script></html>`;
+const retiredRequests=[];
 const server=http.createServer(async(req,res)=>{try{
+    if(/^\/api\/plugins\/scene-reader-jev\/(turn|execute)\//.test(req.url)){retiredRequests.push(req.url);res.statusCode=500;res.end('{}');return;}
     if(req.url==='/api/plugins/scene-reader-jev/100log/store/read'){res.end(JSON.stringify(backlogFile??null));return;}
     if(req.url==='/api/plugins/scene-reader-jev/100log/store/write'){let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);if(body.expected!==(backlogFile?.revision??null)){res.statusCode=409;}else{backlogFile=body.document;}res.end('{}');return;}
     if(req.url==='/favicon.ico'){res.statusCode=204;res.end();return;}
@@ -161,15 +163,11 @@ try{
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
-    // This fixture drives the original browser lifecycle. The native HTTP suite drives server ownership.
-    const useBrowserHooks=()=>{Object.assign(window.SceneLogServerExecution,{handles:()=>false,handoff:async()=>false});};
-    await page.evaluate(useBrowserHooks);
-    await page.addInitScript(()=>{let owner;Object.defineProperty(window,'SceneLogServerExecution',{
-        configurable:true,get:()=>owner,set:value=>{owner=value;Object.assign(owner,{handles:()=>false,handoff:async()=>false});},
-    });});
+    assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
     if(process.env.SR_BROWSER_CASE==='ui-spacing'){
         await checkUiSpacing(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     } else if(process.env.SR_BROWSER_CASE==='bundled'){
         await page.evaluate(()=>mock.emit('APP_READY'));
         await page.locator('#scene-reader-quick-button').click();
@@ -185,6 +183,7 @@ try{
         await page.locator('#sr-workspace-backlog').click();
         assert.ok(await page.locator('#hundredlog-facts').isVisible());
         assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
         await page.evaluate(async url=>{
             const {connectBacklogStory}=await import(url);
             const choice={operationId:'test-link',sourceRoom:'previous-room',targetRoom:ctx.chatId,mode:'continue'};
@@ -240,10 +239,12 @@ try{
     } else if(process.env.SR_BROWSER_CASE==='workspace'){
         await checkWorkspaceTabs(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     }
     else if(process.env.SR_BROWSER_CASE==='settings'){
         await checkSettingsTabs(page,store,setViewportSize,root);
         assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     }
     else if(process.env.SR_BROWSER_CASE==='developer'){
         await page.locator('#scene-reader-quick-button').click();
@@ -296,6 +297,7 @@ try{
         assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false);
         assert.equal(await page.locator('#sr-backlog-diagnostics-panel').isVisible(),false);
         assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
         console.log('Developer diagnostics browser checks passed.');
     }
     else if(process.env.SR_BROWSER_CASE==='preset-entry'){await page.locator('#scene-reader-quick-button').click();await checkPresetSlots(page,store,requests);assert.deepEqual(errors,[]);}
@@ -1202,7 +1204,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.ok(receipt.promptHash&&receipt.promptChars>0,'evidence retains counts and hash without prompt text');
     assert.equal('prompt' in receipt,false);
     assert.ok(await page.locator('#sr-hub-run-trace').textContent());
-    assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>mock.errors),[]);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');assert.deepEqual(await page.evaluate(()=>mock.errors),[]);
     const requestAudit=await page.evaluate(async()=>{
         await mock.emit('GENERATION_STARTED','normal',{},false);
         const messages=[{role:'system',content:mock.promptManager.getPromptOrderForCharacter().filter(r=>r.enabled).map(r=>mock.presetSettings.prompts.find(p=>p.identifier===r.identifier)).filter(Boolean).map(p=>mock.promptManager.preparePrompt(p).content).join('\n')},...Object.values(mock.prompts).filter(Boolean).map(content=>({role:'system',content:mock.promptManager.preparePrompt({content}).content}))];
@@ -1224,6 +1227,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(requestAudit.included.scene,'confirmed');assert.equal(requestAudit.included.phase,'request');
     assert.equal(requestAudit.missing.scene,'unconfirmed');assert.match(requestAudit.lastToast,/확인하지 못/);
     assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     await checkPresetSlots(page,store,requests);
     await checkCompilerCopies(page,requests,store);
     await checkBundlesAndProviders(page,store,requests,root,setViewportSize);
@@ -1236,6 +1240,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await checkWorldAgency(page,store,requests,setViewportSize,root);
     await checkCurrentStatus(page,requests,setViewportSize,root);
     assert.deepEqual(errors,[]);
+    assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     await checkRoomBackups(page,setViewportSize);
     await checkCommonPreferences(page,store,requests);
     for(const id of ['sr-analysis-now','sr-evolution-results','sr-continuity-interval','sr-history-now','sr-change-dialog'])assert.equal(await page.locator('#'+id).count(),0,'removed collection UI');

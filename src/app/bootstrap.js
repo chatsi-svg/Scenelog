@@ -1,8 +1,4 @@
-import {createServerTurns} from '../adapters/server-turn.js';
-import {createServerProgress} from '../ui/server-progress.js';
-import {compileStoredCharacter} from '../character/compile-entry.js';
-import {saveWorldOnServer} from '../world/save.js';
-import {backlogTurnEnabled,registerBacklogRuntime,settleBundledBacklog,flushBacklogStorage,refreshBundledBacklog} from '../ui/bundled-backlog.js';
+import {backlogTurnEnabled} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -22,7 +18,6 @@ import {createJobControl} from '../lifecycle/job-control.js';
 import {createStorageIdentity} from '../storage/identity.js';
 import {createOwnerStorage} from '../storage/owner.js';
 import {createActivity} from '../ui/activity.js';
-import {createServerSettingsSync} from '../adapters/server-settings.js';
 import {createOwnerUi} from '../ui/owner.js';
 import {createVaultLauncher} from '../ui/vault-launcher.js';
 import {createSharedStorageUi} from '../ui/shared-storage.js';
@@ -53,7 +48,9 @@ import {MASCOT_ICON_URL} from '../ui/mascot.js';
 import {MEMORY_REFERENCE_ENABLED} from "../context/memory.js";
 import {createRepository} from '../storage/repository.js';
 import {createOutputLifecycle} from '../app/output-lifecycle.js';
-import {runPluginStage} from '../shared/plugin-stage.js';
+import {classifyAnswers} from '../decision/classify.js';
+import {buildInjection} from '../injection/assemble.js';
+import {buildPausedInjection} from '../injection/paused.js';
 import {createSceneExecution} from '../scene/execution.js';
 import {createUiController} from '../ui/controller.js';
 import {migrateKnowledge, continuityView, assignContinuity} from "../continuity/state-adapter.js";
@@ -91,14 +88,6 @@ import {PHYSICAL_PACES, normalizePhysicalPace} from "../character/sexual-conduct
 import {StaleRunError} from "../lifecycle/jobs.js";
 import {messageSnapshot, firstChangedMessage, attachSelectedOutput} from "../context/message-identity.js";
 
-let nativeHost = null;
-async function runSceneStage(stage,input,signal) {
-    if(!nativeHost?.executeStage)return runPluginStage(stage,input,getRequestHeaders(),signal);
-    signal?.throwIfAborted();
-    const result=await nativeHost.executeStage(stage,input);
-    signal?.throwIfAborted();
-    return result;
-}
 const runtime = createRuntimeState(() => stateChatKey());
 let analysis;
 let visibility;
@@ -313,7 +302,6 @@ let {optionsHtml, createDialog, createWandEntry, createExtensionSettings, openSc
 });
 
 let {cachedJudgmentMatches, onLorebookUpdated, onBeforeGeneration, onChatChanged,prepareFallback} = createGenerationLifecycle({
-    serverExecutionActive:()=>!nativeHost && serverTurns.enabled,
     get analysis() { return analysis; },
     checkVisibility:()=>visibility?.check(),
     isStorageBusy:()=>sharedStorage.isBusy(),
@@ -386,7 +374,7 @@ const placement=createInjectionPlacement({host:presetEntries,getSettings:()=>run
 });
 const presetRequest=createPresetRequest({
     getPreset:presetEntries.read,
-    loadHost:()=>nativeHost ? Promise.resolve(nativeHost.openai) : import('/scripts/openai.js'),
+    loadHost:()=>import('/scripts/openai.js'),
     window,getContext,getCycle:()=>runtime.activeGenerationCycle,getChatKey:()=>stateChatKey(),isEnabled:()=>runtime.settings?.enabled,
     report:(...args)=>hub.report(...args),verifyRequest:promptObserver.verifyRequest,
     isCharacterMacroEnabled:()=>placement.read().characterMacroEnabled,
@@ -400,7 +388,6 @@ const seasonalDate=createSeasonalDate({
     save:formats=>saveGlobal('seasonalDateFormats',formats),report:(...args)=>noteDiagnostic(...args),
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
-const applyServerSettings=createServerSettingsSync();
 async function refreshSceneResults(applyJudgment=false){
     const key=stateChatKey();
     if(!await hydrateServerState()){if(key===stateChatKey())throw new Error('판독 결과를 읽지 못했어요.');return;}
@@ -408,27 +395,8 @@ async function refreshSceneResults(applyJudgment=false){
     if(applyJudgment && record()?.lastJudgment)await applyStoredInjection({exactSnapshot:true});
     if(key===stateChatKey())renderAll();
 }
-const serverTurns=createServerTurns({context:getContext,enabled:()=>!nativeHost&&Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
-    executionState:()=>({debugInjectionArmed:runtime.debugInjectionArmed}),
-    accepted:kind=>{if(kind!=='action')runtime.debugInjectionArmed=false;},
-    judgeBusy:value=>setBusy(value),
-    refreshJudgment:()=>refreshSceneResults(true),
-    syncSettings:state=>applyServerSettings(getContext(),state),
-    progress:createServerProgress({status:text=>updateStatus(text),activity:(text,options)=>updateActivity(text,options),startActivity:(text,options)=>showActivity(text,options),
-        clearActivity:owner=>{const item=runtime.activityToasts.get(owner);if(item){clearTimeout(item.timer);item.toast?.remove?.();runtime.activityToasts.delete(owner);}},
-        toast:(level,message,title,options)=>notifySceneReaderToast(window,level,message,title,options)}),
-    reportError:error=>noteDiagnostic('server_progress',{module:'src/adapters/server-turn.js',status:'failed',errorKind:error.code||error.name||'SERVER_PROGRESS_FAILED',message:String(error.message).slice(0,240)}),
-    flush:async()=>{await flushBacklogStorage();await runtime.queueWrite.settle();},
-    refresh:()=>Promise.all([refreshSceneResults(),refreshBundledBacklog()]),
-    notice:text=>notifySceneReaderToast(window,'info',text,'씬로그')});
-const collectCurrentEmotionLocally=collectCurrentEmotion;
-collectCurrentEmotion=(...args)=>!nativeHost&&serverTurns.enabled?serverTurns.action('scene.emotion'):collectCurrentEmotionLocally(...args);
 let {init} = createStartup({
-    get nativeHost(){return nativeHost;},
-    initExecution:async()=>{if(!nativeHost){globalThis.SceneLogServerExecution=serverTurns;await serverTurns.check();}},
-    serverExecutionActive:()=>!nativeHost && serverTurns.enabled,
-    serverSourceChanged:(event,index)=>serverTurns.sourceChanged(event,index),
-    loadWorldInfo:()=>nativeHost ? Promise.resolve(nativeHost.worldInfo) : import('/scripts/world-info.js'),
+    loadWorldInfo:()=>import('/scripts/world-info.js'),
     get analysis() { return analysis; },
     initVisibility:()=>{void visibility.check({notify:false});visibilityAdapter.init();seasonalDate.init(eventSource,event_types);},
     get hub() { return hub; },
@@ -438,7 +406,7 @@ let {init} = createStartup({
     resetPresetRequest:presetRequest.reset,
     finishPresetRequest:presetRequest.finish,
     clearTransmissionPreview:presetRequest.preview.clear,
-    observeGenerationStart:(...args)=>{if(!nativeHost)serverTurns.observeStart(...args);presetRequest.start(...args);promptObserver.start(...args);},
+    observeGenerationStart:(...args)=>{presetRequest.start(...args);promptObserver.start(...args);},
     observeFinalPrompt:(...args)=>{presetRequest.observeAssembly(...args);return promptObserver.observe(...args);},
     observeBackendRequest:data=>presetRequest.observeRequest(data)?promptObserver.inspectPrepared(data):promptObserver.observeRequest(data),
     get DEFAULTS() { return DEFAULTS; },
@@ -468,7 +436,7 @@ let {init} = createStartup({
     get macroAvailable() { return runtime.macroAvailable; }, set macroAvailable(value) { runtime.macroAvailable = value; },
     get noteDiagnostic() { return noteDiagnostic; },
     get onAssistantOutputChanged() { return onAssistantOutputChanged; },
-    get onBeforeGeneration() { return (...args)=>serverTurns.handles(...args) ? undefined : onBeforeGeneration(...args); },
+    get onBeforeGeneration() { return (...args)=>onBeforeGeneration(...args); },
     get onCharacterMessageReceived() { return onCharacterMessageReceived; },
     get onChatChanged() { return onChatChanged; },
     get onLorebookUpdated() { return onLorebookUpdated; },
@@ -770,7 +738,7 @@ let {onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAss
 });
 
 let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
-    classifyAnswers: (input, signal) => runSceneStage('scene-decisions',input,signal),
+    classifyAnswers,
     get emotionStorage(){return emotionStorage;},
     seasonalDate,
     checkVisibility:()=>visibility?.check(),
@@ -800,12 +768,8 @@ let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutpu
     get buildCharacterTurnQuestions() { return buildCharacterTurnQuestions; },
     get resolveLiveCharacterPlan() { return resolveLiveCharacterPlan; },
     get buildContinuityInjection() { return buildContinuityInjection; },
-    async buildInjection({delivery,...input}, signal) {
-        const assembled = await runSceneStage('scene-injection',input,signal);
-        Object.assign(delivery, assembled.delivery);
-        return assembled.payload;
-    },
-    buildPausedInjection: (input, signal) => runSceneStage('scene-paused-injection',input,signal),
+    buildInjection,
+    buildPausedInjection,
     get buildQuestions() { return buildQuestions; },
     get buildVerificationQuestions() { return buildVerificationQuestions; },
     get callJev() { return callJev; },
@@ -1034,14 +998,13 @@ let {setFormValues, renderWorldControls, showWorldEditor, showWorldList, charact
 
 
 hub.commands.register('judge',options=>{
-    if(!nativeHost && serverTurns.enabled)return serverTurns.action('scene.judge',options);
     presetRequest.preview.clear();return runJudge(options);
 });
 const traceView=createTraceView({hub,document,clearDiagnostics,notify:message=>notifySceneReaderToast(window,'info',message,'씬판독기'),judgmentFailureState,getSettings:()=>runtime.settings,isDeveloperMode:()=>ownerUnlocked(),copyText:value=>copyText(value)});
 const currentStatusView=createCurrentStatusView({hub,document,backlogEnabled:backlogTurnEnabled,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
 let startupPromise;
 if(document.addEventListener)document.addEventListener('scenelog-backlog-toggle',()=>{renderContinuity();currentStatusView.render();});
-installGenerationInterceptor({window,prepareFallback,serverTurns,
+installGenerationInterceptor({window,prepareFallback,
     integrateBacklog:()=>runtime.settings?.enabled&&backlogTurnEnabled()?backlogText=>applyStoredInjection({backlogText}):null,
     ready:()=>startupPromise||Promise.resolve()});
 const vaultNotice=message=>notifySceneReaderToast(window,'info',message,'씬판독기',{timeOut:1800});
@@ -1052,9 +1015,6 @@ const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getC
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
 window.SceneReaderHub=Object.freeze({companionStorage,diagnostics:()=>hub.snapshot(),canUseKnowledgeVault:vaultLauncher.canUse,openKnowledgeVault:vaultLauncher.open});
 if (typeof globalThis.document !== 'undefined') jQuery(() => void (startupPromise=init().then(()=>{
-    void serverTurns.init().catch(error=>{
-        noteDiagnostic('server_input_startup',{module:'src/adapters/server-turn.js',status:'failed',errorKind:error.code||'SERVER_INPUT_INIT_FAILED'});
-    });
     sharedStorageUi.watchDeletions(eventSource,event_types);
     registerSlashCommands({getContext,hub,document,openSceneReader,saveGlobal,setFormValues,invalidateReasonerJobs,clearInjection,updateStatus,diagnosticSnapshot,noteDiagnostic,get settings(){return runtime.settings;}});
 })).catch((error) => {
@@ -1063,77 +1023,3 @@ if (typeof globalThis.document !== 'undefined') jQuery(() => void (startupPromis
 }));
 
 export function getSceneConnectionSettings() { return runtime.settings; }
-
-export async function createServerRuntime(host) {
-    if (nativeHost || !host?.openai || !host.worldInfo || !host.backlog || typeof host.report !== 'function')
-        throw new Error('SceneLog server host is incomplete or already initialized.');
-    nativeHost = host;
-    window.toastr=Object.fromEntries(['info','success','warning','error'].map(level=>[level,(message,title,options={})=>
-        host.report({kind:'toast',level,message:String(message??''),title:String(title??'씬판독기'),
-            options:{timeOut:options.timeOut,extendedTimeOut:options.extendedTimeOut,sceneState:options.sceneState}})]));
-    runtime.connectionRequestService = host.context.ConnectionManagerRequestService;
-    const render = () => {};
-    renderAll = render;
-    renderCharacterTurnResults = render;
-    renderJudgment = render;
-    renderProfiles = render;
-    renderStoredState = render;
-    renderCharacterStore = render;
-    renderCharacterAnalysisBrowser = render;
-    renderBackups = render;
-    renderReasonerProfiles = render;
-    renderContinuity = render;
-    setFormValues = render;
-    setBusy = render;
-    showActivity = (text,{owner='scene'}={}) => host.report({kind:'activity',text,owner,reset:true});
-    updateActivity = (text,details) => host.report({kind:'activity',text,...details});
-    updateStatus = text => host.report({kind:'status',text});
-    await (startupPromise = init());
-    if(host.executionState)runtime.debugInjectionArmed=Boolean(host.executionState.debugInjectionArmed);
-    if (runtime.chatReadyKey !== stateChatKey()) throw new Error('SceneLog server storage could not be loaded.');
-    await host.prepareIntegrations?.(window.SceneReaderHub);
-    if(!host.deferRestore)await analysis?.restore?.();
-    await host.backlog.initializeNative(host.backlogHost,getSceneConnectionSettings);
-    registerBacklogRuntime(host.backlog);
-    async function settleScene(){
-        await waitForOutputChanges();
-        await Promise.all([...runtime.pendingProfileStateRequests.values()]);
-        await analysis?.completion;
-        await runtime.queueWrite.settle();
-    }
-    return {
-        beforeGenerate:(...args) => window.SceneReaderHubBeforeGenerate(...args),
-        executeAction:(name,args)=>{
-            if(name==='scene.judge')return hub.commands.dispatch('judge',args);
-            if(name==='scene.emotion')return collectCurrentEmotion();
-            if(name==='scene.embeddings')return embeddingMaintenance.rebuild(args);
-            if(name==='scene.compileCharacter')return compileStoredCharacter({
-                get characterStore(){return runtime.characterStore;},set characterStore(value){runtime.characterStore=value;},
-                get settings(){return runtime.settings;},get connectionRequestService(){return runtime.connectionRequestService;},
-                stableFingerprint,StaleRunError,stateChatKey,jobs:runtime.jobs,loadReasonerProfiles,requestWithConnectionProfile,
-                sha256Hex,normalizeCharacterStore,saveCharacterStore,
-                invalidatePreparedJudgment:()=>{invalidateReasonerJobs();const rec=record(true);rec.lastJudgment=null;if(!rec.pendingPlan?.outputText)rec.pendingPlan=null;},
-                persistChat,record,clearInjection,
-            },args);
-            if(name==='scene.saveWorld')return saveWorldOnServer({
-                get settings(){return runtime.settings;},get connectionRequestService(){return runtime.connectionRequestService;},
-                stateChatKey,loadReasonerProfiles,requestWithConnectionProfile,loadCustomWorlds,saveCustomWorlds,saveServerSettings,
-                invalidatePreparedJudgment:()=>{invalidateReasonerJobs();const rec=record(true);rec.lastJudgment=null;if(!rec.pendingPlan?.outputText)rec.pendingPlan=null;},
-                persistChat,record,preferences,applyStoredInjection,
-            },args);
-            throw new Error('Unknown SceneLog action');
-        },
-        get cycle(){return runtime.activeGenerationCycle;},
-        get settings(){return runtime.settings;},
-        get record(){return record();},
-        get characterStore(){return runtime.characterStore;},
-        get companionStorage(){return companionStorage;},
-        get diagnostics(){return diagnosticSnapshot();},
-        async resume(state,refreshRoom){
-            if(refreshRoom && !await hydrateServerState())throw new Error('저장 상태를 다시 불러오지 못했어요.');
-            runtime.debugInjectionArmed=Boolean(state?.debugInjectionArmed);
-        },
-        settleScene,
-        async settle(){await settleScene();await settleBundledBacklog();await runtime.queueWrite.settle();},
-    };
-}

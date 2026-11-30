@@ -475,5 +475,6 @@
     "server-plugin/vendor/sillytavern/utils.js": "0e2e10756d756f637543332d04c207fe9af5f481635406ce83b735a5ee1d3674",
     "server-plugin/vendor/sillytavern/variables.js": "0826edea908624db66744e6f46953bd56963833d3912e2e83adbfddb02310027",
     "server-plugin/vendor/sillytavern/world-info.js": "56bff18ce9a31bb067b0992915f5cbfea87b80e2ce040a3276d367dcbfc18569"
-  }
+  },
+  "extensionExecution": "browser"
 }
