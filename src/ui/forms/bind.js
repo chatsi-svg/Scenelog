@@ -1,3 +1,4 @@
+import {bindUsageToggle} from '../usage-toggle.js';
 import {bindOpportunitySettings} from '../opportunity-settings.js';
 import {bindSettingsTabs} from '../settings-tabs.js';
 import {bindWorkspaceTabs} from '../workspace-tabs.js';
@@ -178,14 +179,13 @@ function bindForm() {
         if (!event.target.checked) { const rec = deps.record(true); rec.villainProfile = null; rec.lastVillainRoll = null; await deps.persistChat(); deps.renderProfiles(); }
     })()));
     deps.document.getElementById('sr-appearance-chance')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('appearanceChance', normalizeChance(event.target.value))));
-    for (const id of ['sr-enabled', 'sr-extension-enabled']) deps.document.getElementById(id)?.addEventListener('change', (event) => deps.runUiTask((async () => {
+    bindUsageToggle(deps);
+    deps.document.getElementById('sr-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
         const enabled = event.target.checked;
-        await deps.saveGlobal('enabled', enabled);
-        if (!enabled) {
-            deps.invalidateReasonerJobs();
-            await deps.clearInjection();
-            deps.updateStatus('씬판독기 꺼짐 · 판독과 주입 중단');
-        } else deps.updateStatus('씬판독기 켜짐 · 다음 생성부터 판독');
+        const saved=deps.saveGlobal('enabled', enabled);
+        if (!enabled) deps.invalidateReasonerJobs();
+        await Promise.all([saved,!enabled?deps.clearInjection():Promise.resolve()]);
+        deps.updateStatus(enabled?'씬판독기 켜짐 · 다음 생성부터 판독':'씬판독기 꺼짐 · 판독과 주입 중단');
         deps.setFormValues();
     })()));
     deps.document.getElementById('sr-auto')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('autoJudge', event.target.checked)));

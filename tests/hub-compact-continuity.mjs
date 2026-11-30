@@ -153,9 +153,9 @@ const context=f=>f.deps.record().continuity.context;
  assert.equal(history[0].after.continuity,undefined);assert.equal(history[1].before.continuity.context.current_situation,'Aster is reading.');
 }
 {
- const f=setup();await f.turn();const rec=f.deps.record(),root={innerHTML:''};
- const view=createContinuityView({document:{getElementById:id=>id==='sr-continuity-results'?root:null},readState:()=>({settings:f.deps.settings,reasonerProfiles:[]}),record:()=>rec,stateChatKey:()=> 'room-A',getContext:()=>f.context,stableFingerprint:f.deps.fingerprint,escapeHtml:value=>String(value),getAnalysisState:()=>f.analysis.state});
- view.renderContinuity();assert.match(root.innerHTML,/현재 상황/);assert.match(root.innerHTML,/남은 여파/);assert.doesNotMatch(root.innerHTML,/약속·일정|후속 후보|소재 편중|3개마다/);
+ const f=setup();await f.turn();const root={replaceChildren(...nodes){this.nodes=nodes;}};
+ const view=createContinuityView({document:{getElementById:id=>id==='sr-continuity-results'?root:null,createElement:()=>({style:{}})},readState:()=>({backlogPreview:()=>({text:'<LOG100_CONTEXT>Read-only memory</LOG100_CONTEXT>',phase:'prepared'})})});
+ view.renderContinuity();assert.match(root.nodes[0].textContent,/최근 주입 준비/);assert.equal(root.nodes[1].textContent,'<LOG100_CONTEXT>Read-only memory</LOG100_CONTEXT>');
  assert.ok(!JSON.stringify(f.events).includes('Aster is reading.'),'diagnostics cannot contain collected RP prose');
 }
 {

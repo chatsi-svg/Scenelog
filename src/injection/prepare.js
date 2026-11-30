@@ -109,7 +109,7 @@ frame.details.world_direction = deps.fixedDecision(frame.prefs.worldDirection);
             if(frame.characterDelivery.version===1)frame.characterDelivery.scenePayload=frame.characterDelivery.scenePayload.slice(0,-2)+`\n\n${castText}\n)`;
         }
         const carriedParts={};
-        const carried=storylineInjection(frame.rec, personContext.moved, carriedParts,{includeContext:!deps.settings.continuityEnabled,chatRef:run.identity,chat:deps.getContext().chat,fingerprint:deps.stableFingerprint,people:frame.liveCharacters,representedStateIds:frame.characterTrace.filter(person=>person.stateFields?.length).map(person=>person.id)});
+        const carried=storylineInjection(frame.rec, personContext.moved, carriedParts,{includeContext:false,chatRef:run.identity,chat:deps.getContext().chat,fingerprint:deps.stableFingerprint,people:frame.liveCharacters,representedStateIds:frame.characterTrace.filter(person=>person.stateFields?.length).map(person=>person.id)});
         if(carried){
             frame.payload=carried+'\n\n'+frame.payload;
             if(frame.characterDelivery.version===1){

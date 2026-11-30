@@ -1,3 +1,4 @@
+import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
 import executionPlugin from '../server-plugin/execution.cjs';
 import {checkCompactContinuity} from './browser-compact-continuity.mjs';
@@ -87,7 +88,7 @@ window.toastr=Object.fromEntries(['info','success','error','warning'].map(name=>
 }]));
 new MutationObserver(()=>{for(const node of document.querySelectorAll('#scene-reader-toast-container > .sr-scene-toast')){if(node.dataset.srRecorded)continue;node.dataset.srRecorded='true';const level=node.dataset.srLevel,message=node.querySelector('.sr-toast-message')?.textContent||'';(mock.toasts ||= []).push({level,message});if(level==='error')mock.errors.push(message);}}).observe(document.body,{childList:true,subtree:true});
 window.eventSource={on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn)},removeListener(name,fn){listeners.set(name,(listeners.get(name)||[]).filter(item=>item!==fn))},makeLast(name,fn){this.removeListener(name,fn);this.on(name,fn)}};
-Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:{APP_READY:'APP_READY',MESSAGE_RECEIVED:'MESSAGE_RECEIVED'}});
+Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:window.eventSource,eventTypes:Object.fromEntries(['APP_READY','CHAT_CHANGED','MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED','GENERATION_STARTED','GENERATION_AFTER_COMMANDS','GENERATION_ENDED','GENERATION_STOPPED'].map(name=>[name,name]))});
 </script><script type="module" src="${prefix}index.js"></script></html>`;
 const retiredRequests=[];
 const server=http.createServer(async(req,res)=>{try{
@@ -104,7 +105,7 @@ const server=http.createServer(async(req,res)=>{try{
     if(req.url==='/scripts/extensions.js'){res.setHeader('Content-Type','application/javascript');res.end('export const extension_settings={};');return;}
     if(req.url==='/scripts/world-info.js'){res.setHeader('Content-Type','application/javascript');res.end("export const world_info={charLore:[{name:'Hunter',extraBooks:['Hunter Extra']}]};export async function loadWorldInfo(name){if(window.mock.loreReady)await window.mock.loreReady;return window.mock.worldBooks[name]||null}");return;}
     if(req.url==='/scripts/personas.js'){res.setHeader('Content-Type','application/javascript');res.end("export const user_avatar='User.png'");return;}
-    if(req.url==='/scripts/extensions/shared.js'){res.setHeader('Content-Type','application/javascript');res.end(`export class ConnectionManagerRequestService {static getSupportedProfiles(){return [{id:'test-profile',name:'테스트 연결',model:'mock-model'}]} static getProfile(){return this.getSupportedProfiles()[0]} static validateProfile(){} static async sendRequest(_id,messages,maxTokens,options){window.mock.profileRequestCount=(window.mock.profileRequestCount||0)+1;const prompt=messages?.[0]?.content||'';if(prompt.startsWith('Update the short roleplay context')){(window.mock.compactRequests ||= []).push({messages,maxTokens,options});return {content:JSON.stringify(window.mock.compactResponse||{current_situation:'Hunter is reading the note.',remaining_effects:'The answer still leaves doubt.'})};}if(prompt.startsWith('Read the finished RP reply')){window.mock.profileStateRequests ||= [];return new Promise(resolve=>window.mock.profileStateRequests.push({messages,maxTokens,options,resolve}));}if(prompt.startsWith('You are a source-grounded character retrieval compiler.')) { const name=prompt.split('ENTITY_NAME: ')[1].split('\\n')[0]; return {content:JSON.stringify({entity_type:'npc',entity_name:name,records:[{type:'knowledge',target:'',when:['office procedure'],rule:name+' knows office procedures.',modality:'fact',basis:'explicit',source_ids:['S001'],knowledge_domain:'professional',knowledge_state:'knows'},{type:'relationship',target:'Hunter',when:['interests change'],rule:name+' may help or oppose Hunter when her own interests change.',modality:'conditional',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]})}; } if(prompt.startsWith('Read the supplied world prompt as source data.'))return {content:JSON.stringify({short_description:'A quiet garden world with ordinary physical limits.'})};if(prompt.startsWith('You are compiling a roleplay world prompt'))return {content:JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]})};if(prompt.startsWith('Find named individual NPCs'))return {content:'\`\`\`json\\n'+JSON.stringify({npcs:[{name:'Sawyer Valentine',aliases:['Sawyer'],hint:'Hunter colleague'}]})+'\\n\`\`\`'};if(prompt.startsWith('Extract only the confirmed minimum identity'))return {content:JSON.stringify({core:'An established colleague of Hunter.'})};return {content:JSON.stringify({ok:true,anchors:[],new_items:[],affected:[],knowledge_updates:[],possible_followups:[]})}}}`);return;}
+    if(req.url==='/scripts/extensions/shared.js'){res.setHeader('Content-Type','application/javascript');res.end(`export class ConnectionManagerRequestService {static getSupportedProfiles(){return [{id:'test-profile',name:'테스트 연결',model:'mock-model'}]} static getProfile(){return this.getSupportedProfiles()[0]} static validateProfile(){} static async sendRequest(_id,messages,maxTokens,options){window.mock.profileRequestCount=(window.mock.profileRequestCount||0)+1;const prompt=messages?.[0]?.content||'';if(prompt.startsWith('Maintain compact continuity memory')||prompt.startsWith('Review these existing active memories')){(window.mock.memoryRequests ||= []).push(prompt);return window.mock.memoryReply?await window.mock.memoryReply(prompt):{content:JSON.stringify({operations:[]})};}if(prompt.startsWith('Update the short roleplay context')){(window.mock.compactRequests ||= []).push({messages,maxTokens,options});return {content:JSON.stringify(window.mock.compactResponse||{current_situation:'Hunter is reading the note.',remaining_effects:'The answer still leaves doubt.'})};}if(prompt.startsWith('Read the finished RP reply')){window.mock.profileStateRequests ||= [];return new Promise(resolve=>window.mock.profileStateRequests.push({messages,maxTokens,options,resolve}));}if(prompt.startsWith('You are a source-grounded character retrieval compiler.')) { const name=prompt.split('ENTITY_NAME: ')[1].split('\\n')[0]; return {content:JSON.stringify({entity_type:'npc',entity_name:name,records:[{type:'knowledge',target:'',when:['office procedure'],rule:name+' knows office procedures.',modality:'fact',basis:'explicit',source_ids:['S001'],knowledge_domain:'professional',knowledge_state:'knows'},{type:'relationship',target:'Hunter',when:['interests change'],rule:name+' may help or oppose Hunter when her own interests change.',modality:'conditional',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]})}; } if(prompt.startsWith('Read the supplied world prompt as source data.'))return {content:JSON.stringify({short_description:'A quiet garden world with ordinary physical limits.'})};if(prompt.startsWith('You are compiling a roleplay world prompt'))return {content:JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]})};if(prompt.startsWith('Find named individual NPCs'))return {content:'\`\`\`json\\n'+JSON.stringify({npcs:[{name:'Sawyer Valentine',aliases:['Sawyer'],hint:'Hunter colleague'}]})+'\\n\`\`\`'};if(prompt.startsWith('Extract only the confirmed minimum identity'))return {content:JSON.stringify({core:'An established colleague of Hunter.'})};return {content:JSON.stringify({ok:true,anchors:[],new_items:[],affected:[],knowledge_updates:[],possible_followups:[]})}}}`);return;}
     if(req.url.startsWith('/api/vector/')||req.url.startsWith('/api/secrets/')||req.url.startsWith('/api/plugins/scene-reader-jev/retrieval/vector/')){
         let raw='';for await(const part of req)raw+=part;const body=raw?JSON.parse(raw):{};
         res.setHeader('Content-Type','application/json');
@@ -164,7 +165,61 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='automatic-input'){
+    if(process.env.SR_BROWSER_CASE==='backlog-maintenance'){
+        await checkBacklogMaintenance(page,store,()=>backlogFile,prefix);
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+    } else if(process.env.SR_BROWSER_CASE==='usage-toggle'){
+        await page.evaluate(()=>mock.emit('APP_READY'));
+        await page.locator('#hundredlog-facts').waitFor({state:'attached'});
+        await page.locator('#scene-reader-extension-settings .inline-drawer-content').evaluate(node=>{node.style.display='block';});
+        const master=page.locator('#sr-extension-enabled');
+        assert.equal(await master.locator('..').textContent(),'씬로그 사용');
+        assert.equal(await master.evaluate(node=>node.indeterminate),true);
+        await page.evaluate(()=>mock.slashCommands['srh-auto'].callback({},'off'));
+        await master.check();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
+        assert.equal(store.settings.global.enabled,true);assert.equal(backlogFile.data.autoMemory,true);
+        assert.equal(store.settings.global.autoJudge,false,'combined usage does not overwrite the separate automatic judgment choice');
+        await page.locator('#scene-reader-quick-button').click();await page.locator('#sr-settings-button').click();
+        await page.locator('#sr-enabled').uncheck();
+        await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
+        assert.equal(backlogFile.data.autoMemory,true,'individual scene switch does not change backlog');
+        await page.locator('#sr-enabled').check();
+        await page.locator('#hundredlog-auto-memory').uncheck();
+        await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
+        assert.equal(store.settings.global.enabled,true,'individual backlog switch does not change scene');
+        await page.locator('#scene-reader-dialog').evaluate(dialog=>dialog.close());
+        await master.check();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
+        await page.evaluate(()=>mock.slashCommands['srh-auto'].callback({},'on'));
+        let release,heldResolve;
+        const gate=new Promise(resolve=>{release=resolve;}),held=new Promise(resolve=>{heldResolve=resolve;});
+        await page.route('**/systemone',async route=>{heldResolve();await gate;try{await route.continue();}catch{/* cancelled before release */}});
+        await page.locator('#send_textarea').fill('I ask about the library.');
+        const preparing=page.evaluate(()=>mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false));
+        await held;
+        await master.uncheck();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
+        release();await preparing;
+        await page.unroute('**/systemone');
+        assert.equal(store.settings.global.enabled,false);assert.equal(backlogFile.data.autoMemory,false);
+        const before=requests.length;
+        await page.evaluate(async()=>{
+            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+            await window.SceneReaderHubBeforeGenerate(mock.chat,100000,()=>{throw Error('Unexpected abort');},'normal');
+            await mock.outbound();
+            mock.chat.push({name:'Hunter',mes:'He sets the book down.'});
+            await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1,'normal');
+            await mock.emit('GENERATION_ENDED');
+        });
+        assert.equal(requests.slice(before).filter(r=>/systemone|vector.*query|connection-manager/.test(r.url)).length,0,'disabled means no analysis or search calls');
+        assert.ok(await page.evaluate(()=>!Object.values(mock.prompts).some(text=>typeof text==='string'&&text.trim())),'all scene and backlog prompt slots cleared');
+        assert.ok(await page.evaluate(()=>!mock.lastOutbound.messages.some(m=>/<SCENE_READER_|CONTINUITY_CONTEXT/.test(m.content))));
+        await page.reload();await page.locator('#scene-reader-quick-button').waitFor();
+        await page.evaluate(()=>mock.emit('APP_READY'));await page.locator('#hundredlog-facts').waitFor({state:'attached'});
+        assert.equal(await page.locator('#sr-extension-enabled').isChecked(),false);
+        assert.equal(await page.locator('#sr-extension-enabled').evaluate(node=>node.indeterminate),false);
+        assert.equal(await page.locator('#sr-enabled').isChecked(),false);assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(),false);
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+        console.log('Usage toggle passed: one combined button, independent switches, in-flight cancellation, no disabled analysis/search/injection, no late restart and persistent reload.');
+    } else if(process.env.SR_BROWSER_CASE==='automatic-input'){
         const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
         await page.locator('#send_textarea').fill('I open the library door and ask Hunter to follow me.');
         await page.evaluate(async()=>{
@@ -281,6 +336,9 @@ try{
         const injected=await page.evaluate(()=>mock.prompts['100log-context']);
         assert.match(injected,/The knight stays/);
         assert.doesNotMatch(injected,/The gate closes/);
+        assert.equal(await page.locator('#sr-continuity-results pre').textContent(),injected,'read-only result shows the exact prepared backlog injection');
+        assert.equal(await page.locator('#sr-continuity-results button, #sr-continuity-results input, #sr-continuity-results textarea').count(),0,'memory editing stays in the backlog tab');
+        assert.equal(await page.locator('#sr-continuity-results').evaluate(node=>node.closest('details').querySelector('summary span').textContent),'100로그 수집');
         await page.evaluate(async ()=>{
             ctx.chat.push({name:'Hunter',mes:'The knight stays and waits.'});
             await mock.emit('MESSAGE_RECEIVED',ctx.chat.length-1,'normal');
@@ -440,6 +498,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.locator('#scene-reader-extension-settings > .inline-drawer-content').isVisible(),false);
     assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true,'legacy hidden-icon preference no longer hides the entry');
     await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
+    await page.locator('#sr-extension-enabled').check();
+    await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
     await page.locator('#sr-extension-enabled').uncheck();
     await page.waitForFunction(()=>!document.getElementById('sr-enabled').checked);
     assert.equal(store.settings.global.enabled,false);
@@ -449,7 +509,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.locator('#sr-run').isDisabled(),true);
     await page.locator('#sr-settings-button').click();
     await page.locator('#sr-enabled').check();
-    await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').checked);
+    await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
     assert.equal(store.settings.global.enabled,true);
     await page.locator('#sr-close').click();
     assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true);
@@ -679,8 +739,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-reasoner-profile').selectOption('test-profile');
     assert.equal(await page.locator('#sr-continuity-enabled').count(),0);
     await page.locator('[data-sr-tab="results"]').click();
-    await page.waitForFunction(()=>document.getElementById('sr-continuity-results')?.textContent.includes('테스트 연결'));
-    assert.match(await page.locator('#sr-continuity-results').textContent(),/선택한 연결 프로필.*테스트 연결/s,'the selected profile is shown before the first continuity run');
+    assert.match(await page.locator('#sr-continuity-results').textContent(),/100로그/);
+    assert.match(await page.locator('#sr-reasoner-status').textContent(),/테스트 연결/,'the shared profile remains available for emotion and backlog collection');
     await page.locator('#sr-settings-button').click();
     await page.locator('[data-sr-tab="characters"]').click();
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').check()]);

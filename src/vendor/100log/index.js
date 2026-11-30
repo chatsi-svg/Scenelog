@@ -1,3 +1,7 @@
+import {memoryBatchCheckpoint,restoreMemoryBatch} from './batch-checkpoint.js';
+import {collectionText,collectionContext} from './collection-source.js';
+import {memoryWork,collectionInterval,confirmedEnd,resolutionTargets} from './maintenance-policy.js';
+import {resolutionPrompt} from './collection-prompts.js';
 import {jevConnection,sendStoredJev} from '../../adapters/jev-connection.js';
 import {applyCollectedMemory} from './collection-result.js';
 import {correctionPrompt} from './review-prompt.js';
@@ -8,7 +12,7 @@ import { applyStoryChoice, roomScope, selectedMemoryStore, separateRoomMemory, r
 import { createNativeReview } from './native-review.js?v=1.10.23';
 import { retryCapacityOperations, evictOldestMemories, normalizeMemoryLimit } from './memory-engine.js?v=scenelog-sources1';
 import { availableSupportingEvidence, normalizeAliases, canonicalName, linkAlias, resolveFactNames, normalizeSupportingEvidence, addRejectedMemory } from './continuity-tools.js?v=1.10.23';
-import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, memoryInjection, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, pruneToRecentWindow, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=scenelog-sources1';
+import { applyManualKnowledgeDraft, collectedCharacterNames, sortMemoriesByCollection, removeSavedExclusions, COLLECTION_FOCUS, EXCLUSION_REASONS, memoryInjection, normalizeCollectionPreferences, appendCollectionExclusions, saveExcludedMemory, MEMORY_KINDS, isCurrent, initializeAuto, messageSignature, memoryRequest, omissionReviewRequest, recordMemoryBatch, reconcileMemory, undoLatestMemoryBatch, resetRecentWindow, cleanupRequest, parseCleanupActions, applyCleanupActions, compactBulkHiddenMessages } from './memory-engine.js?v=scenelog-sources1';
 import { RECENT_MESSAGE_LIMIT, MAX_FACTS, availableProfiles, supportsBackgroundUtility, generateUtility as rawGenerateUtility, hasTranslation, translationInput, parseTranslations, chatKey, buildChecks, readContradictions, parseFactCandidates, approveFact, removeFact, suggestReplacement, setKnowledge, normalizeKnowledge, newId, recentWindowStart, recentWindowProgress, isVisibleChatMessage } from './core.js?v=1.10.23';
 import { diagnostic, diagnosticError, traceDiagnostic, traceGeneration, diagnosticFetch as requestDiagnosticFetch, diagnosticReport, clearDiagnostics, subscribeDiagnostics } from './diagnostics.js?v=1.10.23';
 import { normalizeKnowledgeEvidence, KNOWLEDGE_LABELS, COMMITMENT_LABELS, commitmentState } from './core.js?v=1.10.23';
@@ -57,6 +61,9 @@ let wandMenuObserver = null;
 let wandViewportHandler = null;
 let selectedView = 'memory';
 let previousFocus = null;
+let sceneContext=()=>({available:false});
+let cycleStart=0;
+let sourceVisibility=null;
 let memoryRun = null;
 let memoryTimer = null;
 let sourceMutationTimer = null;
@@ -274,9 +281,9 @@ function collectionStep(job, action, stage) {
     });
 }
 
-function collectUtility(ctx, prompt, profileId, job) {
+function collectUtility(ctx, prompt, profileId, job, maxTokens=6000) {
     return traceDiagnostic('보조 AI', () => collectionStep(job,
-        () => rawGenerateUtility(ctx, prompt, profileId, 6000, job?.controller.signal), '정리 AI 응답 대기'), { profile: Boolean(profileId) });
+        () => rawGenerateUtility(ctx, prompt, profileId, maxTokens, job?.controller.signal), '정리 AI 응답 대기'), { profile: Boolean(profileId) });
 }
 
 function stopCollection() {
@@ -560,7 +567,7 @@ function settings() {
     config.cleanupThreshold = cleanupThreshold(config.cleanupThreshold, 20);
     config.translationProfileId ??= '@extraction';
     config.translationProvider = config.translationProvider === 'google' ? 'google' : 'profile';
-    config.analysisInterval = positiveInteger(config.analysisInterval, 1);
+    config.analysisInterval = collectionInterval(config.analysisInterval);
     config.characterStores ??= {};
     config.characterIdentityRegistry ??= { byAvatar: {}, records: {} };
     config.characterIdentityRegistry.byAvatar ??= {};
@@ -747,10 +754,6 @@ function data(create = true) {
     if (!value) return null;
     const state = chatState(value, ctx, create);
     for (const fact of value.facts) fact.knowledge ??= {};
-    if (state) {
-        const pruned = pruneToRecentWindow(value, state, ctx.chat, sourceChatId(ctx));
-        if (pruned.changed) scheduleStorageSave();
-    }
     const currentIds = new Set(value.facts.filter((fact) => fact.active && isCurrent(fact)).map((fact) => fact.id));
     value.cleanupConflicts = (value.cleanupConflicts ?? []).filter((entry) => Array.isArray(entry.ids) && entry.ids.length === 2 && entry.ids.every((id) => currentIds.has(id)));
     value.cleanupWarnings = (value.cleanupWarnings ?? []).filter((entry) => Array.isArray(entry.ids) && entry.ids.some((id) => currentIds.has(id)));
@@ -760,9 +763,6 @@ function data(create = true) {
 async function save() {
     return traceDiagnostic('규칙 저장', async () => {
     const ctx = context();
-    const value = data(false);
-    const state = chatState(value, ctx, false);
-    if (value && state) pruneToRecentWindow(value, state, ctx.chat, sourceChatId(ctx));
     await fileStorage.save();
     await ctx.saveMetadata();
     await clearLegacyPrompt();
@@ -840,6 +840,8 @@ function refreshProfiles() {
 }
 
 export async function translateRecords(mode = 'missing') {
+    if(fileStorage.ready&&!settings().autoMemory)return;
+    const activationEpoch=memoryEpoch;
     if (busy || extracting || translating) return;
     const ctx = context();
     const key = chatKey(ctx);
@@ -868,6 +870,7 @@ export async function translateRecords(mode = 'missing') {
                 const raw = await traceDiagnostic('번역', () => generateUtility(ctx, prompt, profileId), { count: inputs.length });
                 translations = parseTranslations(raw, inputs);
             }
+            if(activationEpoch!==memoryEpoch)return;
             if (chatKey(context()) !== key || data(false) !== value) throw new Error('채팅이 바뀌어 이번 번역 결과를 저장하지 않았어요.');
             const current = [...value.facts, ...value.candidates];
             batch.forEach((record, index) => {
@@ -1484,7 +1487,7 @@ function bindMemoryScope() {
 
 function render() {
     const restoreScroll = captureSettingsScroll();
-    try { renderContent(); } finally { restoreScroll(); }
+    try { renderContent(); } finally { restoreScroll();document.dispatchEvent(new Event('scenelog-backlog-updated')); }
 }
 
 function renderContent() {
@@ -1532,7 +1535,7 @@ function renderContent() {
     if ($id('cleanup-now')) $id('cleanup-now').disabled = working || normalGenerating || !currentFacts.some(fact => fact.active);
     if ($id('cleanup-stop')) $id('cleanup-stop').hidden = !extracting;
     const intervalWarning = $id('interval-warning');
-    if (intervalWarning) intervalWarning.hidden = settings().analysisInterval < 50;
+    if (intervalWarning) intervalWarning.hidden = false;
     if ($id('activity')) $id('activity').textContent = value?.lastActivity?.text || '아직 기록된 작업이 없어요.';
     $id('sync-now').disabled = working || !value || !settings().autoMemory;
     $id('review-omissions').disabled = working || normalGenerating || !value || !settings().autoMemory;
@@ -1632,18 +1635,19 @@ function renderContent() {
     if ($id('status')) $id('status').textContent = statusText;
 }
 
-function sourceRows(ctx, start, offset = 0, total = ctx.chat.length, intensity = 'balanced', excludedRanges = []) {
+function sourceRows(ctx, start, offset = 0, total = ctx.chat.length, intensity = 'balanced', excludedRanges = [],excludedReplies=[]) {
     const rows = [];
     let i = start;
     let remaining = intensity === 'detailed' ? 12000 : 18000;
-    const messageLimit = intensity === 'detailed' ? 6 : intensity === 'meaningful' ? 24 : 12;
+    const messageLimit = intensity === 'detailed' ? 12 : 24;
     // Count source rows, not raw chat indices. A summarized chat can have
     // thousands of hidden messages before its first visible row; consuming the
     // batch limit on those used to save an empty batch every 6/12/24 messages.
     for (; i < Math.min(total, ctx.chat.length) && rows.length < messageLimit && remaining > 0;) {
         const msg = ctx.chat[i];
         if (!msg || msg.is_system || msg.is_hidden || msg.hidden || typeof msg.mes !== 'string' || !msg.mes.trim()) { i++; offset = 0; continue; }
-        const text = excludedRanges.length ? stripCollectionRanges(msg.mes.trim(), excludedRanges, true) : msg.mes.trim();
+        if(excludedReplies.some(row=>row.id===i&&row.signature===messageSignature(msg))){i++;offset=0;continue;}
+        const text = collectionText(msg.mes.trim(),excludedRanges,true);
         const piece = text.slice(offset, offset + remaining);
         if (piece.trim()) rows.push({ id: i, name: msg.name ?? (msg.is_user ? ctx.name1 : ctx.name2), text: piece, partStart: offset });
         offset += piece.length;
@@ -1662,7 +1666,7 @@ function recentCleanupRows(ctx, excludedRanges = []) {
     for (let id = ctx.chat.length - 1; id >= start && remaining > 0; id--) {
         const message = ctx.chat[id];
         if (!isVisibleChatMessage(message)) continue;
-        const full = excludedRanges.length ? stripCollectionRanges(String(message.mes).trim(), excludedRanges) : String(message.mes).trim();
+        const full = collectionText(String(message.mes).trim(),excludedRanges);
         if (!full.trim()) continue;
         const text = full.slice(Math.max(0, full.length - Math.min(1600, remaining)));
         result.push({ id, role: message.is_user ? 'user' : 'character', name: message.name ?? (message.is_user ? ctx.name1 : ctx.name2), text });
@@ -1739,7 +1743,7 @@ async function runAutomaticCleanup(value, ctx, profileId, sameChat, job = null, 
             const receipt=rememberChange(change.before,change.after,{sourceId:action.sourceId,sourceChatId:sourceChatId(ctx),sourceText:action.evidence,sourceSignature:messageSignature(ctx.chat[action.sourceId])});
             if(receipt)changes.push(receipt);
         }
-        if(changes.length)state.sourceChanges=[...(state.sourceChanges || []),...changes].slice(-100);
+        if(changes.length)state.sourceChanges=[...(state.sourceChanges || []),...changes];
         const auto = state.autoMemory;
         recordMemoryBatch(state, { rows: sources, start: auto.cursor, offset: auto.offset,
             nextCursor: auto.cursor, nextOffset: auto.offset, changes: result.changes });
@@ -1761,33 +1765,34 @@ async function clearLegacyPrompt() {
     if (typeof ctx.setExtensionPrompt === 'function') await ctx.setExtensionPrompt('100log-context', '', 1, 1, false, 0);
 }
 
-function completedAssistantCount(ctx, start = 0) {
-    return ctx.chat.slice(Math.max(0, start)).filter((message) => message && !message.is_user && !message.is_system
-        && !message.is_hidden && !message.hidden && String(message.mes ?? '').trim()).length;
+function eligibleMaintenanceChat(chat,auto){
+    const excluded=auto.maintenanceV1?.excludedReplies||[];
+    if(!excluded.length)return chat;
+    const view=chat.slice();
+    for(const row of excluded)if(messageSignature(chat[row.id])===row.signature)view[row.id]={...chat[row.id],is_system:true};
+    return view;
 }
-
-function memoryProgressText(value, ctx) {
-    const auto = initializeAuto(chatState(value, ctx), ctx.chat);
-    const count = completedAssistantCount(ctx, auto.cursor);
-    const interval = positiveInteger(settings().analysisInterval, 1);
-    const progress = recentWindowProgress(ctx.chat, auto.cursor);
-    return `최근 대화 ${progress.completed}/${progress.total} 정리됨 · 다음 자동 정리 ${Math.min(count, interval)}/${interval}`;
+function currentMemoryWork(value=data(false),ctx=context(),force=false){
+    if(!value)return {mode:'none',count:0};
+    const auto=initializeAuto(chatState(value,ctx),ctx.chat);
+    return memoryWork({chat:eligibleMaintenanceChat(ctx.chat,auto),auto,facts:value.facts,interval:settings().analysisInterval,scene:sceneContext(),force});
 }
-
-function memoryDue(value = data(false), ctx = context()) {
-    if (!value) return false;
-    // Opening a fresh room can render/receive its greeting; that is not a new exchange.
-    // Manual recollection remains available and bypasses this automatic-only gate.
-    const visible = ctx.chat.filter(isVisibleChatMessage);
-    if (!visible.some(message => message.is_user) && visible.length <= 1) return false;
-    const auto = initializeAuto(chatState(value, ctx), ctx.chat);
-    if (auto.offset > 0) return true;
-    return completedAssistantCount(ctx, Math.max(auto.cursor,Math.min(ctx.chat.length,auto.cadenceCursor || 0))) >= positiveInteger(settings().analysisInterval, 1);
+function memoryProgressText(value,ctx){
+    const work=currentMemoryWork(value,ctx),interval=collectionInterval(settings().analysisInterval);
+    return `다음 신규 수집 ${Math.min(work.count,interval)}/${interval}턴 · 미해결 기억은 매 턴 확인${work.paused?' · 장면 수집 보류':''}`;
+}
+function memoryDue(value=data(false),ctx=context()){
+    return currentMemoryWork(value,ctx).mode!=='none';
 }
 
 function scheduleMemory({ force = false } = {}) {
     if (!settings().autoMemory || !chatKey(context())) return;
     force ||= memoryForcePending;
+    const value=data(false),ctx=context();
+    if(value&&sceneContext().available&&sceneContext().route==='paused'){
+        const auto=initializeAuto(chatState(value,ctx),ctx.chat);auto.maintenanceV1 ||= {};
+        if(!auto.maintenanceV1.scenePaused){auto.maintenanceV1.scenePaused=true;scheduleStorageSave();}
+    }
     if (!force && !memoryDue()) { memoryPending = false; render(); return; }
     memoryPending = true;
     memoryPendingKey = chatKey(context());
@@ -1812,6 +1817,7 @@ function scheduleMemory({ force = false } = {}) {
 }
 
 export function syncMemories(options = {}) {
+    if(fileStorage.ready&&!settings().autoMemory)return Promise.resolve();
     if (options.cleanupOnly && (busy || normalGenerating || extracting || translating || memoryRun)) return Promise.resolve();
     if (memoryRun) return memoryRun;
     if (extracting || translating || !chatKey(context())) return Promise.resolve();
@@ -1850,6 +1856,11 @@ async function processSourceMutation({ queueCollection = true } = {}) {
     const value = data(false);
     const state = chatState(value, ctx, false);
     if (!value || !state) return { changed: false, compacted: false };
+    const visible=ctx.chat.map(message=>Boolean(message&&(message.is_hidden||message.hidden||message.is_system)));
+    let visibilityStart=Infinity;
+    if(sourceVisibility?.key===key&&sourceVisibility.flags.length===visible.length)for(let i=0;i<visible.length;i++)if(sourceVisibility.flags[i]!==visible[i])visibilityStart=Math.min(visibilityStart,i);
+    sourceVisibility={key,flags:visible};
+    const previousCursor=state.autoMemory?.cursor??recentWindowStart(ctx.chat);
     const compacted = applyDetectedSummaryCompaction(value, state, ctx);
     if (compacted.applied) {
         await save();
@@ -1857,13 +1868,21 @@ async function processSourceMutation({ queueCollection = true } = {}) {
         return { changed: true, compacted: true, ...compacted };
     }
     const deletion=pendingDeletion?.key===key ? pendingDeletion : null;
-    const changed = reconcileMemory(value, state, ctx.chat, sourceChatId(ctx),deletion);
+    let changed = reconcileMemory(value, state, ctx.chat, sourceChatId(ctx),deletion);
+    const auto=initializeAuto(state,ctx.chat),rewind=Math.min(auto.cursor<previousCursor?auto.cursor:Infinity,visibilityStart);
+    if(rewind!==Infinity){
+        auto.maintenanceV1 ||= {};
+        const prior=auto.maintenanceV1.recheck;
+        auto.maintenanceV1.recheck={start:Math.min(prior?.start??rewind,rewind),offset:0,end:Math.min(ctx.chat.length,Math.max(prior?.end??0,rewind+2))};
+        auto.cursor=Math.min(ctx.chat.length,Math.max(0,previousCursor-(deletion&&deletion.firstDeleted<previousCursor?deletion.deleted:0)));
+        auto.offset=0;state.extractionCursor=auto.cursor;state.extractionOffset=0;changed=true;
+    }
     pendingDeletion=null;
     if (changed) {
         await save();
         if (chatKey(context()) !== key || data(false) !== value) return { changed: false, compacted: false };
         render();
-        if (queueCollection) scheduleMemory();
+        if (queueCollection) scheduleMemory({force:true});
     }
     return { changed, compacted: false };
 }
@@ -1873,11 +1892,12 @@ function queueSourceMutation(index, eventType) {
     if(eventType === 'MESSAGE_DELETED'){
         const key=chatKey(context());
         const old=pendingDeletion?.key===key ? pendingDeletion : null;
-        pendingDeletion={key,deleted:(old?.deleted || 0)+1};
+        pendingDeletion={key,deleted:(old?.deleted || 0)+1,firstDeleted:Math.min(old?.firstDeleted??Infinity,Number.isInteger(Number(index))?Number(index):context().chat.length)};
     }
     memoryEpoch++;
     activeCollectionJob?.controller.abort(reviewCancelledError());
     if (sourceMutationTimer !== null) clearTimeout(sourceMutationTimer);
+    if(!settings().autoMemory)return;
     const scheduledKey = chatKey(context());
     // Summary extensions often hide dozens of messages in a rapid burst. Wait for
     // that burst to finish so it is handled once instead of as dozens of edits.
@@ -1905,7 +1925,7 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
     const ctx = context();
     const key = chatKey(ctx);
     const value = data();
-    if (!value || (!settings().autoMemory && !rebuildRecent && !cleanupOnly)) return;
+    if (!value || !settings().autoMemory) return;
     const state = chatState(value, ctx);
     const currentSourceChatId = sourceChatId(ctx);
     const epoch = memoryEpoch;
@@ -1914,14 +1934,18 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
     const sameOrigin = () => chatKey(context()) === key && data(false) === value && epoch === memoryEpoch;
     const sameChat = () => sameOrigin() && !job.controller.signal.aborted;
     let auto = initializeAuto(state, ctx.chat);
+    const work=currentMemoryWork(value,ctx,force);
+    const recheckOnly=!rebuildRecent&&!reviewOnly&&!cleanupOnly&&work.mode==='recheck';
+    const resolutionOnly=!rebuildRecent&&!reviewOnly&&!cleanupOnly&&work.mode==='review';
+    if(!rebuildRecent&&!reviewOnly&&!cleanupOnly&&work.mode==='none')return;
+    if(work.paused&&!resolutionOnly&&!cleanupOnly){setCollectionStatus('장면 진행 중 · 새 기억 수집 보류 · 기존 기억 해소는 확인합니다.');return;}
     auto.undoGroup = createUuid();
-    if (!rebuildRecent && !force && !cleanupOnly && !memoryDue(value, ctx)) return;
     memoryPending = false;
     extracting = true; stopExtractionRequested = false;
     activeCollectionJob = job;
     const progressTimer = setInterval(refreshCollectionStatus, 1000);
     render();
-    setCollectionStatus(reviewOnly ? '저장된 기억과 최근 대화를 비교해 누락을 확인해요…' : '최근 대화 수집을 시작하고 있어요…');
+    setCollectionStatus(resolutionOnly?'미해결 기억의 진행·해소를 확인해요…':reviewOnly ? '저장된 기억과 최근 대화를 비교해 누락을 확인해요…' : '미수집 대화에서 새 기억을 수집해요…');
     let changed = 0, added = 0, updated = 0, archived = 0, evicted = 0, uncertain = 0;
     const analyzedAssistantIds = new Set();
     let proposedCount = 0, structuralRejected = 0, storeSkipped = 0;
@@ -1939,42 +1963,38 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
         }
         if (!reviewOnly) {
             if (rebuildRecent) { resetRecentWindow(value, state, ctx.chat, currentSourceChatId); state.autoMemory.undoGroup = auto.undoGroup; }
-            else pruneToRecentWindow(value, state, ctx.chat, currentSourceChatId);
+            // Pending source ranges and unresolved memories are not aged out before collection.
         }
         auto = initializeAuto(state, ctx.chat);
         const compacted = (rebuildRecent || reviewOnly) ? { applied: false } : applyDetectedSummaryCompaction(value, state, ctx);
         if (!reviewOnly && (compacted.applied || reconcileMemory(value, state, ctx.chat, sourceChatId(ctx)))) await save();
         auto = initializeAuto(state, ctx.chat);
-        // A user message alone is not a completed RP exchange.
-        let end = ctx.chat.length;
-        while (end > 0 && (ctx.chat[end - 1]?.is_user || ctx.chat[end - 1]?.is_system || ctx.chat[end - 1]?.is_hidden || ctx.chat[end - 1]?.hidden || !String(ctx.chat[end - 1]?.mes ?? '').trim())) end--;
+        const fullEnd=confirmedEnd(eligibleMaintenanceChat(ctx.chat,auto));
+        const end=recheckOnly?Math.min(fullEnd,auto.maintenanceV1.recheck.end):fullEnd;
         // Manual review scans the recent window independently of collection progress.
-        let reviewCursor = recentWindowStart(ctx.chat), reviewOffset = 0;
-        while ((reviewOnly ? reviewCursor : auto.cursor) < end && !stopExtractionRequested) {
+        let reviewCursor = recheckOnly?auto.maintenanceV1.recheck.start:resolutionOnly?work.reviewStart:recentWindowStart(ctx.chat), reviewOffset = recheckOnly?auto.maintenanceV1.recheck.offset||0:resolutionOnly?auto.maintenanceV1?.reviewOffset||0:0;
+        const preserveCollectionCursor=reviewOnly||resolutionOnly||recheckOnly;
+        while ((preserveCollectionCursor ? reviewCursor : auto.cursor) < end && !stopExtractionRequested) {
             if (!sameChat()) return;
-            const start = reviewOnly ? reviewCursor : auto.cursor, offset = reviewOnly ? reviewOffset : auto.offset;
-            const batch = sourceRows(ctx, start, offset, end, settings().collectionIntensity, settings().collectionExcludedRanges);
+            const start = preserveCollectionCursor ? reviewCursor : auto.cursor, offset = preserveCollectionCursor ? reviewOffset : auto.offset;
+            const batch = sourceRows(ctx, start, offset, end, settings().collectionIntensity, settings().collectionExcludedRanges,auto.maintenanceV1?.excludedReplies||[]);
             const rows = batch.rows.filter((row) => !/^\s*(?:\(OOC\s*:[^()]*\)|\[OOC\s*:[^\[\]]*\])\s*$/i.test(row.text))
                 .map((row) => ({ ...row, role: ctx.chat[row.id].is_user ? 'user' : 'character', signature: messageSignature(ctx.chat[row.id]) }));
             rows.filter((row) => row.role === 'character').forEach((row) => analyzedAssistantIds.add(row.id));
             // Track skipped sources too, so edits to OOC/system messages invalidate their checkpoint.
             const tracked = [];
             for (let id = start; id < Math.min(end, batch.nextCursor + (batch.nextOffset ? 1 : 0)); id++) tracked.push({ id, signature: messageSignature(ctx.chat[id]) });
-            const contextRows = ctx.chat.map((message, id) => ({ message, id })).slice(recentWindowStart(ctx.chat), start)
-                .filter(({ message }) => isVisibleChatMessage(message)).slice(-8)
-                .map(({ message, id }) => ({ id, signature: messageSignature(message), name: message.name,
-                    text: (settings().collectionExcludedRanges?.length
-                        ? stripCollectionRanges(message.mes, settings().collectionExcludedRanges) : String(message.mes ?? '')).slice(-1800) }))
-                .filter(row => row.text.trim());
+            const contextRows=collectionContext({...ctx,chat:eligibleMaintenanceChat(ctx.chat,auto)},start,settings().collectionExcludedRanges).map(row=>({...row,signature:messageSignature(ctx.chat[row.id])}));
             for (const row of contextRows) if (!tracked.some((item) => item.id === row.id)) tracked.push({ id: row.id, signature: row.signature });
             const progress = recentWindowProgress(ctx.chat.slice(0, end), start);
-            setCollectionStatus(`최근 ${RECENT_MESSAGE_LIMIT}개 대화 ${reviewOnly ? '누락 재확인' : '수집'} 중 · ${progress.completed}/${progress.total} · 규칙 ${changed}개 반영`);
+            setCollectionStatus(`${resolutionOnly?'기억 해소 확인':reviewOnly?'최근 대화 누락 재확인':'미수집 구간 수집'} 중 · ${progress.completed}/${progress.total} · 규칙 ${changed}개 반영`);
             const snapshot = () => JSON.stringify([value.facts, value.nameAliases, value.rejectedMemories]);
             const before = snapshot();
             let raw = '';
-            if (rows.length) {
-                const request = reviewOnly ? omissionReviewRequest : memoryRequest;
-                raw = await traceDiagnostic(reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx, request(value.facts.map(fact => ({ ...fact, supportingEvidence: availableSupportingEvidence(fact, ctx.chat, currentSourceChatId, recentWindowStart(ctx.chat), messageSignature) })), rows, contextRows, settings().collectionIntensity, value.collectionPreferences, { nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories, sourceChatId:currentSourceChatId }), profileId, job), { count: rows.length });
+            const targets=resolutionOnly?resolutionTargets(value.facts):[];
+            if (rows.length&&(!resolutionOnly||targets.length)) {
+                const request = resolutionOnly?((_facts,rows,contextRows)=>resolutionPrompt(targets,rows,contextRows)):reviewOnly ? omissionReviewRequest : memoryRequest;
+                raw = await traceDiagnostic(resolutionOnly?'기억 해소 확인':reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx, request(value.facts.map(fact => ({ ...fact, supportingEvidence: availableSupportingEvidence(fact, ctx.chat, currentSourceChatId, recentWindowStart(ctx.chat), messageSignature) })), rows, contextRows, settings().collectionIntensity, value.collectionPreferences, { nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories, sourceChatId:currentSourceChatId }), profileId, job,resolutionOnly?2200:6000), { count: rows.length,mode:resolutionOnly?'resolution':'collection' });
                 if (!sameChat()) return;
                 if (tracked.some(({ id, signature }) => messageSignature(context().chat[id]) !== signature)) {
                     memoryPending = true;
@@ -1988,7 +2008,7 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 applyCollectedMemory({
                     raw, rows, contextRows, sourceChatId: currentSourceChatId, facts: value.facts,
                     nameAliases: value.nameAliases, rejectedMemories: value.rejectedMemories,
-                    autoEvict: settings().autoEvict, memoryLimit: settings().memoryLimit,
+                    autoEvict: settings().autoEvict, memoryLimit: settings().memoryLimit, resolutionOnly, targetIds:resolutionOnly?targets.map(f=>f.id):null,
                 }));
             if (!sameChat()) return;
             if (before !== snapshot() || tracked.some(({id, signature}) => messageSignature(context().chat[id]) !== signature)) {
@@ -1996,10 +2016,11 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 memoryPendingKey = key;
                 return;
             }
+            const checkpoint=memoryBatchCheckpoint(value,state);
             proposedCount += parsed.proposed || 0;
             structuralRejected += parsed.rejected;
             capacityDeferred.push(...result.capacityDeferred);
-            if(receipts.length)state.sourceChanges=[...(state.sourceChanges || []),...receipts].slice(-100);
+            if(receipts.length)state.sourceChanges=[...(state.sourceChanges || []),...receipts];
             value.facts = facts;
             value.aliasSuggestions ??= [];
             for (const suggestion of parsed.aliasSuggestions || []) {
@@ -2012,19 +2033,27 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 state.collectionExclusions = exclusionReport;
             }
             recordMemoryBatch(state, { rows: tracked, start, offset,
-                nextCursor: reviewOnly ? auto.cursor : batch.nextCursor,
-                nextOffset: reviewOnly ? auto.offset : batch.nextOffset, changes: result.changes });
-            if (reviewOnly) { reviewCursor = batch.nextCursor; reviewOffset = batch.nextOffset; }
+                nextCursor: preserveCollectionCursor ? auto.cursor : batch.nextCursor,
+                nextOffset: preserveCollectionCursor ? auto.offset : batch.nextOffset, changes: result.changes });
+            if (preserveCollectionCursor) { reviewCursor = batch.nextCursor; reviewOffset = batch.nextOffset; }
+            auto.maintenanceV1 ||= {};
+            if(recheckOnly){auto.maintenanceV1.recheck.start=batch.nextCursor;auto.maintenanceV1.recheck.offset=batch.nextOffset;}
+            else{auto.maintenanceV1.reviewCursor=batch.nextCursor;auto.maintenanceV1.reviewOffset=batch.nextOffset;}
+            state.extractionCursor = auto.cursor; state.extractionOffset = auto.offset;
+            try {await save();}
+            catch(error){
+                restoreMemoryBatch(checkpoint,value,state,auto,preserveCollectionCursor?checkpoint.auto.cursor:batch.nextCursor,recheckOnly?checkpoint.auto.maintenanceV1?.reviewCursor:batch.nextCursor);
+                throw error;
+            }
             storeSkipped += result.skipped;
             changed += result.added + result.updated + result.archived + result.evicted;
             added += result.added; updated += result.updated; archived += result.archived;
             evicted += result.evicted;
             if (settings().autoEvict) value.lastEvictionSummary = evictionSummaryText(value, evicted, settings().memoryLimit);
             uncertain += parsed.rejected + result.skipped;
-            state.extractionCursor = auto.cursor; state.extractionOffset = auto.offset;
-            await save(); render();
+            render();
         }
-        if ((!reviewOnly || capacityDeferred.length) && sameChat() && !stopExtractionRequested) {
+        if (!resolutionOnly && !recheckOnly && (!reviewOnly || capacityDeferred.length) && sameChat() && !stopExtractionRequested) {
             cleanupResult = await collectionStep(job, () => runAutomaticCleanup(value, { ...ctx, chat: ctx.chat.slice(0, end) }, profileId, sameChat, job)) ?? cleanupResult;
             if (!sameChat()) return;
             if (!cleanupResult.skipped) { await save(); render(); }
@@ -2045,6 +2074,13 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 { recovered: retry.recovered, capacityRemaining: retry.remaining });
             await save(); render();
         }
+        if(sameChat()&&!stopExtractionRequested&&recheckOnly&&reviewCursor>=end){
+            delete auto.maintenanceV1.recheck;await save();
+            if(currentMemoryWork(value,ctx).mode!=='none'){memoryPending=true;memoryPendingKey=key;}
+        }
+        if(sameChat()&&!stopExtractionRequested&&!resolutionOnly&&!recheckOnly&&!reviewOnly&&auto.cursor>=end){
+            auto.maintenanceV1 ||= {};auto.maintenanceV1.scenePaused=false;await save();
+        }
         if (sameChat()) {
             const capacityCount = exclusionReport.items.filter(entry => entry.code === 'capacity').length;
             const cleanupText = (cleanupResult.skipped ? '' : ` · ${cleanupSummaryText(value.lastCleanupReview)}`)
@@ -2060,13 +2096,13 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 await save(); render();
             }
             setCollectionStatus(stopExtractionRequested ? `수집 중단 · 규칙 ${changed}개 반영. 다음에 이어서 수집해요.`
-                : `최근 ${RECENT_MESSAGE_LIMIT}개 대화 ${reviewOnly ? '누락 재확인' : '수집'} 완료 · 규칙 ${changed}개 반영${uncertain ? ` · 형식·출처·중복·한도 검사로 ${uncertain}개는 건너뛰었어요` : ''}${cleanupText}`);
+                : `${resolutionOnly?'기억 해소 확인':reviewOnly?'최근 대화 누락 재확인':'미수집 구간 수집'} 완료 · 규칙 ${changed}개 반영${uncertain ? ` · 형식·출처·중복·한도 검사로 ${uncertain}개는 건너뛰었어요` : ''}${cleanupText}`);
         }
     } catch (error) {
         if (job.controller.signal.aborted || error?.hundredlogCancelled) {
             if (sameOrigin()) setCollectionStatus(`${cleanupOnly ? '수동 청소를' : reviewOnly ? '누락 재확인을' : '수집을'} 중단했어요 · 규칙 ${changed}개 반영. ‘${cleanupOnly ? '지금 청소' : reviewOnly ? '누락 재확인' : '새 대화 갱신'}’으로 다시 시도할 수 있어요.`);
         } else {
-            diagnosticError('규칙 수집', error, { site: 1626 });
+            diagnosticError(resolutionOnly?'기억 해소 확인':'규칙 수집', error, { site: 1626 });
             if (sameChat()) setCollectionStatus(`기억 정리를 멈췄어요: ${error.message} ‘${cleanupOnly ? '지금 청소' : reviewOnly ? '누락 재확인' : '새 대화 갱신'}’으로 다시 시도할 수 있어요.`);
         }
     }
@@ -2123,7 +2159,7 @@ export function installMemoryHooks(ctx = context()) {
     on('GENERATION_AFTER_COMMANDS', async (type, eventData, dryRun) => {
         if (dryRun || ['quiet', 'impersonate'].includes(type) || eventData?.quiet_prompt) return;
         if (!settings().autoMemory) return;
-        normalGenerating = true;
+        normalGenerating = true;cycleStart=context().chat.length;
         // A utility adapter can emit this event while our collection is awaiting it.
         // ST awaits this hook BEFORE reading/clearing/saving the user's input.
         // Never await memoryRun or start an AI collection on this critical path.
@@ -2145,7 +2181,9 @@ export function installMemoryHooks(ctx = context()) {
     // Only a newly received reply may trigger automatic collection here.
     on('GENERATION_STARTED', (type, _options, dryRun) => diagnostic('generation', { mode: type, dryRun: Boolean(dryRun), busy }));
     on('MESSAGE_RECEIVED', (index, type) => {
-        if (collectionEvents.received(context(), index, type)) scheduleMemory();
+        if(!settings().autoMemory)return;
+        if(['quiet','impersonate'].includes(type))return;
+        if(collectionEvents.received(context(),index,type)){memoryPending=true;memoryPendingKey=chatKey(context());}
     });
     on('GENERATION_ENDED', async (type) => {
         if (['quiet', 'impersonate'].includes(type)) return;
@@ -2154,7 +2192,17 @@ export function installMemoryHooks(ctx = context()) {
         if (!nativeReview?.current() && !activeReviewJob) await clearLegacyPrompt();
         if (memoryPending) scheduleMemory();
     });
-    on('GENERATION_STOPPED', async () => { normalGenerating = false; stopReviewJob(); await clearLegacyPrompt(); if (memoryPending) scheduleMemory(); });
+    on('GENERATION_STOPPED', async () => {
+        if(normalGenerating&&settings().autoMemory){
+            const ctx=context(),value=data(false),index=ctx.chat.length-1;
+            if(value&&index>=cycleStart&&isVisibleChatMessage(ctx.chat[index])&&!ctx.chat[index].is_user){
+                const auto=initializeAuto(chatState(value,ctx),ctx.chat);auto.maintenanceV1 ||= {};
+                auto.maintenanceV1.excludedReplies=[...(auto.maintenanceV1.excludedReplies||[]),{id:index,signature:messageSignature(ctx.chat[index])}].slice(-100);
+                scheduleStorageSave();
+            }
+        }
+        normalGenerating=false;stopReviewJob();await clearLegacyPrompt();if(memoryPending)scheduleMemory();
+    });
     for (const event of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(event, index => queueSourceMutation(index,event));
 }
 
@@ -2404,6 +2452,7 @@ async function runReceivedReview(job, message) {
 }
 
 export async function beforeGenerate (_promptChat, _size, abort, type, integrated=false) {
+    if(fileStorage.ready&&!settings().autoMemory)return;
     try {
         await initializeFileStorage();
         if (!busy && !extracting && !translating) await fileStorage.refresh();
@@ -2623,8 +2672,8 @@ function addWandButton() {
     menu.append(button);
 }
 
-export async function main(getSceneConnectionSettings) {
-    sceneSettings = getSceneConnectionSettings;
+export async function main(getSceneConnectionSettings,getSceneState=()=>({available:false})) {
+    sceneSettings = getSceneConnectionSettings;sceneContext=getSceneState;
     const ctx = context();
     await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
     if (!globalThis.SceneLogHundredlogDiagnostics) {
@@ -2699,16 +2748,8 @@ export async function main(getSceneConnectionSettings) {
         render();
         status(`최근 자동 정리에서 바뀐 기억 ${count}개를 되돌렸어요.`);
     });
-    $id('auto-memory')?.addEventListener('change', async (event) => {
-        settings().autoMemory = event.target.checked;
-        settings().enabled = event.target.checked;
-        memoryEpoch++; memoryPending = false;
-        if (!settings().autoMemory) { stopCollection(); stopReviewJob(); }
-        scheduleStorageSave();
-        await clearLegacyPrompt(); render();
-        document.dispatchEvent(new Event('scenelog-backlog-toggle'));
-        status(settings().autoMemory ? `기억 수집·주입을 시작해요. JEV 답변 검수는 ${settings().reviewEnabled ? '켜져' : '꺼져'} 있어요.` : '100LOG를 껐어요. 저장된 규칙은 유지돼요.');
-        if (settings().autoMemory) scheduleMemory();
+    $id('auto-memory')?.addEventListener('change', event => {
+        void setBrowserEnabled(event.target.checked).catch(storageNotice);
     });
     $id('auto-cleanup')?.addEventListener('change', (event) => {
         settings().autoCleanup = event.target.checked;
@@ -2777,12 +2818,13 @@ export async function main(getSceneConnectionSettings) {
         status(`현재 규칙이 ${settings().cleanupThreshold}개 이상 쌓이면 자동 청소를 시작해요.`);
     });
     $id('analysis-interval')?.addEventListener('change', (event) => {
-        settings().analysisInterval = positiveInteger(event.target.value, 1);
+        if(!Number.isSafeInteger(Number(event.target.value))||Number(event.target.value)<10){event.target.value=String(settings().analysisInterval);status('자동 수집 주기는 10턴 이상 정수로 입력해 주세요.');return;}
+        settings().analysisInterval = collectionInterval(event.target.value);
         event.target.value = String(settings().analysisInterval);
         scheduleStorageSave();
         render();
         scheduleMemory();
-        status(`AI 답변 ${settings().analysisInterval}개마다 연속성 규칙을 자동 갱신해요.`);
+        status(`${settings().analysisInterval}턴마다 새 기억을 수집하고 미해결 기억은 매 턴 확인해요.`);
     });
     $id('stop')?.addEventListener('click', stopCollection);
     ctx.eventSource.on((ctx.eventTypes ?? ctx.event_types).CHAT_CHANGED, () => {
@@ -2797,13 +2839,13 @@ export async function main(getSceneConnectionSettings) {
         const value = data();
         const state = chatState(value, context(), false);
         if (state) initializeAuto(state, context().chat);
-        collectionEvents.loaded(context());
+        collectionEvents.loaded(context());sourceVisibility={key:chatKey(context()),flags:context().chat.map(message=>Boolean(message&&(message.is_hidden||message.hidden||message.is_system)))};
         scheduleStorageSave();
         if (!extracting) status('준비됐어요.'); render();
         void clearLegacyPrompt();
     });
     const initial = data();
-    collectionEvents.loaded(ctx);
+    collectionEvents.loaded(ctx);sourceVisibility={key:chatKey(ctx),flags:ctx.chat.map(message=>Boolean(message&&(message.is_hidden||message.hidden||message.is_system)))};
     const initialState = chatState(initial, ctx, false);
     if (initialState) initializeAuto(initialState, ctx.chat);
     await clearLegacyPrompt();
@@ -2814,3 +2856,30 @@ export async function main(getSceneConnectionSettings) {
 
 
 export function browserTurnEnabled() { return Boolean(fileStorage.ready && fileStorage.value.autoMemory); }
+
+export function browserMemoryPreview() {
+    if(!fileStorage.ready)return {text:'',phase:'loading'};
+    if(!browserTurnEnabled())return {text:'',phase:'disabled'};
+    const ctx=context(),owner=data(false);
+    if(!owner)return {text:'',phase:'preview'};
+    const prepared=chatState(owner,ctx,false)?.lastInjection;
+    if(prepared)return {text:prepared,phase:'prepared'};
+    const facts=owner.facts.filter(fact=>fact.active&&isCurrent(fact)).map(fact=>resolveFactNames(fact,owner.nameAliases));
+    return {text:memoryInjection(facts,recentChat(ctx),MAX_FACTS,true),phase:'preview'};
+}
+
+export async function setBrowserEnabled(enabled) {
+    const config=settings();
+    config.autoMemory=Boolean(enabled);config.enabled=Boolean(enabled);
+    memoryEpoch++;memoryPending=false;
+    if(!enabled){
+        stopCollection();stopReviewJob();stopTranslationRequested=true;
+        if(sourceMutationTimer!==null){clearTimeout(sourceMutationTimer);sourceMutationTimer=null;}
+    }
+    // Save the same existing flags; do not create a second activation setting.
+    const cleared=clearLegacyPrompt();
+    render();document.dispatchEvent(new Event('scenelog-backlog-toggle'));
+    await Promise.all([cleared,fileStorage.save()]);
+    status(enabled?`기억 수집·주입을 시작해요. JEV 답변 검수는 ${config.reviewEnabled?'켜져':'꺼져'} 있어요.`:'100LOG를 껐어요. 저장된 규칙은 유지돼요.');
+    if(enabled)scheduleMemory();
+}

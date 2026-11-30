@@ -50,7 +50,7 @@ export async function checkCharacterDeletion(page,store,requests,setViewportSize
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),count.selectOption('1')]);
     assert.equal(store.settings.global.recentTurns,1);
     assert.equal(await continuity.count(),0);
-    assert.equal(store.settings.global.continuityEnabled,true);assert.equal(store.settings.global.recentTurns,1);
+    assert.equal(store.settings.global.continuityEnabled,false);assert.equal(store.settings.global.recentTurns,1);
     assert.equal(await count.locator('option[value="1"]').count(),1);
     assert.equal(await count.inputValue(),'1','collection does not change foreground context settings');
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),count.selectOption('5')]);

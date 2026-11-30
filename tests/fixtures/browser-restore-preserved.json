@@ -1,7 +1,6 @@
 {
   "baseline": "1.1.9",
   "files": {
-    "index.js": "6943754a7c7e30c903570f1401ba8c72852be93ad4a2dec11c2f761e8b9accf1",
     "prompt-library.js": "bf0a014c1ad90eb3d3f40fafdd9624ec1ec801e3ea31195dbbf2c0a65f4bac2b",
     "src/adapters/answer-value.js": "1e726f4612213492e215b26113874c5f5c72d5fa71ab6569225d02013adc25e9",
     "src/adapters/app-execution-protocol.js": "a2670a59ad1cf4c8d337a916ee9637586d1c79bc0f9e4ca68fa56526b1576591",
@@ -71,7 +70,6 @@
     "src/continuity/actors.js": "11aea223e1b6b5f30204463b309182c55aa9d3f439da85db88d8e52e5be02471",
     "src/continuity/analysis-context.js": "5cfe0f10b4c1a4735d1a57baecddf5c9eb8bbcf304d0b03644bce750f45ebc05",
     "src/continuity/analysis-scheduler.js": "eeaef602125d41f22a9ecb5cfa2f51e1c0ed298376579d32f18151d0830e8be1",
-    "src/continuity/auxiliary-runtime.js": "4ee8db2710c0e7db3b9d8c172549531ddbd4e4b9949828947261f152b65bc453",
     "src/continuity/cache.js": "420ca26fcf45744167e9273fb1bfc823045b9f44a9a0ee40caee612c223eff1f",
     "src/continuity/candidates.js": "288a1387e9f05670098a5eaf51f858eb4ab3fc05c26d600d1cd24d766c677791",
     "src/continuity/commit-analysis.js": "688306593c65aa326c8f47c3912812fb732a34039b30626d3b6efb33b0bff476",
@@ -147,7 +145,6 @@
     "src/injection/opportunity.js": "33e72102b7457e6379e44f9a1e5464ff072e38a7b01e359164559717794b2f92",
     "src/injection/output-block.js": "8383ccd59f1b8cbd2c41988a24ce710908aeecd84f60ad77cfa3b3a37c2a1ffe",
     "src/injection/paused.js": "fae0c4a6c3a248726b1136d97eeb9ddc8ef7c46095bd898864fb9a855c32035a",
-    "src/injection/prepare.js": "e42fb9c572b4710858d5bb88596e75cf48b7c523600e318695223ef2d12bfe7b",
     "src/injection/preset-catalog.js": "eaa7d2e903459c96e4fdea0635ef7ffdc08c0d2760211a17cae12dd6ec30551c",
     "src/injection/preset-entry-contract.js": "c41832a4dada82c491fc464f45bae0e9587d201b32e67b5952a193d0ecd66bdf",
     "src/injection/preset-position.js": "e089584943eacfecc6363ecfbb0ec0330a64d02cfb5f785bb75de07e022c14a8",
@@ -170,7 +167,6 @@
     "src/lifecycle/output.js": "d588921c08fb47557855fc0bedc4271fd239f5a584ca0eadf01d033f40bed68c",
     "src/lifecycle/rollback.js": "b001492bac33ab9a3e5da07979e81931310ca35ff25c49d71fe3de4c20a94331",
     "src/lifecycle/snapshots.js": "26ee714d8f21e05fb8a4ccff45e7dfedc76ac3477dd7c476bd5b7b77d568e3d5",
-    "src/lifecycle/startup.js": "dc869fd863f0c0c9662ae990c6d9d436ec5f784579005fafa32fc0d4c08dabbe",
     "src/lifecycle/visibility.js": "b4c70bf58e1e9784d20f70ae60df499b05bc618ee420ca8d325fce189ba6975f",
     "src/lifecycle/watchdog.js": "c2ccaa63c769381699fc5a45746967d7ea3c54946b0a52be55f0545848978246",
     "src/migration/account.js": "4a40f9eb0d7e8136d494c86db8d8749032171478d22aff50a28b0e0298157cc2",
@@ -220,12 +216,10 @@
     "src/storage/chat-cleanup.js": "58b00975124d5aa60ce2fbb283fe480d5dfacc5017f356948b3539b375d54600",
     "src/storage/common-preferences.js": "d5efe3958a5667d59b5bccb023224648cbd5c6bbf220742e97e075a38e32032e",
     "src/storage/companions.js": "1b8d59cdadddd0f461f1e802f617b21786df4112a597ebd24f9cd4c7f7f9c680",
-    "src/storage/contract.js": "ffabdc0ebe1e6736c1c5d918afb6ee2b1c40453a7884c0725556d46b0b68f510",
     "src/storage/deferred-output.js": "73841c45dcb4c8120e562306eed83ea046ba30c3524faaef55b1209a0843f4af",
     "src/storage/emotions.js": "ae1629fc5934ede9c8b3e51d34be74b84e05f431549eb486d2f6a50ca19aa1bf",
     "src/storage/history.js": "87423d4da996d7f89348eed653faf9a6310b0539f6751e45f39a5ca5fbcb4ea6",
     "src/storage/http.js": "df9e9183b32fd373dc98e36bf0849e0e7fa45dca2981269502d3ddec13b25633",
-    "src/storage/hydrate.js": "03bd03db512e716d840ed82d4d3c55f8a173d9e7ccd090d942218fbe4edec6f8",
     "src/storage/identity.js": "a7a41f8606fd13056d626a696828e6f16f387680be1e6deb834ddd2b7ad9440d",
     "src/storage/independent-room.js": "791e58cdd4817658ce389607f618cb017e2e8b33d15c8c9db17b553e2341a0ff",
     "src/storage/injection-placement.js": "54fbe72544ea42c19b4bbec95eb4064b09a8702b17e7d113fc4b37ab96a305c9",
@@ -262,17 +256,14 @@
     "src/ui/compiler-copy.js": "b115f3ef9c236915116af2c3217cd59886f791f6c5894140de4654d4331b1983",
     "src/ui/controller.js": "d55c7c7a583174f531e8ecf480daf09c6cde9edc8ebea3e675af5a0324951697",
     "src/ui/current-status-model.js": "ec6799be7763c6ef262b58a05976067db210a403f5e144874da76ba3e8b61f53",
-    "src/ui/current-status.js": "2519ff97ef765f9dd8db433bbfc2855abd3d8700e5039b6c43c5700745b709e5",
     "src/ui/embedding-maintenance.js": "ca1c4f9ad18019744de9ea0b7c2e41c2a8aecc2ad7fb5097e6cf4479ceaf8ab0",
     "src/ui/font-size.js": "75ea397111bb616039bae5bdefe22f935642b2d22d28343c2bab9da602bbfd7e",
     "src/ui/forms/backup.js": "0934d3667b52482e6dc9f8ce39706e996598c3a09bfa44202753fdacdfc1c400",
     "src/ui/forms/common.js": "699b6d9d38d158991097b30320676c88a73ba6f38b4229d421b14a7b3af151b2",
-    "src/ui/forms/settings.js": "bb697e48f7859bb54665280e7bbc2042269bf965596637d088691963e24314fb",
     "src/ui/forms/world.js": "3e4210fa56cfb0e63ea67b3aca4223244345a82adaa83cc51e951e7d84caa3c4",
     "src/ui/jev-settings.js": "d593b47da1c53ec7c1a4fcff9d46a236ac31427981745b7eaad0504c6527898b",
     "src/ui/macro-preview.js": "7f649717b821ff8f06698091153b07cb745d3a8b823686efb161403cdbdd6c06",
     "src/ui/mascot.js": "e3798550ed02a36f9790fefc7d90ee202ba7b37e4ca403b1fad8c32f275461bf",
-    "src/ui/nanogpt-jev.js": "dd28d2df8e8196a6930fae81cb2b06175f7eff6b15fe40dbbfc497347b7e64f4",
     "src/ui/opportunity-copy.js": "8338b1051d06232075bd600b7ee32f5b2623fa43b2f50a67ce75f34879378888",
     "src/ui/opportunity-results.js": "ab8dc4cc8cc1e77344af14c791bf57174727edb99c8cbd3898f729dc43d9b4b9",
     "src/ui/opportunity-settings.js": "7d9d562770ef068872cf6d87f5e0df5ad891d114a28c1de43a6caf4e1aaffd3b",
@@ -286,7 +277,6 @@
     "src/ui/record-file.js": "d5dcc187e2540ab4c001b8db9e4a58fddee6121d665f0db2fabe15321cbb812b",
     "src/ui/results.js": "193164750c8295883306b47fedaf411e67c744d1464681790c88227783c25541",
     "src/ui/results/character.js": "2443f633e64d383df8f0215c748bff00d1978f3530fb77286c899f09eea211c7",
-    "src/ui/results/continuity.js": "33023e0e378af8328fd4f666e15b79fdcbb9911c93331d5e6d7dc7c4ff9afd0c",
     "src/ui/results/judgment.js": "54fa63a36ea46b78fb568944993b0449709a5dec9d6d889e23d59c024c8aa7e9",
     "src/ui/results/storage.js": "31a22cd0260f7d496869ccba9a8b5940d166c01e6a9787215c4dbc7c2c8e2679",
     "src/ui/retrieval-settings.js": "da5d7501295068e51c1bd6bccb9b93958ec599e3fbbe0433b04dfef64e45ebdb",
@@ -294,9 +284,7 @@
     "src/ui/seasonal.js": "11f120fdbb965d3b29a1c968e1345470cfa9ce5e6d29da68303f6418c6d0604f",
     "src/ui/server-check.js": "b3918c365f1a733d31b64a85d6ea1b3a2183ace8d133b862e4d0c1613899a307",
     "src/ui/server-progress.js": "27a5655382e64c4901f03ddf7a5520070d2efc01185ddb4220e7b87a4d177f5e",
-    "src/ui/settings-tabs.js": "4684b2553dad74b7a822ef0f6d273a23a24f03a68981d29f4edb833bb59b1f7d",
     "src/ui/shared-storage.js": "07e9c182ca6d0d6f2f23ec4b58ec3a732ec090c26a9a50ec491beb990ba1a8bc",
-    "src/ui/shell.js": "419e47b39223ec5a71089365369d6a389b27f41f9c0c15709224ee6225ca1521",
     "src/ui/status.js": "15f52b88d961699876f46d1dc5935ede85e69a2bc687257f2a8e321f2fc43b28",
     "src/ui/storage-maintenance.js": "94a30d0a587847ee2c87cf0a1f520a9ed372bc1336e5148c7b7da5eccf268b49",
     "src/ui/toasts.js": "42f66dbb06b8b786d9ee1aa4e99dcbb8d9590157acf1a1271d7d993acc7590d3",
@@ -313,14 +301,10 @@
     "src/vendor/100log/core.js": "a80deeef3f66d16bd354e8ca56fb659985b67b38afcf13d13e6723640f490af4",
     "src/vendor/100log/diagnostics.js": "76deb894a46bd3c807f924771f2b5c111ff8af0adb3bc97a82e0dd7809bb03ef",
     "src/vendor/100log/file-storage.js": "751f159db4ac249e853c8ca77228f4ce7dfb31d4f3c7458476a3583166e5bd43",
-    "src/vendor/100log/memory-engine.js": "7041b75df302cc492a0acc43a255e197c85c3bd460a27370b963c5314b6644d5",
     "src/vendor/100log/memory-scope.js": "ba9635bf5111a07150f2da9237b7b60d4949bcf2f9da8bd55cb51fa60c53a6ce",
     "src/vendor/100log/native-review.js": "1db95fbf21e2749f3711c27810906b9a08c56450921adda7f71d9ee356563f76",
     "src/vendor/100log/reset-checkpoints.js": "13fea57fc49edb2b570555eb1e68eecb85de5600fc29204148c13f6c066ec03e",
-    "src/vendor/100log/retention.js": "656bb7ea501ede83feec2e5184509fba40a7429c0fa279a615e03182a89a7340",
     "src/vendor/100log/review-prompt.js": "de673de3eb5d516c9ce5db886a42b7bdcc57d5bb89501519927813d95e7348b4",
-    "src/vendor/100log/settings.html": "ad4a4bb59c02ba0f71a5047f550714eed772ff488441047645fb5669f385a385",
-    "src/vendor/100log/source-mutations.js": "170b1279f0dcfeddcc67647f0cfa35dc9d5f08822f81aab6d61ac625d7373c0f",
     "src/vendor/100log/style.css": "206962b483e07069bf152be6af420e17d0d6169ef7607372465a066f194f0707",
     "src/vendor/character-reasoner/index.js": "57958076cb49fbc4c5bec8f4ef30f4570fa9ee7c07d34bb43cdb4d84045787b7",
     "src/vendor/character-reasoner/sync.json": "c7a3da3daa3a8539793b5fd88e316ac35e74cf271a46b4e38c3db28a705e8dc9",
@@ -339,8 +323,7 @@
     "src/world/selection.js": "fc26f34b5d7197ddd1595a1d08706421e1736828154cd80190a195b0d1176a0e",
     "src/world/shared-library.js": "b1df5d34b929f3baec887965c1f28d2948e200e2fa5078d26d6636cab7308a16",
     "src/world/story-direction.js": "606d9c39c53d3e437f63322ecd521e488227886be4abbfc0687d46d65c7936cd",
-    "st-adapter.js": "02e6b2668d8c3e089b0378369e782e9c5deab30b5bc5c6c34ddfbea84daccb8f",
-    "style.css": "fc2da1efdf5202b08c676ed2f0776cf9d77ffeeaaac79c0c7b9892835486636d"
+    "st-adapter.js": "02e6b2668d8c3e089b0378369e782e9c5deab30b5bc5c6c34ddfbea84daccb8f"
   },
   "automaticInjectionFixFiles": [
     "src/debug/execution-report.js",
@@ -348,5 +331,30 @@
     "src/injection/receipt.js",
     "src/injection/writer.js",
     "src/lifecycle/generation.js"
-  ]
+  ],
+  "usageToggleFixFiles": {
+    "src/ui/forms/settings.js": "bb697e48f7859bb54665280e7bbc2042269bf965596637d088691963e24314fb",
+    "src/ui/shell.js": "419e47b39223ec5a71089365369d6a389b27f41f9c0c15709224ee6225ca1521"
+  },
+  "backlogMaintenanceFixFiles": {
+    "index.js": "6943754a7c7e30c903570f1401ba8c72852be93ad4a2dec11c2f761e8b9accf1",
+    "src/continuity/auxiliary-runtime.js": "4ee8db2710c0e7db3b9d8c172549531ddbd4e4b9949828947261f152b65bc453",
+    "src/injection/prepare.js": "e42fb9c572b4710858d5bb88596e75cf48b7c523600e318695223ef2d12bfe7b",
+    "src/lifecycle/startup.js": "dc869fd863f0c0c9662ae990c6d9d436ec5f784579005fafa32fc0d4c08dabbe",
+    "src/storage/contract.js": "ffabdc0ebe1e6736c1c5d918afb6ee2b1c40453a7884c0725556d46b0b68f510",
+    "src/storage/hydrate.js": "03bd03db512e716d840ed82d4d3c55f8a173d9e7ccd090d942218fbe4edec6f8",
+    "src/ui/results/continuity.js": "33023e0e378af8328fd4f666e15b79fdcbb9911c93331d5e6d7dc7c4ff9afd0c",
+    "src/vendor/100log/memory-engine.js": "7041b75df302cc492a0acc43a255e197c85c3bd460a27370b963c5314b6644d5",
+    "src/vendor/100log/retention.js": "656bb7ea501ede83feec2e5184509fba40a7429c0fa279a615e03182a89a7340",
+    "src/vendor/100log/settings.html": "ad4a4bb59c02ba0f71a5047f550714eed772ff488441047645fb5669f385a385",
+    "src/vendor/100log/source-mutations.js": "170b1279f0dcfeddcc67647f0cfa35dc9d5f08822f81aab6d61ac625d7373c0f"
+  },
+  "backlogDisplayFixFiles": {
+    "src/ui/current-status.js": "2519ff97ef765f9dd8db433bbfc2855abd3d8700e5039b6c43c5700745b709e5",
+    "src/ui/settings-tabs.js": "4684b2553dad74b7a822ef0f6d273a23a24f03a68981d29f4edb833bb59b1f7d",
+    "style.css": "fc2da1efdf5202b08c676ed2f0776cf9d77ffeeaaac79c0c7b9892835486636d"
+  },
+  "nanoJevKeyFixFiles": {
+    "src/ui/nanogpt-jev.js": "dd28d2df8e8196a6930fae81cb2b06175f7eff6b15fe40dbbfc497347b7e64f4"
+  }
 }

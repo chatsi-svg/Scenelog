@@ -41,7 +41,6 @@ export function bindSettingsTabs({ document, dialog }) {
     const overviewSlot = document.getElementById('sr-backlog-overview-slot');
     const translationSlot = document.getElementById('sr-backlog-translation-slot');
     const storageSlot = document.getElementById('sr-backlog-storage-slot');
-    const screenHeader = document.getElementById('sr-backlog-screen-header');
     const screenStatus = document.getElementById('sr-backlog-screen-status');
     const screenDescription = document.getElementById('sr-backlog-description');
     const restore = [];
@@ -102,11 +101,6 @@ export function bindSettingsTabs({ document, dialog }) {
             memory.hidden = false;
             screenStatus.hidden = true;
         }
-        const title = document.getElementById('hundredlog-title');
-        if (title) {
-            move(title, screenHeader);
-            screenHeader.querySelector('h3').hidden = true;
-        }
         const overview = document.querySelector('#hundredlog .hundredlog-overview');
         if (overview) {
             move(overview, overviewSlot);
@@ -159,7 +153,6 @@ export function bindSettingsTabs({ document, dialog }) {
         status.hidden = false;
         screenStatus.hidden = false;
         screenDescription.hidden = false;
-        screenHeader.querySelector('h3').hidden = false;
         mounted = false;
     }
     const observer = new MutationObserver(mountBacklog);

@@ -64,6 +64,7 @@ export function forgetFactCopies(value, id, text) {
     if (value.embeddingIndex?.entries) delete value.embeddingIndex.entries[id];
     for (const state of [...Object.values(value.chats ?? {}), value]) {
         if (state.sourceChanges) state.sourceChanges=state.sourceChanges.filter(change=>change.id!==id && change.replacement!==id);
+        if(state.invalidatedChanges)state.invalidatedChanges=state.invalidatedChanges.filter(change=>change.id!==id&&change.replacement!==id);
         if (state.autoMemory?.journal) for (const entry of state.autoMemory.journal) {
             entry.changes = (entry.changes ?? []).filter(change => change.id !== id);
             for (const change of entry.changes) for (const snapshot of [change.before, change.after]) {

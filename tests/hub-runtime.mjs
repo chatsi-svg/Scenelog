@@ -47,7 +47,7 @@ hub.endCycle();
 let completePrimary,completedFallback=false;
 const ongoing=hub.ensurePrepared({key:'overlap',trigger:'after_commands',request:{type:'normal',inputKey:'input',sourceKey:'source',contextKey:'context'}},()=>new Promise(resolve=>{completePrimary=resolve;}));
 await Promise.resolve();
-const lifecycle=createGenerationLifecycle({hub,stateChatKey:()=>identity,recentContext:()=>({contextKey:'context'}),currentInputKey:()=> 'input',sourceRevisionKey:()=> 'source',record:()=>({}),selectedWorld:()=>null});
+const lifecycle=createGenerationLifecycle({settings:{enabled:true},hub,stateChatKey:()=>identity,recentContext:()=>({contextKey:'context'}),currentInputKey:()=> 'input',sourceRevisionKey:()=> 'source',record:()=>({}),selectedWorld:()=>null});
 const overlappingFallback=lifecycle.prepareFallback('normal').then(()=>{completedFallback=true;});
 await Promise.resolve();assert.equal(completedFallback,false,'manifest fallback must await a primary still executing');
 completePrimary();await ongoing;await overlappingFallback;assert.equal(completedFallback,true);

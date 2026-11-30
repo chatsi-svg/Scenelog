@@ -13,14 +13,31 @@ package = json.loads((plugin / 'package.json').read_text(encoding='utf-8'))
 # Browser releases retain the existing storage/connection plugin unchanged.
 provenance = json.loads((root / 'scripts/provenance.json').read_text(encoding='utf-8'))
 if provenance.get('extensionExecution') == 'browser':
+    files = sorted(p for p in plugin.rglob('*') if p.is_file())
+    if '--connections-only' in sys.argv:
+        allowed={'server-plugin/nanogpt-jev.cjs','server-plugin/package.json','server-plugin/index.cjs'}
+        assert {p.relative_to(root).as_posix() for p in files} == set(provenance['sharedPluginFiles'])
+        for relative, expected in provenance['sharedPluginFiles'].items():
+            if relative not in allowed:
+                assert hashlib.sha256((root / relative).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected, relative
+        contents={p:p.read_bytes().replace(b'\r\n',b'\n') for p in files}
+        provenance['sharedPluginVersion']=package['version']
+        provenance['sharedPluginFiles']={p.relative_to(root).as_posix():hashlib.sha256(contents[p]).hexdigest() for p in files}
+        (root/'scripts/provenance.json').write_text(json.dumps(provenance,indent=2)+'\n',encoding='utf-8')
+        manifest={'name':package['name'],'version':package['version'],'files':[{'path':p.relative_to(plugin).as_posix(),'bytes':len(contents[p]),'sha256':hashlib.sha256(contents[p]).hexdigest()} for p in files]}
+        (root/'downloads/plugin-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8')
+        with zipfile.ZipFile(root/f"downloads/scenelog-server-plugin-v{package['version']}.zip",'w',zipfile.ZIP_DEFLATED) as archive:
+            for p in files:
+                info=zipfile.ZipInfo('scene-reader-jev/'+p.relative_to(plugin).as_posix(),(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED
+                archive.writestr(info,contents[p])
     for relative, expected in provenance['sharedPluginFiles'].items():
         assert hashlib.sha256((root / relative).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected, relative
     with zipfile.ZipFile(root / f"downloads/scenelog-server-plugin-v{package['version']}.zip") as archive:
         assert archive.testzip() is None
         for relative in provenance['sharedPluginFiles']:
-            file = root / relative
-            assert archive.read('scene-reader-jev/' + file.relative_to(plugin).as_posix()) == file.read_bytes().replace(b'\r\n', b'\n'), relative
-    print(f"Verified unchanged storage/connection plugin {package['version']}")
+            file=root/relative
+            assert archive.read('scene-reader-jev/'+file.relative_to(plugin).as_posix())==file.read_bytes().replace(b'\r\n',b'\n'),relative
+    print(f"Verified shared storage/connection plugin {package['version']}")
     sys.exit(0)
 
 # Package the same pure decision and memory rules used by the extension and headless runner.

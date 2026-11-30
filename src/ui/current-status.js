@@ -2,7 +2,7 @@ import {createCurrentStatusModel} from './current-status-model.js';
 import {MASCOT_ICON_URL,MASCOT_ERROR_URL} from './mascot.js';
 
 const STATES={partial:'일부 반영',waiting:'수집 대기',idle:'확인 전',unused:'사용 안 함',not_run:'실행 전',needs_setup:'설정 필요',running:'진행 중',success:'완료',failed:'오류',cancelled:'중단',skipped:'주입할 내용 없음'};
-const TITLES={error:'확인할 문제가 있습니다',success:'주입·연속성 상태',neutral:'주입·연속성 상태'};
+const TITLES={error:'주입 상태',success:'주입 상태',neutral:'주입 상태'};
 function resultLabel(row) {
     if(row.id==='delivery')return ({success:'확인됨',idle:'확인 전',failed:'오류',skipped:'주입할 내용 없음'})[row.state] || STATES[row.state];
     if(row.id==='continuity')return ({running:'실행 중',success:'실행 완료'})[row.state] || STATES[row.state];
@@ -40,10 +40,10 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',backlogEna
         panel.hidden=!open;
         if(!open){activityObserver?.disconnect();return;}
         const title=document.createElement('strong');title.textContent=TITLES[state.tone];
-        const note=document.createElement('p');note.className='sr-status-note';note.textContent=backlogEnabled()?'백로그 주입':'실제 주입은 전송 요청에서, 연속성 추론은 분석 실행 결과로 확인합니다. 자세한 분석 내용은 아래 연속성 추론에서 확인하세요.';
+        const note=document.createElement('p');note.className='sr-status-note';note.textContent='실제 주입은 전송 요청에서 확인합니다. 기억 수집 결과는 100로그 상태에서 확인하세요.';
         const rows=document.createElement('div');rows.className='sr-status-rows';
-        const order={delivery:0,continuity:1};
-        for(const row of state.rows.filter(row=>row.id in order||row.state==='failed').sort((a,b)=>(order[a.id]??2)-(order[b.id]??2))){
+        const order={delivery:0};
+        for(const row of state.rows.filter(row=>row.id!=='continuity'&&(row.id in order||row.state==='failed')).sort((a,b)=>(order[a.id]??2)-(order[b.id]??2))){
             const item=document.createElement('div');item.className='sr-status-row';item.dataset.state=row.state;item.dataset.statusId=row.id;
             const label=document.createElement('span');label.textContent=row.label;
             const result=document.createElement('b');result.textContent=resultLabel(row);
@@ -56,7 +56,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',backlogEna
         const label = document.createElement('span');
         label.textContent = '100로그 상태';
         const caption = document.createElement('b');
-        caption.textContent = '최근 작업';
+        caption.textContent = backlogEnabled()?'최근 작업':'사용 안 함';
         backlog.append(label, caption, document.createElement('small'));
         rows.append(backlog);
         panel.replaceChildren(title,note,rows);

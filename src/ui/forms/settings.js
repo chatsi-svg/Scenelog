@@ -1,3 +1,4 @@
+import {renderUsageToggle} from '../usage-toggle.js';
 import {emptyProgress} from '../../scene/progress-tracking.js';
 import {renderJevConnection} from '../nanogpt-jev.js';
 import {renderBehaviorToggle} from '../behavior-toggle.js';
@@ -51,7 +52,7 @@ function setFormValues() {
     setChecked('sr-npc-user', prefs.npcToUser);
     setChecked('sr-user-misfortune', prefs.userMisfortune);
     setChecked('sr-enabled', deps.settings.enabled);
-    setChecked('sr-extension-enabled', deps.settings.enabled);
+    renderUsageToggle(deps.document,deps.settings.enabled);
     const chatIcon = deps.document.getElementById('scene-reader-quick-button');
     if (chatIcon) chatIcon.hidden = false;
     setChecked('sr-auto', deps.settings.autoJudge);
@@ -132,7 +133,7 @@ async function saveGlobal(key, value) {
     const previous = target[key];
     target[key] = value;
     try { await deps.saveServerSettings(); deps.saveSettingsDebounced(); }
-    catch (error) { if (current() && deps.settings===target) target[key] = previous; setFormValues(); throw error; }
+    catch (error) { if (current() && deps.settings===target && !(key==='enabled'&&value===false)) target[key] = previous; setFormValues(); throw error; }
 }
 
 async function saveRetrievalSettings(patch) {

@@ -44,13 +44,13 @@ import * as identity from '../../src/context/message-identity.js';
 import * as toasts from '../../src/ui/toasts.js';
 import { MASCOT_ICON_URL } from '../../src/ui/mascot.js';
 const source = (await readFile(new URL('../../src/app/bootstrap.js', import.meta.url), 'utf8'))
-    .replace(/^export (?=(?:async )?function (?:getSceneConnectionSettings|createServerRuntime)\()/gm, '')
+    .replace(/^export (?=(?:async )?function (?:getSceneConnectionSettings|getSceneCollectionState|createServerRuntime)\()/gm, '')
     .replace(/^import[\s\S]*?from\s+['"][^'"]+['"];\r?\n/gm, '');
 import {classifyAnswers} from '../../src/decision/classify.js';
 export function fixture({analysis=false,sceneFactory=createSceneExecution}={}) {
     const ctx = { characterId: 1, chatId: 'room-A', name1: 'User', name2: 'Hunter', chat: [], saveMetadata: async () => {} };
     const sandbox = {
-        backlogTurnEnabled:()=>false, classifyAnswers, ...hubBindings, createUiController,createSceneExecution:sceneFactory,createOutputLifecycle,createRepository, createVectorRetrieval, RETRIEVAL_PROVIDERS, ...knowledge, ...memory, createResults, createDraws, ...policy, ...coordinator, dialogTemplate, ...presentation, ...characterPrompts, ...npcSheet, ...jobs, ...identity, ...toasts, ...prompt, ...advanced, ...world, ...seasonal, ...runtime, ...decision, ...state, ...action, ...hooks, ...continuity, ...profile, ...character, ...legacyProfiles, ...security, ...stateContract, ...stateCollector, ...stateMainOutput, ...stateProfileOutput, ...sexualConduct,
+        backlogTurnEnabled:()=>false, backlogPreview:()=>({text:'',phase:'disabled'}), classifyAnswers, ...hubBindings, createUiController,createSceneExecution:sceneFactory,createOutputLifecycle,createRepository, createVectorRetrieval, RETRIEVAL_PROVIDERS, ...knowledge, ...memory, createResults, createDraws, ...policy, ...coordinator, dialogTemplate, ...presentation, ...characterPrompts, ...npcSheet, ...jobs, ...identity, ...toasts, ...prompt, ...advanced, ...world, ...seasonal, ...runtime, ...decision, ...state, ...action, ...hooks, ...continuity, ...profile, ...character, ...legacyProfiles, ...security, ...stateContract, ...stateCollector, ...stateMainOutput, ...stateProfileOutput, ...sexualConduct,
         attachConsoleReporter,createAuxiliaryRuntime,currentContext: ctx, chat_metadata: {}, extension_settings: {}, MASCOT_ICON_URL,
         console, structuredClone, setTimeout, clearTimeout, AbortController, AbortSignal,
         jQuery() {}, document: { getElementById() { return null; } },

@@ -30,13 +30,14 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null, ba
         && (backlogText===undefined || preparedJudgment===judgment.payload);
     let payload=useJudgment?judgment.payload:'';
     let characterDelivery=useJudgment?judgment.characterDelivery:null;
+    const memory=deps.settings.enabled?String(backlogText||''):'';
     if(backlogText!==undefined){
         const replace=(text,key)=>{
             const offset=characterDelivery?.continuitySlot?.[key];
-            if(Number.isInteger(offset))return text.slice(0,offset)+(backlogText?backlogText+'\n\n':'')+text.slice(offset+characterDelivery.continuityLength);
+            if(Number.isInteger(offset))return text.slice(0,offset)+(memory?memory+'\n\n':'')+text.slice(offset+characterDelivery.continuityLength);
             // Previously saved judgments predate slot offsets.
             const old=/<CONTINUITY_CONTEXT>[\s\S]*?<\/CONTINUITY_CONTEXT>/;
-            return old.test(text)?text.replace(old,()=>backlogText):[text,backlogText].filter(Boolean).join('\n\n');
+            return old.test(text)?text.replace(old,()=>memory):[text,memory].filter(Boolean).join('\n\n');
         };
         payload=replace(payload,'payload');
         if(characterDelivery?.scenePayload)characterDelivery={...characterDelivery,scenePayload:replace(characterDelivery.scenePayload,'scenePayload')};
@@ -83,7 +84,7 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null, ba
     Object.assign(deps.activeGenerationCycle.injection,routing);
     deps.activeGenerationCycle.injection.judgmentPayload=useJudgment?judgment.payload:null;
     deps.activeGenerationCycle.injection.sceneRequired=Boolean(deps.settings.enabled && !['disabled','ooc_skip','ooc_debug'].includes(deps.activeGenerationCycle.mode));
-    if(backlogText!==undefined)deps.activeGenerationCycle.injection.backlogPayload=String(backlogText||'');
+    if(backlogText!==undefined)deps.activeGenerationCycle.injection.backlogPayload=memory;
     if(independent)deps.activeGenerationCycle.stateCaptureEnabled=mainCapture&&roster.length>0;
     deps.activeGenerationCycle.injection.statePayload=payload?appliedJudgment?.statePayload||'':'';
     const preview = deps.document.getElementById('sr-prompt-preview');

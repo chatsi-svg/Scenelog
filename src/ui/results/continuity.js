@@ -1,5 +1,3 @@
-import {COMPACT_CONTRACT,compactContext} from '../../continuity/compact-context.js';
-import {analysisFailureTitle,analysisFailureReason} from '../../continuity/failure.js';
 export function createContinuityView(deps) {
 function renderReasonerProfiles() {
     const {settings, characterStore, backupList, reasonerProfiles, reasonerProfileError, characterAnalysisSelection, activeInjectionPayload} = deps.readState();
@@ -16,32 +14,14 @@ function renderReasonerProfiles() {
 }
 
 function renderContinuity() {
-    const {settings,reasonerProfiles,backlogEnabled}=deps.readState();
     const root=deps.document.getElementById('sr-continuity-results');if(!root)return;
-    if(backlogEnabled){root.textContent='백로그 주입';return;}
-    if(!settings.continuityEnabled){root.innerHTML='<p class="sr-help">연속성 추론이 꺼져 있습니다.</p>';return;}
-    const rec=deps.record(),trace=rec?.lastContinuityTrace?.contract===COMPACT_CONTRACT?rec.lastContinuityTrace:{};
-    const context=compactContext(rec,{record:rec,chatRef:deps.stateChatKey?.(),chat:deps.getContext().chat||[],fingerprint:deps.stableFingerprint,inherited:Boolean(rec?.sharedReference||rec?.legacyCarryReferenceV1)});
-    const runtime=deps.getAnalysisState?.(),active=runtime?.chatKey===deps.stateChatKey?.()?runtime:null;
-    const pending=rec?.auxiliaryStateV1?.pending?.turns||[];
-    const waiting=pending.some(turn=>turn.outputIndex>=(trace.outputIndex??-1));
-    const newer=pending.some(turn=>turn.outputIndex>(trace.outputIndex??-1));
-    const invalidSource=Object.values(context?.fieldStatus||{}).includes('unavailable');
-    const deferred=active?.status==='deferred';
-    const status=deferred?'미처리 내용 대기':active?.status==='running'?'수집 중':active?.status==='cancelled'?'수집 중단':invalidSource?'원문 변경 · 재수집 대기':waiting&&(active?.status==='waiting'||newer)?'수집 대기 · 이전 자료 보존':({verified:'수집 완료',partial:'일부 반영 · 미확인 값은 이전 자료 보존',error:'수집 오류 · 이전 자료 보존'})[trace.status]||'아직 수집 전';
-    const escape=deps.escapeHtml,row=(label,value)=>`<div class="sr-decision-row"><span>${escape(label)}</span><strong>${escape(value)}</strong></div>`;
-    const profile=reasonerProfiles.find(item=>item.id===settings.reasonerProfileId);
-    const rows=[row('상태',status),row('선택한 연결 프로필',profile?.name||'미선택'),row('수집 주기','완성된 롤플 답변마다')];
-    if(deferred)rows.push('<p class="sr-help">다음 롤플 답변이 완성되면 함께 수집합니다.</p>');
-    if(trace.failure)rows.push(`<p class="sr-help">${deferred?'이전 수집 오류 · ':''}${escape(analysisFailureTitle(trace.failure))} · ${escape(analysisFailureReason(trace.failure))} (${escape(trace.failure.code)})</p>`);
-    if(rec?.continuityDiagnosticsV1?.attempt?.persisted===false)rows.push('<p class="sr-help">오류 기록도 저장하지 못했습니다. 새로고침 전에 전체 로그를 복사해 주세요.</p>');
-    if(pending.length)rows.push('<p class="sr-help">확인하지 못한 구간은 보존합니다. 새 답변 처리는 계속하며, 가능한 다음 수집에서 함께 확인합니다.</p>');
-    for(const [field,label]of [['current_situation','현재 상황'],['remaining_effects','남은 여파']]){
-        const text=context?.[field],fieldStatus=context?.fieldStatus?.[field];
-        const value=fieldStatus==='unavailable'?'원문 변경 · 재수집 대기':fieldStatus==='uncollected'?'아직 수집 전':typeof text==='string'?(text||'남길 내용 없음'):'아직 수집 전';
-        rows.push(`<div class="sr-decision-row"><span>${escape(label)}</span><strong>${escape(value)}</strong></div>`);
-    }
-    root.innerHTML=rows.join('');
+    const preview=deps.readState().backlogPreview?.()||{text:'',phase:'loading'};
+    const note=deps.document.createElement('p');note.className='sr-help';
+    note.textContent=preview.phase==='disabled'?'100로그 사용이 꺼져 있습니다.':preview.phase==='loading'?'100로그 연결 대기 중입니다.':preview.phase==='prepared'?'최근 주입 준비 내용입니다. 실제 전송 포함 여부는 주입 상태에서 확인하세요. 수정은 백로그 탭에서 할 수 있습니다.':'현재 기억의 주입 미리보기입니다. 수정은 백로그 탭에서 할 수 있습니다.';
+    const content=deps.document.createElement('pre');content.className='sr-help';
+    content.style.whiteSpace='pre-wrap';content.style.overflowWrap='anywhere';
+    content.textContent=preview.text||(['disabled','loading'].includes(preview.phase)?'':'주입할 100로그 기억이 없습니다.');
+    root.replaceChildren(note,content);
 }
 return {renderReasonerProfiles,renderContinuity};
 }

@@ -26,6 +26,7 @@ export function createAuxiliaryRuntime(deps){
         const empty=status=>({registration:Promise.resolve({status}),completion:Promise.resolve({status})});
         if(stopped||!deps.settings.enabled)return empty('cancelled');
         const key=deps.stateChatKey(),profile=deps.settings.reasonerProfileId,enabled=Boolean(deps.settings.continuityEnabled),epoch=cancellationToken;
+        if(!enabled&&!vaultAnalysisBridge(deps.window,report))return empty('disabled');
         const options=sourceOptions(key),turn=completedTurn(options.chat,index,options);
         if(!turn){report('auxiliary_usage',{status:'not_needed',reasonCode:'no_rp_output'});return empty('no_source');}
         const stamp=visibilityKey(options.chat),scopeKey=JSON.stringify([key,profile,enabled,turn.key,stamp]);

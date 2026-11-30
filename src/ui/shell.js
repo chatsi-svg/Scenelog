@@ -51,7 +51,7 @@ function createExtensionSettings() {
     const section = deps.document.createElement('div');
     section.className = 'inline-drawer';
     section.id = 'scene-reader-extension-settings';
-    section.innerHTML = '<div class="inline-drawer-toggle inline-drawer-header"><b>씬로그</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬판독기 사용</span></label><button id="sr-extension-open" type="button" class="menu_button">씬로그 열기</button></div></div>';
+    section.innerHTML = '<div class="inline-drawer-toggle inline-drawer-header"><b>씬로그</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><div class="sr-extension-controls"><label class="checkbox_label"><input id="sr-extension-enabled" type="checkbox"><span>씬로그 사용</span></label><button id="sr-extension-open" type="button" class="menu_button">씬로그 열기</button></div></div>';
     host.append(section);
     section.querySelector('#sr-extension-open').addEventListener('click', openSceneReader);
 }

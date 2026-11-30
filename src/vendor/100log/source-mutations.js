@@ -12,6 +12,11 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
     function locate(id, sig) {
         if (at(id) === sig) return id;
         if (moved.has(sig)) return moved.get(sig);
+        if(mutation?.deleted){
+            let found=-1;
+            for(let candidate=Math.max(0,id-mutation.deleted);candidate<=Math.min(id,chat.length-1);candidate++)if(at(candidate)===sig){if(found>=0)return -1;found=candidate;}
+            return found;
+        }
         return -1;
     }
     const oldIds = new Map();
@@ -44,6 +49,7 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
         invalid(old);return false;
     }
     const changes=state.sourceChanges || [];
+    state.invalidatedChanges ||= [];
     for(let i=changes.length-1;i>=0;i--){
         const change=changes[i];
         if(verify(change,'sourceText'))continue;
@@ -62,9 +68,29 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
             }
             delete current.translatedKo;
         }
+        state.invalidatedChanges.push(structuredClone(change));
         changes.splice(i,1);
     }
     function retain(fact){
+        if(fact.summaryCarryover&&Number.isInteger(fact.originalSourceId)&&chat[fact.originalSourceId]&&!chat[fact.originalSourceId].hidden&&!chat[fact.originalSourceId].is_hidden&&!chat[fact.originalSourceId].is_system&&(signature(chat[fact.originalSourceId])===fact.originalSourceSignature||signature({...chat[fact.originalSourceId],is_hidden:false,hidden:false,is_system:false})===fact.originalSourceVisibleSignature)){fact.sourceId=fact.originalSourceId;fact.sourceSignature=signature(chat[fact.originalSourceId]);fact.summaryCarryover=false;dirty=true;}
+        // A later rollback may reveal an older source that was already invalidated.
+        // Walk its saved deltas, instead of reviving that stale intermediate state.
+        if(!fact.pinned&&fact.origin!=='manual')for(const change of [...state.invalidatedChanges].reverse()){
+            if(change.id!==fact.id||change.sourceChatId!==room)continue;
+            if(fact.sourceId===change.sourceId&&fact.sourceSignature===change.sourceSignature){
+                for(const field of Object.keys(change.after||{}))if(JSON.stringify(fact[field]??null)===JSON.stringify(change.after[field])){
+                    if(Object.hasOwn(change.before,field))fact[field]=structuredClone(change.before[field]);else delete fact[field];
+                }
+            }
+            for(const [name,proof] of Object.entries(change.after?.knowledgeEvidence||{})){
+                const current=fact.knowledgeEvidence?.[name];
+                if(current?.manual||JSON.stringify(current)!==JSON.stringify(proof))continue;
+                for(const field of ['knowledge','knowledgeEvidence']){
+                    if(Object.hasOwn(change.before?.[field]||{},name)){fact[field] ||= {};fact[field][name]=structuredClone(change.before[field][name]);}
+                    else if(fact[field])delete fact[field][name];
+                }
+            }
+        }
         if(fact.summaryCarryover && chat[fact.sourceId] && (chat[fact.sourceId].hidden || chat[fact.sourceId].is_hidden || chat[fact.sourceId].is_system))return true;
         if(fact.pinned || fact.origin==='manual')return true;
         for(const [name,proof] of Object.entries(fact.knowledgeEvidence || {})){
@@ -91,6 +117,7 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
         if(touched)entry.changes=[];
     }
     if(rewind!==Infinity){
+        if(auto.maintenanceV1){auto.maintenanceV1.reviewCursor=Math.min(auto.maintenanceV1.reviewCursor??rewind,rewind);auto.maintenanceV1.reviewOffset=0;}
         auto.cadenceCursor=Math.min(chat.length,Math.max(auto.cadenceCursor || 0,auto.cursor));
         auto.cursor=Math.min(auto.cursor,rewind);auto.offset=0;
     }

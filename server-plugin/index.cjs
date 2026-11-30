@@ -173,7 +173,7 @@ async function init(router) {
         const files=pathsFor(request);
         const previous=await legacyV2.load(files.root,files.settings, {});
         let next=request.body?.settings && typeof request.body.settings === 'object' ? request.body.settings : {};if(await legacyV2.active(files.root)&&request.body?.storageProtocol!==2)throw Object.assign(new Error('새 저장 형식을 지원하는 확장을 사용해 주세요.'),{code:'STORAGE_SCHEMA_UNSUPPORTED',status:409});
-        if(request.body?.storageProtocol===2&&!await legacyV2.active(files.root)&&!(await backupsV2.legacyFiles(files.root)).some(file=>!file.includes('secrets')))await transactionsV2.writeDocument(files.root,'metadata:migration-v2',{schemaVersion:2,status:'completed',files:[],converted:[]});
+        if(request.body?.storageProtocol===2&&!await legacyV2.active(files.root)&&!(await backupsV2.legacyFiles(files.root)).length)await transactionsV2.writeDocument(files.root,'metadata:migration-v2',{schemaVersion:2,status:'completed',files:[],converted:[]});
         if(await legacyV2.active(files.root)&&Array.isArray(next.worlds))next=await require('./storage/world-library.cjs').project(files.root,next);await legacyV2.save(files.root,files.settings, next);
         await scheduleCleanup(files.root, request.user.directories, {all:retrievalConfigChanged(previous,next),collections:changedWorldCollections(previous,next)});
         response.json({ ok: true });
@@ -292,5 +292,5 @@ module.exports = {
     init,
     exit,
     _test: { recordId, validateSnapshot, restoreSnapshot, createSnapshot, listBackups },
-    info: { id: 'scene-reader-jev', name: '씬로그 서버 플러그인', description: '씬판독기와 백로그의 서버 연결 및 사용자별 저장소를 관리합니다.' },
+    info: { id: 'scene-reader-jev', name: '씬판독기·씬로그 공용 플러그인', description: '기존 씬판독기와 씬로그의 서버 연결 및 사용자별 저장소를 관리합니다.' },
 };

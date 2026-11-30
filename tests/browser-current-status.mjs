@@ -23,9 +23,11 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
         statusFixture.emit({stage:'character_state_capture',status:'collected',collectorMode:'profile-output',count:2});
     });
     const panel=page.locator('#sr-current-status-panel');
-    const continuity=panel.locator('[data-status-id="continuity"]');
     const delivery=panel.locator('[data-status-id="delivery"]');
-    assert.equal(await panel.locator('.sr-status-row').count(),3,'injection, continuity and backlog status rows');
+    assert.equal(await panel.locator('.sr-status-row').count(),2,'injection and backlog status rows');
+    assert.equal(await panel.locator('[data-status-id="continuity"]').count(),0);
+    assert.match(await panel.textContent(),/주입 상태/);
+    assert.doesNotMatch(await panel.textContent(),/연속성 추론/);
     const activity = panel.locator('[data-status-id="backlog"] small');
     await page.evaluate(() => {
         const node = document.createElement('span');
@@ -38,24 +40,8 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
     await page.waitForFunction(() => document.querySelector('[data-status-id="backlog"] small')?.textContent === '2개 답변 분석');
     assert.ok(await activity.isVisible());
     await page.evaluate(() => document.getElementById('hundredlog-activity').remove());
-    assert.match(await continuity.textContent(),/실행 전/);assert.match(await delivery.textContent(),/확인 전/);
+    assert.match(await delivery.textContent(),/확인 전/);
     assert.doesNotMatch(await panel.textContent(),/연결모델 요청|감정 수집|2\/3|미확인 \/ 미사용|실행·요청 포함 확인 완료/);
-    await page.evaluate(()=>statusFixture.emit({stage:'analysis_started',continuityIncluded:true}));
-    assert.match(await continuity.textContent(),/실행 중/);assert.match(await delivery.textContent(),/확인 전/);
-    await page.evaluate(()=>statusFixture.emit({stage:'analysis_result',status:'succeeded',continuityIncluded:true,acceptedCount:0}));
-    assert.match(await continuity.textContent(),/실행 완료/);assert.match(await delivery.textContent(),/확인 전/);
-    await page.evaluate(()=>statusFixture.emit({stage:'analysis_failed',reasonCode:'PROFILE_NETWORK_ERROR',continuityIncluded:true}));
-    assert.match(await continuity.textContent(),/연결모델 오류/);
-    assert.doesNotMatch(await continuity.textContent(),/PROFILE_NETWORK_ERROR|미확인/);
-    await page.evaluate(()=>statusFixture.emit({stage:'analysis_result',status:'degraded',reasonCode:'PROFILE_NETWORK_ERROR',codeFallback:true,continuityIncluded:true}));
-    assert.match(await continuity.textContent(),/연결모델 오류/);
-    await page.evaluate(()=>statusFixture.emit({stage:'analysis_result',status:'degraded',reasonCode:'CONTINUITY_PARTIAL_RESULT',continuityIncluded:true}));
-    assert.match(await continuity.textContent(),/정상 항목은 반영/);
-    assert.doesNotMatch(await continuity.textContent(),/연결모델 오류/,'an item shape problem is not a failed model call');
-    for(const [phase,label]of [['request','모델 요청 실패'],['response','모델 응답 해석 실패'],['items','연속성 항목 처리 실패'],['storage','연속성 저장 실패']]){
-        await page.evaluate(phase=>statusFixture.emit({stage:'analysis_failed',status:'failed',phase,reasonCode:'ANALYSIS_FAILED',continuityIncluded:true}),phase);
-        assert.ok((await continuity.textContent()).includes(label));
-    }
     assert.equal(await page.locator('#sr-current-status').innerText(),'','status trigger is an icon, not a text button');
     await page.evaluate(()=>{
         statusFixture.emit({code:'RUN_STARTED'});
@@ -92,8 +78,8 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
     await page.evaluate(()=>statusFixture.emit({code:'PROMPT_OBSERVED',phase:'request',scene:'confirmed',world:'not_expected'}));
     assert.equal(await page.locator('#sr-current-status').getAttribute('data-tone'),'success');
     await page.locator('#sr-current-status').click();
-    assert.match(await delivery.textContent(),/확인됨/);assert.match(await continuity.textContent(),/실행 전/);
-    assert.equal(await panel.locator('.sr-status-row').count(),3);
+    assert.match(await delivery.textContent(),/확인됨/);
+    assert.equal(await panel.locator('.sr-status-row').count(),2);
     await page.locator('#sr-current-status').click();
     assert.match(await page.locator('#scene-reader-quick-button img').getAttribute('src'),/mascot-face\.webp$/);
     await page.evaluate(()=>statusFixture.scope('different-room'));

@@ -103,6 +103,10 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await page.locator('#hundredlog-translation-tools').isVisible(), true);
     assert.equal(await page.locator('#hundredlog-view-settings').isVisible(), false);
     assert.equal(await page.locator('#sr-backlog-description').isVisible(), false, 'native overview supplies the backlog description');
+    assert.equal(await page.locator('#sr-backlog-screen-header, #sr-tab-backlog #hundredlog-title').count(),0,'embedded backlog has no repeated title');
+    assert.equal(await page.locator('#sr-backlog-version').textContent(),`확장 버전 ${manifest.version}`);
+    const typography=await page.evaluate(()=>['#sr-scene-description strong','#sr-tab-backlog .hundredlog-overview strong'].map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight];}));
+    assert.deepEqual(typography[0],typography[1],'both workspace descriptions share typography');
     assert.doesNotMatch(await page.locator('#sr-tab-backlog').innerText(), /Jev로 캐릭터/);
     assert.equal(await page.locator('.hundredlog-quick-actions').evaluate(node => getComputedStyle(node).display), 'flex');
     await page.locator('#hundredlog-sync-now').click();

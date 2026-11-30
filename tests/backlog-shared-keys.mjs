@@ -31,15 +31,16 @@ try {
             return request(url.slice('/api/plugins/scene-reader-jev'.length),body);
         }
         upstream.push(init.headers.Authorization);
-        if(url.endsWith('/usage'))return Response.json({routing:{paidSpendPolicyAllowsBalance:false,recommendedMode:'subscription'}});
+        assert.ok(!url.endsWith('/usage'),'shared Jev key is used directly without subscription lookup');
         const answers={q:{type:'noul',noul:1}};
-        return Response.json(url.includes('/subscription/')?{choices:[{message:{content:JSON.stringify({answers})}}]}:{answers});
+        return Response.json(url.includes('nano-gpt.com')?{choices:[{message:{content:JSON.stringify({answers})}}]}:{answers});
     };
     for(const [provider,expected] of [['typesafe',keys.jevKey],['nanogpt',keys.nanoJevKey]]) {
         const connection=jevConnection({jevConnection:provider});
         const result=await sendStoredJev(connection,'test',{q:{type:'noul',instructions:'test'}},{});
         assert.equal((await result.json()).answers.q.noul,1);
         assert.ok(upstream.length && upstream.every(token=>token==='Bearer '+expected));
+        assert.equal(upstream.length,1);
         upstream.length=0;
     }
     delete keys.nanoJevKey;
@@ -52,7 +53,7 @@ try {
     assert.equal(upstream.length,0);
     assert.equal(routes.has('/100log/connections/import'),false);
     assert.equal(routes.has('/100log/connections/embeddings'),false);
-    console.log('Backlog uses the selected scene server key, including subscription-only routing and key deletion.');
+    console.log('Backlog uses the selected scene server key directly, without subscription lookup, and preserves key deletion.');
 } finally {
     globalThis.fetch=originalFetch;
     await rm(root,{recursive:true,force:true});

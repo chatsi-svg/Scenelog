@@ -53,7 +53,7 @@ async function hydrateServerState({ migrate = true } = {}) {
         delete deps.settings.jevProvider;
         if (deps.settings.commonPreferences) deps.settings.commonPreferences=commonPreferences(deps.settings.commonPreferences);
         for (const key of ['enabled', 'autoJudge', 'showConfidence', 'ownerUnlocked', 'characterMacroEnabled']) if (typeof deps.settings[key] !== 'boolean') deps.settings[key] = deps.DEFAULTS[key];
-        deps.settings.continuityEnabled = true;
+        deps.settings.continuityEnabled = false;
         cleanGlobalSettings(deps.settings);
         deps.settings.recentTurns = recentTurnCount(deps.settings);
         deps.extension_settings[deps.MODULE] = deps.settings;

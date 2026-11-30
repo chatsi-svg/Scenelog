@@ -215,6 +215,7 @@ async function onChatChanged() {
 }
 async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_commands') {
     type=String(type||'normal');
+    if(!deps.settings.enabled)return;
     deps.hub?.report('trigger','AUTOMATIC_PREPARATION',{module:'src/lifecycle/generation.js',trigger,type,enabled:Boolean(deps.settings?.enabled),autoJudge:Boolean(deps.settings?.autoJudge),chatReady:deps.chatReadyKey===deps.stateChatKey(),dryRun:Boolean(dryRun)});
     if(!deps.hub)return prepareGeneration(type,data,dryRun);
     if(dryRun||data?.quiet_prompt||type==='quiet') {
@@ -234,6 +235,7 @@ async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_
     });
 }
 async function prepareFallbackUnsafe(type='normal') {
+    if(!deps.settings.enabled)return;
     type=String(type||'normal');
     const prior=deps.hub?.pendingRequest();
     const matches=()=>prior&&deps.hub.pendingRequest()===prior&&prior.type===type

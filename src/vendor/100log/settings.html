@@ -2,7 +2,7 @@
   <div class="inline-drawer-toggle inline-drawer-header"><b id="hundredlog-title">100LOG</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
   <div class="inline-drawer-content hundredlog-panel">
     <div class="hundredlog-overview">
-      <div><strong>최근 대화의 흐름을 기억해요</strong><p class="hundredlog-help">최근 100개 · 약속·비밀·정정사항 관리</p></div>
+      <div><strong>최근 대화의 흐름을 기억해요</strong><p class="hundredlog-help">새 기억은 설정한 턴마다 · 미해결 기억은 매 턴 확인</p></div>
       <label class="hundredlog-toggle"><input id="hundredlog-auto-memory" type="checkbox"><span>사용</span></label>
     </div>
     <section id="hundredlog-translation-tools" class="hundredlog-translation-tools" aria-labelledby="hundredlog-translation-title">
@@ -38,9 +38,9 @@
         <div id="hundredlog-translation-profile-setting"><label for="hundredlog-translation-profile" class="hundredlog-label">AI 한국어 번역용 프로필</label><select id="hundredlog-translation-profile" class="text_pole hundredlog-profile-select"></select></div>
         <div class="hundredlog-setting-grid">
           <label for="hundredlog-collection-intensity"><span>규칙 수집 강도</span><select id="hundredlog-collection-intensity" class="hundredlog-profile-select"><option value="detailed">세세하게</option><option value="balanced">균형</option><option value="meaningful">의미 중심</option></select></label>
-          <label for="hundredlog-analysis-interval"><span>자동 규칙 갱신 주기</span><span class="hundredlog-number-field"><input id="hundredlog-analysis-interval" type="number" min="1" step="1" inputmode="numeric"><span>AI 답변마다</span></span></label>
+          <label for="hundredlog-analysis-interval"><span>자동 신규 수집 주기</span><span class="hundredlog-number-field"><input id="hundredlog-analysis-interval" type="number" min="10" step="1" inputmode="numeric"><span>턴마다</span></span></label>
         </div>
-        <p id="hundredlog-interval-warning" class="hundredlog-help hundredlog-warning" hidden>갱신 주기가 50 이상이면 정리되기 전에 오래된 메시지가 최근 100개 범위에서 빠질 수 있어요.</p>
+        <p id="hundredlog-interval-warning" class="hundredlog-help hundredlog-warning" hidden>설정한 턴마다 미수집 구간을 읽고, 기존 기억의 해소는 매 턴 확인합니다.</p>
         <label class="hundredlog-toggle hundredlog-setting-toggle"><input id="hundredlog-auto-cleanup" type="checkbox"><span>수집 후 규칙 자동 청소</span></label>
         <div class="hundredlog-setting-grid"><label for="hundredlog-cleanup-threshold"><span>자동 청소 시작 개수</span><span class="hundredlog-number-field"><input id="hundredlog-cleanup-threshold" type="number" min="5" max="40" step="1" inputmode="numeric"><span>개 이상</span></span></label></div>
         <div class="hundredlog-actions"><button type="button" id="hundredlog-cleanup-now" class="menu_button">지금 청소</button><button type="button" id="hundredlog-cleanup-stop" class="menu_button" hidden>중단</button></div>

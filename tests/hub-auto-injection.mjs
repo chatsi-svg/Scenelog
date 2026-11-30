@@ -1,3 +1,4 @@
+import {createGenerationLifecycle} from '../src/lifecycle/generation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createInjectionWriter} from '../src/injection/writer.js';
@@ -105,4 +106,21 @@ test('intentional prompt suppression does not require disabled scene or memory b
     const {observer,updates}=receiptFixture({sceneSuppressed:true});
     const receipt=observer.verifyRequest('WORLD');
     assert.equal(receipt.scene,'not_expected');assert.equal(receipt.backlog,'not_expected');assert.equal(updates.at(-1).done,true);
+});
+
+test('a late backlog result cannot restore any injection after the extension was disabled',async()=>{
+    const {writer,deps}=writerFixture();
+    await writer.applyStoredInjection();
+    deps.settings.enabled=false;
+    await writer.applyStoredInjection({backlogText:'LATE_MEMORY'});
+    assert.equal(deps.activeInjectionPayload,'');
+    assert.equal(deps.activeGenerationCycle.injection.backlogPayload,'');
+    assert.equal(deps.activeGenerationCycle.stateRoster.length,0);
+});
+
+test('disabled generation does not inspect conversation, source records or start preparation',async()=>{
+    const forbidden=()=>assert.fail('Disabled generation must not prepare or search');
+    const lifecycle=createGenerationLifecycle({settings:{enabled:false},stateChatKey:()=> 'room',hub:{report:forbidden,pendingRequest:forbidden},recentContext:forbidden,sourceRevisionKey:forbidden,record:forbidden});
+    await lifecycle.onBeforeGeneration('normal',{},false);
+    await lifecycle.prepareFallback('normal');
 });

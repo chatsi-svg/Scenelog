@@ -159,8 +159,8 @@ const f=auxiliaryFixture();f.deps.requestWithConnectionProfile=async(...args)=>{
 await f.turn('Lead answers the invitation.');assert.equal(f.requests.length,1);assert.match(f.requests[0][3].current_turn.character,/answers the invitation/);assert.equal(f.records.get('room-A').continuity.items.length,0);
 const report=wholeDiagnosticReport({judgment:{rawChoices:{scene_status:{choice:'ended'},scene_participant_0:{choice:'direct'}}},record:f.records.get('room-A')});
 assert.equal(report.jevOriginalChoices.scene_participant_0.choice,'direct');assert.equal(report.auxiliary.groupCount,1);assert.doesNotMatch(JSON.stringify(report),/invitation|disagreement/);
-const continuityRoot={innerHTML:''};
-createContinuityView({readState:()=>({settings:{continuityEnabled:true,showConfidence:true},reasonerProfiles:[]}),record:()=>f.records.get('room-A'),document:{getElementById:()=>continuityRoot},escapeHtml:value=>String(value??''),getContext:()=>f.context,stateChatKey:()=> 'room-A',stableFingerprint:f.deps.fingerprint}).renderContinuity();
-assert.match(continuityRoot.innerHTML,/현재 상황/);assert.match(continuityRoot.innerHTML,/남은 여파/);assert.doesNotMatch(continuityRoot.innerHTML,/Jev|NaN|undefined|검증 대기/);
+const continuityRoot={replaceChildren(...nodes){this.nodes=nodes;}};
+createContinuityView({readState:()=>({backlogPreview:()=>({phase:'preview',text:'A collected memory.'})}),document:{getElementById:()=>continuityRoot,createElement:()=>({style:{}})}}).renderContinuity();
+assert.match(continuityRoot.nodes[0].textContent,/주입 미리보기/);assert.equal(continuityRoot.nodes[1].textContent,'A collected memory.');
 assert.equal(sourceRp({is_user:false,mes:'(OOC: Only a direction.)'}),'');
 console.log('Classification routing passed: valid choices, partial answers, participation, bounded records, independent expression, scoped NPC tactics, remote conduct, truthful verification, source-preserving continuity and immutable conflict bodies.');

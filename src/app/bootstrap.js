@@ -1,4 +1,4 @@
-import {backlogTurnEnabled} from '../ui/bundled-backlog.js';
+import {backlogTurnEnabled,backlogPreview} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -559,7 +559,7 @@ let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults,
     stableFingerprint,
     isStateCapturePending: requestId => runtime.pendingProfileStateRequests.has(requestId),
     isStateCaptureSaving: requestId => Boolean(runtime.pendingProfileStateRequests.get(requestId)?.saving),
-    readState: () => ({settings: runtime.settings, backlogEnabled:backlogTurnEnabled(), characterStore: runtime.characterStore, backupList: runtime.backupList, reasonerProfiles: runtime.reasonerProfiles, reasonerProfileError: runtime.reasonerProfileError, characterAnalysisSelection: runtime.characterAnalysisSelection, activeInjectionPayload: runtime.activeInjectionPayload}),
+    readState: () => ({settings: runtime.settings, backlogEnabled:backlogTurnEnabled(), backlogPreview, characterStore: runtime.characterStore, backupList: runtime.backupList, reasonerProfiles: runtime.reasonerProfiles, reasonerProfileError: runtime.reasonerProfileError, characterAnalysisSelection: runtime.characterAnalysisSelection, activeInjectionPayload: runtime.activeInjectionPayload}),
     selectCharacter: value => {runtime.characterAnalysisSelection = value;},
 });
 
@@ -1001,9 +1001,10 @@ hub.commands.register('judge',options=>{
     presetRequest.preview.clear();return runJudge(options);
 });
 const traceView=createTraceView({hub,document,clearDiagnostics,notify:message=>notifySceneReaderToast(window,'info',message,'씬판독기'),judgmentFailureState,getSettings:()=>runtime.settings,isDeveloperMode:()=>ownerUnlocked(),copyText:value=>copyText(value)});
-const currentStatusView=createCurrentStatusView({hub,document,backlogEnabled:backlogTurnEnabled,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
+const currentStatusView=createCurrentStatusView({hub,document,backlogEnabled:backlogTurnEnabled,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled&&runtime.settings?.continuityEnabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
 let startupPromise;
 if(document.addEventListener)document.addEventListener('scenelog-backlog-toggle',()=>{renderContinuity();currentStatusView.render();});
+if(document.addEventListener)document.addEventListener('scenelog-backlog-updated',()=>renderContinuity());
 installGenerationInterceptor({window,prepareFallback,
     integrateBacklog:()=>runtime.settings?.enabled&&backlogTurnEnabled()?backlogText=>applyStoredInjection({backlogText}):null,
     ready:()=>startupPromise||Promise.resolve()});
@@ -1023,3 +1024,8 @@ if (typeof globalThis.document !== 'undefined') jQuery(() => void (startupPromis
 }));
 
 export function getSceneConnectionSettings() { return runtime.settings; }
+
+export function getSceneCollectionState(){
+    const scene=record()?.sceneIntimacy;
+    return {available:Boolean(runtime.settings?.enabled&&scene?.route),route:scene?.route||'unknown'};
+}
