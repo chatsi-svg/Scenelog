@@ -156,7 +156,7 @@ async function prepareGeneration(type, data, dryRun, preparation) {
     const startingSourceKey=deps.sourceRevisionKey(deps.record(),deps.selectedWorld());
     const startingContextKey=context?.contextKey||'';
     try {
-        let result=await deps.runJudge({ pendingUserText, cycleSalt });
+        let result=await deps.runJudge({ pendingUserText, cycleSalt, trigger:'auto' });
         preparation?.assert();
         if (!result && deps.settings.enabled && deps.settings.autoJudge && startedChatKey===deps.stateChatKey()
             && deps.activeGenerationCycle?.inputKey===generationInputKey
@@ -166,7 +166,7 @@ async function prepareGeneration(type, data, dryRun, preparation) {
             const changed=startingSourceKey!==deps.sourceRevisionKey(deps.record(),deps.selectedWorld()) || startingContextKey!==currentContextKey;
             if(changed) {
                 deps.updateActivity('판독 중 기록이 바뀌어 현재 상태로 한 번 다시 판독합니다.');
-                result=await deps.runJudge({ pendingUserText, cycleSalt });
+                result=await deps.runJudge({ pendingUserText, cycleSalt, trigger:'auto' });
                 preparation?.assert();
             }
             if(!result && !cachedJudgmentMatches(deps.record(),deps.recentContext(pendingUserText),generationInputKey)) {
@@ -215,6 +215,7 @@ async function onChatChanged() {
 }
 async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_commands') {
     type=String(type||'normal');
+    deps.hub?.report('trigger','AUTOMATIC_PREPARATION',{module:'src/lifecycle/generation.js',trigger,type,enabled:Boolean(deps.settings?.enabled),autoJudge:Boolean(deps.settings?.autoJudge),chatReady:deps.chatReadyKey===deps.stateChatKey(),dryRun:Boolean(dryRun)});
     if(!deps.hub)return prepareGeneration(type,data,dryRun);
     if(dryRun||data?.quiet_prompt||type==='quiet') {
         deps.hub.report('trigger','GENERATION_SKIPPED',{trigger,type:String(type||'normal'),dryRun:Boolean(dryRun)});

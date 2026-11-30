@@ -98,7 +98,6 @@
     "src/debug/console-reporter.js": "683c92c8a942247d4aba8c30a40522f81f27e1a630fd0228dce30f37500a938a",
     "src/debug/diagnostics.js": "f82eb345ce618b3494164c1168158db6e76a50385dc1d0fcbe454c6245e6c4e2",
     "src/debug/events.js": "eae7e620e03d10f41687f3fe5505de6f4c8410d7df7d7becb536ae6ae97751f0",
-    "src/debug/execution-report.js": "0f8f102b7afcf8d1670801a45319206c019ae58f4256b8b433f5fb67898d9e9e",
     "src/debug/opportunity-events.js": "917fe1432d13915bfc6fddccd16c8ace97fa560fd564037698fdde4607a64fc6",
     "src/debug/whole-report.js": "8913fa9fa9843eb3ce432c3747dedc418a9eb12b9c178b462dcc766922f8971b",
     "src/decision/action-budget.js": "63bbea12925b6b8724d0937e95f127e3132ab06d9ba73baaee912c6df61cded1",
@@ -131,7 +130,6 @@
     "src/headless/post-output-storage.js": "e9bba7227db75c7035ee41dee09d07535f6f3149b382c0a6f95a9343f20ab2e3",
     "src/headless/storage.js": "beb8cceebb71cbe4b68051ea824f1889dbb8d046fc709ba6adce64112972e257",
     "src/hub/commands.js": "126f0d13a12e21fbc4356472b77777dd848a3e5fc23e7c984f62e41b63f0664a",
-    "src/hub/orchestrator.js": "e2c3ef2343aebfc8134b7887251cc789a8a28b412c0242a980576754bf77becb",
     "src/hub/pipeline.js": "b47410b685040bb8731afbd1006a060a22c549a47c210f7c9fd6187b9cabea0d",
     "src/hub/state.js": "60d3f1173ac11c209ee7331d9975b6ffacfd0e948a0bf2e04d83770a9259f65a",
     "src/injection/assemble.js": "ef38a494e442434c0d9e7877b4ae8e2a004b4d39d7f6190ce8f138467940d642",
@@ -155,19 +153,16 @@
     "src/injection/preset-position.js": "e089584943eacfecc6363ecfbb0ec0330a64d02cfb5f785bb75de07e022c14a8",
     "src/injection/preset-request.js": "d45246c3cdf1074f5bdfdf35e78eee2cd7b9cfe5221c29571ef6987965775806",
     "src/injection/priority.js": "c4ec0ffd9d670c9133cf64cfd1fff13c7d5f01156334d47f1dacec8eff9f8365",
-    "src/injection/receipt.js": "04bd0d03fa90c6fa5190a4fe1302fe709d6a7ed50db56ab2422010ec525414df",
     "src/injection/reconcile.js": "e92010c0730d77abca1b39cdcb727d85a7e8979166441ad69846bd23cfcc97b3",
     "src/injection/request-ownership.js": "a02a69374fe790b58a550f91d3afab64c918128a1e21de7f9fb6f5e1fcf56171",
     "src/injection/source-validity.js": "8b4ca13a35cbe58fe0e31646a7e73961121235146ab871e6d4ae9ae6bcd8f4b6",
     "src/injection/transmission-preview.js": "27540bd12e8f7a595cd2cbe4dd3ccf2992dff07cea4f0fbc80b566421f082710",
     "src/injection/verification.js": "3e0dd0aefb08323cc5caed590a047c68a839cf5d4c9a98d4237b69e6a8a25275",
     "src/injection/world-agency.js": "18d8a3a9c552e91df912bd4ed13cb79d52c46bd1fdcbe4b6a60c154cedc5a933",
-    "src/injection/writer.js": "18b9cd908b589bf5c6a5966e304816b3d89d263bebd229c3c605eafbdb897afa",
     "src/integration/knowledge-vault.js": "34e8f5a6bc783132cf0b801606277906c3b585fd05a0ebb983542898d6af7cbb",
     "src/integration/vault-completion.js": "c83a9437ef5ae1ad7b53ba97f7fe9df11fe74452e3e45ee9afb331171eb9cf4b",
     "src/integration/vault-diagnostics.js": "45f439b1654d5666ed64de976a039300414443061b685400bd101547fb54ca2b",
     "src/integration/vault-output.js": "a095037a0f2d66c5a9437591de10c3ab2ace093016efa0a5e98cf3f3dc376282",
-    "src/lifecycle/generation.js": "5e4ea596d934a8a621ea93f6f8a92737d7ec3387ed32d8c046d3f749899ec74f",
     "src/lifecycle/job-control.js": "6b989e09839bef174fc3a2ae0a9a54d1f753f9b22525d5cd15858c3f412358bc",
     "src/lifecycle/jobs.js": "6c7ee48a8ef4c0bb20288c0c65135be661216dfb2d4692b81bdd095e8a15e9e3",
     "src/lifecycle/message-rebase.js": "da215325506b068ad7bd4f22a1b3e07dcda2bd73bc0159065d70943627e4a288",
@@ -346,5 +341,12 @@
     "src/world/story-direction.js": "606d9c39c53d3e437f63322ecd521e488227886be4abbfc0687d46d65c7936cd",
     "st-adapter.js": "02e6b2668d8c3e089b0378369e782e9c5deab30b5bc5c6c34ddfbea84daccb8f",
     "style.css": "fc2da1efdf5202b08c676ed2f0776cf9d77ffeeaaac79c0c7b9892835486636d"
-  }
+  },
+  "automaticInjectionFixFiles": [
+    "src/debug/execution-report.js",
+    "src/hub/orchestrator.js",
+    "src/injection/receipt.js",
+    "src/injection/writer.js",
+    "src/lifecycle/generation.js"
+  ]
 }

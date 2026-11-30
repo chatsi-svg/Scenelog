@@ -9,7 +9,7 @@ function promptText(data) {
     if(!data||typeof data!=='object')return '';
     return [promptText(data.prompt),promptText(data.input),promptText(data.messages),promptText(data.chat)].filter(Boolean).join('\n');
 }
-export function observePromptReceipt(data,{payload='',worldPayload='',characterPayload='',statePayload='',additionBlocks=[],activity={},cycleId='',dryRun=false,userName='',characterName=''}={}) {
+export function observePromptReceipt(data,{payload='',worldPayload='',characterPayload='',statePayload='',backlogPayload='',additionBlocks=[],activity={},cycleId='',dryRun=false,userName='',characterName=''}={}) {
     if(dryRun)return {cycleId,status:'dry_run',observed:false};
     const text=promptText(data).replaceAll('\r\n','\n');
     const check=value=>{
@@ -23,21 +23,22 @@ export function observePromptReceipt(data,{payload='',worldPayload='',characterP
         return /\{\{[^}]+\}\}/.test(rendered)?'unverifiable':'unconfirmed';
     };
     return {cycleId,status:text?'observed':'unavailable',observed:Boolean(text),promptHash:text?stableFingerprint(text):'',promptChars:text.length,scene:check(payload),world:check(worldPayload),character:check(characterPayload),characterChars:characterPayload.length,payloadChars:payload.length,worldChars:worldPayload.length,
-        state:check(statePayload),stateChars:statePayload.length,
+        state:check(statePayload),stateChars:statePayload.length,backlog:check(backlogPayload),backlogChars:backlogPayload.length,
         activity:activityBlocks(activity).map(({id,text})=>({id,status:check(text)})),
         additions:additionBlocks.map(({id,feature,templateId,text})=>({id,feature,templateId,status:check(text)}))};
 }
 
 export function createPromptObserver({getExpected:readExpected,getContext,getChatKey,getNames,getCycleId,getRecord=()=>null,report,updateActivity,updateStatus}) {
     const getExpected=()=>{const value=readExpected();return !getContext||injectionSourceCurrent(value,{chat:getContext().chat,chatKey:getChatKey()})?value:null;};
-    let enabled=true,pending=null;
+    let enabled=true,pending=null,transmitted=new WeakSet();
     const reported=new Set();
-    function start(type,data={},dryRun=false) {enabled=!dryRun&&type!=='quiet'&&!data?.quiet_prompt;pending=null;reported.clear();}
+    function start(type,data={},dryRun=false) {enabled=!dryRun&&type!=='quiet'&&!data?.quiet_prompt;pending=null;reported.clear();transmitted=new WeakSet();}
     function inspect(data,dryRun,phase,expected) {
-        if(!enabled||dryRun||!expected||(!expected.payload&&!expected.worldPayload))return null;
+        if(!enabled||dryRun||!expected||(!expected.payload&&!expected.worldPayload&&!expected.sceneRequired&&!expected.backlogPayload))return null;
         const judgmentPayload=Object.hasOwn(expected,'judgmentPayload')?expected.judgmentPayload:expected.payload;
         const characterSuppressed=expected.independentDelivery?expected.characterSuppressed:expected.sceneSuppressed;
-        const receipt={...observePromptReceipt(data,{...expected,payload:expected.sceneSuppressed?'':expected.deliveryPayload??expected.payload,worldPayload:expected.worldSuppressed?'':expected.worldPayload,characterPayload:characterSuppressed?'':expected.characterPayload,activity:expected.sceneSuppressed?{}:expected.activity,additionBlocks:expected.sceneSuppressed?[]:expected.additionBlocks,...getNames(),cycleId:getCycleId(),dryRun}),phase,sceneSuppressed:Boolean(expected.sceneSuppressed),worldSuppressed:Boolean(expected.worldSuppressed),characterSuppressed:Boolean(characterSuppressed)};
+        const receipt={...observePromptReceipt(data,{...expected,payload:expected.sceneSuppressed?'':expected.deliveryPayload??expected.payload,worldPayload:expected.worldSuppressed?'':expected.worldPayload,characterPayload:characterSuppressed?'':expected.characterPayload,backlogPayload:expected.sceneSuppressed?'':expected.backlogPayload,activity:expected.sceneSuppressed?{}:expected.activity,additionBlocks:expected.sceneSuppressed?[]:expected.additionBlocks,...getNames(),cycleId:getCycleId(),dryRun}),phase,sceneSuppressed:Boolean(expected.sceneSuppressed),worldSuppressed:Boolean(expected.worldSuppressed),characterSuppressed:Boolean(characterSuppressed)};
+        if(expected.sceneRequired&&!judgmentPayload)receipt.scene='unconfirmed';
         if(expected.slotResults)receipt.slots=expected.slotResults.map(item=>`${item.kind}:${item.status}${item.reason?':'+item.reason:''}`);
         if(characterSuppressed){receipt.state='not_expected';receipt.stateChars=0;}
         for(const kind of ['scene','world'])if(expected[kind+'Preset'] && receipt[kind]!=='not_expected' && expected.slotResults?.find(item=>item.kind===kind)?.status==='missing')receipt[kind]='unconfirmed';
@@ -84,15 +85,22 @@ export function createPromptObserver({getExpected:readExpected,getContext,getCha
                 rememberOpportunity(rec,item,reasonCode);
             }
         }
-        const values=[receipt.scene,receipt.world,receipt.character,receipt.state].filter(value=>value!=='not_expected');
+        const values=[receipt.scene,receipt.world,receipt.character,receipt.state,receipt.backlog].filter(value=>value!=='not_expected');
         const confirmed=values.every(value=>value==='confirmed');
-        const message=(expected.judgmentWarning?'판독 일부 확인 필요 · ':'')+(values.length===0?'주입 항목 꺼짐 · 전송할 내용 없음':confirmed?(phase==='request'?'전송 요청에 주입문 포함 확인':'주입문 조립 확인 · 전송 대기')
-            :phase==='request'?'전송문에서 주입문 전체를 확인하지 못했습니다. 실행 기록과 프리셋 기준 항목을 확인해 주세요.':'주입문 조립 중 · 실제 전송 요청에서 포함 여부를 확인합니다.');
+        const incomplete=[];
+        if([receipt.scene,receipt.world,receipt.character,receipt.state].some(value=>!['confirmed','not_expected'].includes(value)))incomplete.push('씬판독기 확인 필요');
+        if(!['confirmed','not_expected'].includes(receipt.backlog))incomplete.push('백로그 확인 필요');
+        const message=(expected.judgmentWarning?'판독 일부 확인 필요 · ':'')+(values.length===0?'주입 항목 꺼짐 · 전송할 내용 없음':confirmed?(phase==='request'?'전송 요청에 주입문 포함 확인':'조립 완료 · 전송 대기')
+            :(phase==='request'?'전송문 포함 미확인 · ':'조립 미완료 · ')+incomplete.join(' · '));
         const routingNote=expected.characterRoute==='missing'?' · 인물 매크로 없음: 기존 위치 사용'
             :expected.characterRoute==='legacy'?' · 이전 판독: 기존 위치 사용'
             :expected.characterRoute==='macro'?' · 인물 매크로 '+(RECEIPTS_CHARACTER[receipt.character]||'확인 필요'):'';
-        updateStatus(message+routingNote);
-        updateActivity(message,confirmed&&!expected.judgmentWarning?{done:true}:phase==='request'?{error:true}:{});
+        // A later assembly callback cannot downgrade evidence from the actual request.
+        if(phase==='request')transmitted.add(expected);
+        if(phase==='request'||!transmitted.has(expected)){
+            updateStatus(message+routingNote);
+            updateActivity(message,confirmed&&!expected.judgmentWarning?{done:true}:phase==='request'?{error:true}:{});
+        }
         return receipt;
     }
     function observe(data,dryRun=false) {

@@ -41,7 +41,7 @@ const css = await readFile(new URL('./style.css', import.meta.url), 'utf8');
 await access(new URL(`./${manifest.js}`, import.meta.url));
 
 assert.equal(manifest.display_name, '씬로그');
-assert.equal(manifest.version, '1.2.0');
+assert.equal(manifest.version, '1.2.1');
 assert.equal(manifest.version,HUB_VERSION,'manifest and runtime diagnostics identify the same release');
 assert.equal(pkg.version, manifest.version);
 assert.match(decisionEngineSource, /optionalProbability\(answer\?\.confidence\)/);
@@ -101,7 +101,7 @@ assert.match(source, /input:\$\{inputKey\}/);
 assert.match(source, /Past OOC is not a current instruction queue/);
 assert.match(source, /Never copy raw OOC into the scene-reader injection/);
 assert.match(source, /pendingComposerText\(type, data, document\.getElementById\('send_textarea'\)\?\.value\)/);
-assert.match(source, /runJudge\(\{ pendingUserText, cycleSalt \}\)/);
+assert.match(source, /runJudge\(\{ pendingUserText, cycleSalt, trigger:'auto' \}\)/);
 assert.match(source, /자동 판독 꺼짐 · 현재 입력은 수동 판독 필요/);
 assert.match(source, /activeInjectionPayload \|\| '현재 주입문 없음'/);
 assert.match(source, /pendingGenerationType === 'regenerate' \? 'regenerated' : 'deleted'/);

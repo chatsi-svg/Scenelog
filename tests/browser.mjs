@@ -164,7 +164,59 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='ui-spacing'){
+    if(process.env.SR_BROWSER_CASE==='automatic-input'){
+        const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
+        await page.locator('#send_textarea').fill('I open the library door and ask Hunter to follow me.');
+        await page.evaluate(async()=>{
+            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{automatic_trigger:false},false);
+            const value=document.getElementById('send_textarea').value;
+            mock.chat.push({name:'User',is_user:true,mes:value,send_date:'synthetic'});
+            document.getElementById('send_textarea').value='';
+            await mock.emit('MESSAGE_SENT',mock.chat.length-1);
+            await window.SceneReaderHubBeforeGenerate(mock.chat,100000,()=>{throw Error('Unexpected abort');},'normal');
+            await mock.outbound();
+        });
+        const first=await page.evaluate(()=>window.SceneReaderHub.diagnostics());
+        assert.equal(first.state.status,'prepared',JSON.stringify(first));
+        assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length,before+2);
+        assert.ok(first.events.some(e=>e.code==='PROMPT_OBSERVED'&&e.phase==='request'&&e.scene==='confirmed'));
+        await page.evaluate(()=>mock.emit('GENERATION_ENDED'));
+        const count=first.events.filter(e=>e.code==='RUN_STARTED').length;
+        await page.locator('#send_textarea').fill('I point to the new note and ask what changed.');
+        await page.evaluate(()=>mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false));
+        const second=await page.evaluate(()=>window.SceneReaderHub.diagnostics());
+        assert.equal(second.events.filter(e=>e.code==='RUN_STARTED').length,count+1,JSON.stringify(second));
+        await page.evaluate(()=>mock.emit('APP_READY'));
+        await page.locator('#hundredlog-facts').waitFor({state:'attached'});
+        await page.evaluate(async url=>{
+            const {connectBacklogStory}=await import(url);
+            await connectBacklogStory({operationId:'automatic-memory',sourceRoom:'previous-room',targetRoom:ctx.chatId,mode:'continue'});
+        },prefix+'src/vendor/100log/index.js');
+        const linked=Object.values(backlogFile.data.characterStores)[0].chatMemoryScopes['test-room'];
+        linked.store.facts=[{id:'automatic-fact',text:'Hunter keeps a silver library key.',kind:'fact',origin:'manual',active:true,pinned:true,importance:5}];
+        backlogFile.data.autoMemory=true;backlogFile.data.reviewEnabled=false;backlogFile.revision='automatic-fixture';
+        await page.reload();await page.locator('#scene-reader-quick-button').waitFor();
+        await page.evaluate(()=>mock.emit('APP_READY'));
+        await page.locator('#hundredlog-facts').waitFor({state:'attached'});
+        await page.locator('#send_textarea').fill('I ask Hunter about the library key.');
+        await page.evaluate(async()=>{
+            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+            mock.chat.push({name:'User',is_user:true,mes:document.getElementById('send_textarea').value,send_date:'synthetic'});
+            document.getElementById('send_textarea').value='';await mock.emit('MESSAGE_SENT',mock.chat.length-1);
+            ctx.setExtensionPrompt=(key,text)=>{mock.prompts[key]=text;};
+            // Real manifest callbacks may be invoked more than once by host integrations.
+            for(let i=0;i<2;i++)await window.SceneReaderHubBeforeGenerate(mock.chat,100000,()=>{throw Error('Unexpected abort');},'normal');
+            await mock.outbound();
+        });
+        const combined=await page.evaluate(()=>window.SceneReaderHub.diagnostics());
+        const sent=combined.events.findLast(e=>e.code==='PROMPT_OBSERVED'&&e.phase==='request');
+        assert.equal(sent.scene,'confirmed');assert.equal(sent.backlog,'confirmed');
+        assert.ok(combined.events.some(e=>e.code==='RUN_STARTED'&&e.trigger==='auto'));
+        assert.ok(await page.evaluate(()=>mock.lastOutbound.messages.some(m=>m.content.includes('silver library key'))));
+        assert.deepEqual(errors,[]);
+        assert.deepEqual(retiredRequests,[]);
+        console.log('Automatic composer input passed: before-message preparation, native message append, clear composer, interceptor reuse and actual transmitted inclusion.');
+    } else if(process.env.SR_BROWSER_CASE==='ui-spacing'){
         await checkUiSpacing(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
     assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
@@ -1225,7 +1277,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     });
     assert.equal(requestAudit.assembled.scene,'confirmed');assert.equal(requestAudit.assembled.phase,'assembly');
     assert.equal(requestAudit.included.scene,'confirmed');assert.equal(requestAudit.included.phase,'request');
-    assert.equal(requestAudit.missing.scene,'unconfirmed');assert.match(requestAudit.lastToast,/확인하지 못/);
+    assert.equal(requestAudit.missing.scene,'unconfirmed');assert.match(requestAudit.lastToast,/전송문 포함 미확인/);
     assert.deepEqual(errors,[]);
     assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     await checkPresetSlots(page,store,requests);

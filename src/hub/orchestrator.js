@@ -54,7 +54,9 @@ export function createHub({jobs,getIdentity,StaleRunError,journal=createEventJou
         return promise;
     }
     function ensurePrepared(identity,task) {
-        if(preparation?.key===identity.key&&preparation.identity===getIdentity()&&(!preparation.settled||identity.trigger==='interceptor')){
+        // Settled reuse is checked by prepareFallback against the current source.
+        // A refresh reaching this method must not join a rejected, finished snapshot.
+        if(preparation?.key===identity.key&&preparation.identity===getIdentity()&&!preparation.settled){
             event('trigger','PREPARATION_JOINED',{trigger:identity.trigger});return preparation.promise;
         }
         const scope=jobs.begin('generation-preparation');

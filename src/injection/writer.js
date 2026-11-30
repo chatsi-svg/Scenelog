@@ -24,8 +24,10 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null, ba
     const world = deps.selectedWorld(rec);
     const visibility=visibilityKey(deps.getContext().chat||[]);
     const sourceCurrent=judgmentVisibilityCurrent(judgment,deps.getContext().chat||[])&&(!judgment?.sourceKey || judgment.sourceKey===deps.sourceRevisionKey(rec,world));
+    const prior=deps.activeGenerationCycle?.injection;
+    const preparedJudgment=prior&&Object.hasOwn(prior,'judgmentPayload')?prior.judgmentPayload:prior?.payload;
     const useJudgment=deps.settings.enabled && sourceCurrent && judgment?.payload
-        && (backlogText===undefined || deps.activeGenerationCycle?.injection?.payload===judgment.payload);
+        && (backlogText===undefined || preparedJudgment===judgment.payload);
     let payload=useJudgment?judgment.payload:'';
     let characterDelivery=useJudgment?judgment.characterDelivery:null;
     if(backlogText!==undefined){
@@ -79,7 +81,9 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null, ba
     const routing=independent?{independentDelivery:true,captureStandalone:true,basePayload,baseWithoutCharacter:parts.withoutCharacter,deliveryPayload:!scenePreset&&characterMode!=='entry'?payload:parts.scene,independentScene:parts.scene,independentCharacter:parts.character,characterMode,characterNative:characterMode==='entry',characterPreset:characterMode==='entry'}:{};
     deps.activeGenerationCycle = { ...deps.activeGenerationCycle, injection:{chatKey,visibilityKeyV1:visibility,payload,characterDelivery,worldPayload,capturePayload,activity:payload?appliedJudgment?.activity||{}:{},additionBlocks:payload?appliedJudgment?.additionBlocks||[]:[],scenePreset,worldPreset,sceneNative,worldNative,sceneSuppressed,presetKey:placement?.key||'',sceneSlot:normalizePresetSlot(placement?.sceneSlot||rec?.preferences?.scenePresetSlot),worldSlot:normalizePresetSlot(placement?.worldSlot||rec?.preferences?.worldPresetSlot),registrationVerified:Boolean(slots),judgmentWarning:Boolean(appliedJudgment?.sceneIntimacy?.error||[appliedJudgment?.opportunityPlan?.event,appliedJudgment?.opportunityPlan?.person].some(item=>item?.reasonCode==='invalid_selection')||(appliedJudgment?.jevDiagnostics?.valid<appliedJudgment?.jevDiagnostics?.requested))}, stateRoster: roster, stateCollectorMode: deps.STATE_COLLECTOR_MODE, stateCollectionPaused, stateCaptureEnabled: !scenePreset && mainCapture && roster.length > 0 };
     Object.assign(deps.activeGenerationCycle.injection,routing);
-    if(backlogText!==undefined)deps.activeGenerationCycle.injection.judgmentPayload=useJudgment?judgment.payload:null;
+    deps.activeGenerationCycle.injection.judgmentPayload=useJudgment?judgment.payload:null;
+    deps.activeGenerationCycle.injection.sceneRequired=Boolean(deps.settings.enabled && !['disabled','ooc_skip','ooc_debug'].includes(deps.activeGenerationCycle.mode));
+    if(backlogText!==undefined)deps.activeGenerationCycle.injection.backlogPayload=String(backlogText||'');
     if(independent)deps.activeGenerationCycle.stateCaptureEnabled=mainCapture&&roster.length>0;
     deps.activeGenerationCycle.injection.statePayload=payload?appliedJudgment?.statePayload||'':'';
     const preview = deps.document.getElementById('sr-prompt-preview');
