@@ -81,8 +81,9 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
         home.hidden = true;
         home.innerHTML = html;
         const find = id => home.querySelector('#hundredlog-' + id);
-        window.backlogTest = { syncs: 0, translations: 0, saves: 0 };
+        window.backlogTest = { syncs: 0, translations: 0, saves: 0, extracts:0 };
         find('sync-now').addEventListener('click', () => { backlogTest.syncs++; });
+        find('extract').addEventListener('click',()=>{backlogTest.extracts++;});
         find('translation-provider').addEventListener('change', () => { backlogTest.translations++; });
         find('auto-memory').addEventListener('change', event => { backlogTest.enabled = event.target.checked; });
         find('add').addEventListener('click', () => { backlogTest.saves++; });
@@ -103,6 +104,8 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await page.locator('#hundredlog-translation-tools').isVisible(), true);
     assert.equal(await page.locator('#hundredlog-view-settings').isVisible(), false);
     assert.equal(await page.locator('#sr-backlog-description').isVisible(), false, 'native overview supplies the backlog description');
+    assert.equal(await page.locator('#hundredlog-extract').evaluate(node=>node.closest('.hundredlog-settings-block').parentElement.id),'sr-backlog-management-slot');
+    await page.locator('#hundredlog-extract').click();assert.equal(await page.evaluate(()=>backlogTest.extracts),1,'moving the card retains the manual collection handler');
     assert.equal(await page.locator('#sr-backlog-screen-header, #sr-tab-backlog #hundredlog-title').count(),0,'embedded backlog has no repeated title');
     assert.equal(await page.locator('#sr-backlog-version').textContent(),`확장 버전 ${manifest.version}`);
     const typography=await page.evaluate(()=>['#sr-scene-description strong','#sr-tab-backlog .hundredlog-overview strong'].map(selector=>{const style=getComputedStyle(document.querySelector(selector));return [style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight];}));

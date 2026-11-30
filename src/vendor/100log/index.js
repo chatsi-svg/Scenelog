@@ -1,6 +1,8 @@
+import {translateGoogle} from './google-translation.js';
 import {memoryBatchCheckpoint,restoreMemoryBatch} from './batch-checkpoint.js';
 import {collectionText,collectionContext} from './collection-source.js';
-import {memoryWork,collectionInterval,confirmedEnd,resolutionTargets} from './maintenance-policy.js';
+import {memoryWork,collectionInterval,confirmedEnd,resolutionTargets,latestExchangeStart} from './maintenance-policy.js';
+import {pendingRechecks,mergePending,pendingReviewReceipts,RECHECK_LIMIT} from './pending-memories.js';
 import {resolutionPrompt} from './collection-prompts.js';
 import {jevConnection,sendStoredJev} from '../../adapters/jev-connection.js';
 import {applyCollectedMemory} from './collection-result.js';
@@ -41,7 +43,6 @@ async function refreshSceneConnections() {
 function apiKey() { return savedJevKeys[jevConnection(sceneSettings()).provider] === true; }
 const LEGACY_NAME = 'memorybean';
 const IDENTITY_FIELD = 'hundredlog_identity';
-const GOOGLE_TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single';
 
 let busy = false;
 let activeReviewJob = null;
@@ -52,6 +53,7 @@ let rangeSettingsSaving = false;
 const excludedMemoryDrafts = new WeakMap();
 const knowledgeEditorDrafts = new WeakMap();
 let translating = false;
+let activeTranslationController=null;
 let translationBackgroundSafe = false;
 let stopTranslationRequested = false;
 let stopExtractionRequested = false;
@@ -366,42 +368,13 @@ function translationProvider() {
 }
 
 async function googleTranslateText(value) {
-    const text = String(value ?? '').trim();
-    if (!text) return '';
-    const url = new URL(GOOGLE_TRANSLATE_URL);
-    url.searchParams.set('client', 'gtx');
-    url.searchParams.set('sl', 'auto');
-    url.searchParams.set('tl', 'ko');
-    url.searchParams.set('dt', 't');
-    url.searchParams.set('q', text);
-    let response;
-    try {
-        response = await diagnosticFetch(url.toString(), { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(30000) });
-    } catch (error) { diagnosticError('기타', error, { site: 223 });
-        if (error?.name === 'TimeoutError') throw new Error('Google 번역 연결 시간이 초과됐어요.');
-        const headers = context().getRequestHeaders?.();
-        if (!headers) throw new Error('Google 번역 직접 연결이 차단됐고 실리태번 프록시를 사용할 수 없어요.');
-        try {
-            response = await diagnosticFetch(`/proxy/${encodeURIComponent(url.toString())}`, {
-                headers, credentials: 'same-origin', signal: AbortSignal.timeout(30000)
-            });
-        } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 231 }); throw new Error('Google 번역에 연결하지 못했어요. 실리태번 서버의 인터넷 연결을 확인해 주세요.'); }
-        if (response.status === 404) throw new Error('실리태번 내장 프록시가 꺼져 있어요. config.yaml에서 enableCorsProxy: true로 바꾸고 서버를 다시 시작해 주세요.');
-    }
-    let result;
-    try { result = await response.json(); } catch (diagnosticCaughtError) { diagnosticError('기타', diagnosticCaughtError, { site: 235 }); throw new Error('Google 번역 응답을 읽지 못했어요.'); }
-    if (!response.ok) {
-        if (response.status === 429) throw new Error('Google 번역 요청이 너무 많아요. 잠시 후 다시 시도해 주세요.');
-        throw new Error(`Google 번역 오류 (${response.status})`);
-    }
-    const translated = Array.isArray(result?.[0]) ? result[0].map((part) => typeof part?.[0] === 'string' ? part[0] : '').join('').trim() : '';
-    if (!translated) throw new Error('Google 번역 결과가 비어 있어요.');
-    return translated;
+    return translateGoogle(value,{request:diagnosticFetch,headers:context().getRequestHeaders?.()||{},signal:activeTranslationController?.signal});
 }
 
 async function googleTranslateInputs(inputs) {
     const translated = [];
     for (const input of inputs) {
+        activeTranslationController?.signal.throwIfAborted();
         translated.push({
             id: input.id,
             text: await googleTranslateText(input.text),
@@ -768,6 +741,12 @@ async function save() {
     await clearLegacyPrompt();
     });
 }
+function translationStatus(value) {
+    status(value);
+    const node=$id('translation-status');
+    if(node){node.textContent=value;node.hidden=false;}
+}
+
 function status(value) {
     statusText = value;
     if ($id('status')) $id('status').textContent = value;
@@ -801,6 +780,14 @@ function makeButton(text, action) {
 }
 
 function displayText(record) { return hasTranslation(record) ? record.translatedKo.text : record.text; }
+function translationRecords(value) {
+    if(!value)return [];
+    const state=chatState(value,context(),false);
+    const excluded=[...(state?.collectionExclusions?.items||[]),...(state?.pendingMemories||[])];
+    const records=new Map();
+    for(const record of [...value.facts,...value.candidates,...excluded,...(value.rejectedMemories||[])])if(typeof record.text==='string'&&record.text.trim()&&!records.has(record.id||record))records.set(record.id||record,record);
+    return [...records.values()];
+}
 
 function hasUsableKoreanText(record) {
     if (hasTranslation(record)) return true;
@@ -840,18 +827,19 @@ function refreshProfiles() {
 }
 
 export async function translateRecords(mode = 'missing') {
-    if(fileStorage.ready&&!settings().autoMemory)return;
+    if(fileStorage.ready&&!settings().autoMemory){translationStatus('100로그 사용이 꺼져 있어요.');return;}
     const activationEpoch=memoryEpoch;
     if (busy || extracting || translating) return;
     const ctx = context();
     const key = chatKey(ctx);
     const value = data();
-    if (!key || !value) { status('번역할 채팅을 먼저 선택해 주세요.'); return; }
-    const targets = [...value.facts, ...value.candidates].filter((record) => mode === 'all' || !hasUsableKoreanText(record));
-    if (!targets.length) { status('번역할 항목이 없어요.'); return; }
+    if (!key || !value) { translationStatus('번역할 채팅을 먼저 선택해 주세요.'); return; }
+    const targets = translationRecords(value).filter((record) => mode === 'all' || !hasUsableKoreanText(record));
+    if (!targets.length) { translationStatus('번역할 항목이 없어요.'); return; }
     const provider = translationProvider();
     const profileId = settings().translationProfileId === '@extraction' ? extractionProfile() : settings().translationProfileId;
     translationBackgroundSafe = provider === 'google' || supportsBackgroundUtility(ctx, profileId);
+    activeTranslationController=new AbortController();
     translating = true;
     stopTranslationRequested = false;
     render();
@@ -861,7 +849,7 @@ export async function translateRecords(mode = 'missing') {
             if (chatKey(context()) !== key || data(false) !== value) throw new Error('채팅이 바뀌어 번역을 멈췄어요.');
             const batch = targets.slice(offset, offset + 6);
             const inputs = translationInput(batch);
-            status(`${provider === 'google' ? 'Google 번역' : 'AI'}으로 한국어 번역 중: ${done}/${targets.length}개`);
+            translationStatus(`${provider === 'google' ? 'Google 번역' : 'AI'}으로 한국어 번역 중: ${done}/${targets.length}개`);
             let translations;
             if (provider === 'google') {
                 translations = await traceDiagnostic('번역', () => googleTranslateInputs(inputs), { count: inputs.length });
@@ -872,7 +860,7 @@ export async function translateRecords(mode = 'missing') {
             }
             if(activationEpoch!==memoryEpoch)return;
             if (chatKey(context()) !== key || data(false) !== value) throw new Error('채팅이 바뀌어 이번 번역 결과를 저장하지 않았어요.');
-            const current = [...value.facts, ...value.candidates];
+            const current = translationRecords(value);
             batch.forEach((record, index) => {
                 if (!current.includes(record) || record.text !== inputs[index].text || (record.sourceText ?? '') !== inputs[index].sourceText) return;
                 record.translatedKo = translations[index];
@@ -881,9 +869,9 @@ export async function translateRecords(mode = 'missing') {
             await save();
             render();
         }
-        status(stopTranslationRequested ? `${done}/${targets.length}개 번역 후 중단했어요. 완료한 번역은 저장됐어요.` : `${done}개를 한국어로 번역했어요. 원문 보기에서 원래 내용을 확인할 수 있어요.`);
-    } catch (error) { diagnosticError('번역', error, { site: 824 }); status(`번역 중단 · ${done}개 저장됨: ${error.message}`); }
-    finally { translating = false; translationBackgroundSafe = false; render(); if (memoryPending) scheduleMemory(); }
+        translationStatus(stopTranslationRequested ? `${done}/${targets.length}개 번역 후 중단했어요. 완료한 번역은 저장됐어요.` : `${done}개를 한국어로 번역했어요. 원문 보기에서 원래 내용을 확인할 수 있어요.`);
+    } catch (error) { if(activationEpoch===memoryEpoch&&chatKey(context())===key){diagnosticError('번역', error, { site: 824 }); translationStatus(`번역 중단 · ${done}개 저장됨: ${error.message}`);} }
+    finally { activeTranslationController=null;translating = false; translationBackgroundSafe = false; render(); if (memoryPending) scheduleMemory(); }
 }
 
 function replacementSelect(value, selectedId, onChange) {
@@ -1222,7 +1210,7 @@ function renderCollectionExclusions(value, working) {
     for (const entry of report.items) {
         const item = document.createElement('article'); item.className = 'hundredlog-excluded-item'; item.dataset.hundredlogRow = `excluded:${entry.id}`;
         const text = document.createElement('p'); text.className = 'hundredlog-excluded-text';
-        text.textContent = entry.text || '(표시할 내용이 없는 제안)';
+        text.textContent = displayText(entry) || '(표시할 내용이 없는 제안)';
         const reason = document.createElement('p'); reason.className = 'hundredlog-help';
         reason.textContent = EXCLUSION_REASONS[entry.code] || '저장 조건을 충족하지 못했어요.';
         const source = document.createElement('p'); source.className = 'hundredlog-meta';
@@ -1231,12 +1219,13 @@ function renderCollectionExclusions(value, working) {
         const detail = document.createElement('details');
         const title = document.createElement('summary'); title.textContent = '인용 확인 · 직접 저장'; detail.append(title);
         if (entry.sourceText) {
-            const quote = document.createElement('blockquote'); quote.textContent = entry.sourceText;
+            const quote = document.createElement('blockquote'); quote.textContent = hasTranslation(entry)?entry.translatedKo.sourceText:entry.sourceText;
             detail.append(quote);
         }
         const note = document.createElement('p'); note.className = 'hundredlog-help';
         note.textContent = '위 인용은 AI가 제안한 근거이며, 출처 검사에 실패했을 수도 있어요. 원문과 내용을 확인해 주세요.';
         detail.append(note);
+        appendOriginal(detail,entry);
         if (['add', 'update'].includes(entry.action) && entry.text) {
             const draft = excludedMemoryDrafts.get(entry) || { text: entry.text, knowledge: {}, open: false };
             excludedMemoryDrafts.set(entry, draft);
@@ -1254,12 +1243,15 @@ function renderCollectionExclusions(value, working) {
                 const restoreScroll = captureSettingsScroll();
                 let savedRecord;
                 const beforeItems = report.items, beforeSaved = report.saved;
+                const pendingState=chatState(value,context(),false),beforePending=pendingState.pendingMemories;
                 try {
                     savedRecord = saveExcludedMemory(value, entry, editor.value, context().chat, currentChat, draft.knowledge);
+                    if(pendingState.pendingMemories)pendingState.pendingMemories=pendingState.pendingMemories.filter(row=>row.id!==entry.id);
                     removeSavedExclusions(report);
                     await save();
                     excludedMemoryDrafts.delete(entry); button.blur(); render(); restoreScroll();
                 } catch (failure) {
+                    pendingState.pendingMemories=beforePending;
                     if (savedRecord) {
                         value.facts = value.facts.filter((fact) => fact.id !== savedRecord.id);
                         delete entry.savedId; report.items = beforeItems; report.saved = beforeSaved;
@@ -1339,9 +1331,9 @@ function renderContinuityTools(value, working) {
     if (!(value.rejectedMemories || []).length) { const empty=document.createElement('p'); empty.className='hundredlog-help'; empty.textContent='재수집에서 제외한 기억이 없어요.'; blocked.append(empty); }
     for (const record of value.rejectedMemories || []) {
         const line=document.createElement('div'); line.className='hundredlog-rejected-row';
-        const title=document.createElement('span'); title.textContent=`${record.text} · ${record.sourceChatId === scope ? '' : '다른 채팅 · '}#${record.sourceId}`;
+        const title=document.createElement('span'); title.textContent=`${displayText(record)} · ${record.sourceChatId === scope ? '' : '다른 채팅 · '}#${record.sourceId}`;
         const remove=makeButton('제외 해제',async()=>{ if(!available())return; value.rejectedMemories=value.rejectedMemories.filter(row=>row.id!==record.id); await save(); render(); }); remove.disabled=working;
-        line.append(title,remove); blocked.append(line);
+        line.append(title,remove);appendOriginal(line,record); blocked.append(line);
     }
 }
 
@@ -1424,6 +1416,7 @@ function memoryScopeChoice(message, choices, separationPending = false) {
             before = JSON.parse(JSON.stringify(root));
             choice.apply(root, sourceChatId(ctx), ctx.chat.length, prepared);
             collectionStatusText = ''; refreshCollectionStatus();
+        if($id('translation-status')){$id('translation-status').textContent='';$id('translation-status').hidden=true;}
             clearMemoryScopeChoice();
             await save();
             status(choice.done);
@@ -1542,7 +1535,7 @@ function renderContent() {
     const state = chatState(value, context(), false);
     $id('undo-last').disabled = working || !value || !state?.autoMemory?.journal?.some((entry) => entry.changes?.length && !entry.undoneAt);
     refreshProfiles();
-    const allRecords = value ? [...value.facts, ...value.candidates] : [];
+    const allRecords = translationRecords(value);
     const missing = allRecords.filter((record) => !hasUsableKoreanText(record)).length;
     $id('translation-count').textContent = `미번역 ${missing}`;
     $id('translation-count').title = `전체 ${allRecords.length}개 중 미번역 ${missing}개`;
@@ -1551,8 +1544,8 @@ function renderContent() {
     $id('translation-help').textContent = translationProvider() === 'google'
         ? 'Google 번역으로 규칙과 출처의 화면 표시만 한국어로 바꿔요. AI 프로필은 호출하지 않으며 저장 원문·AI 주입·검수에는 번역문을 사용하지 않아요.'
         : '선택한 AI 연결 프로필로 규칙과 출처의 화면 표시만 한국어로 바꿔요. 저장 원문·AI 주입·검수에는 번역문을 사용하지 않아요.';
-    $id('translate-all').disabled = working || !allRecords.length;
-    $id('translate-missing').disabled = working || !missing;
+    $id('translate-all').disabled = working || !settings().autoMemory || !allRecords.length;
+    $id('translate-missing').disabled = working || !settings().autoMemory || !missing;
     $id('translate-stop').disabled = !translating;
     $id('translate-stop').hidden = !translating;
     for (const id of ['translation-profile', 'analysis-interval', 'collection-intensity', 'cleanup-threshold']) $id(id).disabled = working;
@@ -1692,7 +1685,7 @@ function cleanupSummaryText(review) {
 
 function evictionSummaryText(value, evicted, limit) {
     const active = value.facts.filter(fact => fact.active && isCurrent(fact)).length;
-    return `오래된 기억 ${evicted}개를 정리했어요 · 밀어내기 직후 ${active}개 / 당시 유지 기준 ${limit}개`
+    return `유지 가치를 비교해 기억 ${evicted}개를 정리했어요 · 정리 직후 ${active}개 / 당시 유지 기준 ${limit}개`
         + (active > limit ? ' · 직접 저장·잠금한 기억은 유지해요.' : '');
 }
 
@@ -1791,7 +1784,7 @@ function scheduleMemory({ force = false } = {}) {
     const value=data(false),ctx=context();
     if(value&&sceneContext().available&&sceneContext().route==='paused'){
         const auto=initializeAuto(chatState(value,ctx),ctx.chat);auto.maintenanceV1 ||= {};
-        if(!auto.maintenanceV1.scenePaused){auto.maintenanceV1.scenePaused=true;scheduleStorageSave();}
+        if(!auto.maintenanceV1.scenePaused){auto.maintenanceV1.scenePaused=true;auto.maintenanceV1.scenePauseStart=latestExchangeStart(ctx.chat);scheduleStorageSave();}
     }
     if (!force && !memoryDue()) { memoryPending = false; render(); return; }
     memoryPending = true;
@@ -1951,6 +1944,8 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
     let proposedCount = 0, structuralRejected = 0, storeSkipped = 0;
     const exclusionReport = { createdAt: Date.now(), total: 0, items: [] };
     const capacityDeferred = [];
+    let recheckBudget=RECHECK_LIMIT;
+    const recheckCandidateIds=new Set((state.pendingMemories||[]).map(row=>row.id));
     let cleanupResult = { merged: 0, archived: 0, conflicts: 0, changes: [], skipped: true };
     try {
         if (cleanupOnly) {
@@ -1992,9 +1987,16 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
             const before = snapshot();
             let raw = '';
             const targets=resolutionOnly?resolutionTargets(value.facts):[];
+            const recheckEntries=resolutionOnly||!recheckBudget?[]:pendingRechecks((state.pendingMemories||[]).filter(row=>recheckCandidateIds.has(row.id)),ctx.chat,currentSourceChatId,messageSignature,
+                {manual:reviewOnly,excludedRanges:settings().collectionExcludedRanges,excludedReplies:auto.maintenanceV1?.excludedReplies||[]}).slice(0,recheckBudget);
+            recheckBudget-=recheckEntries.length;
+            for(const entry of recheckEntries)if(!tracked.some(row=>row.id===entry.source.id))tracked.push({id:entry.source.id,signature:entry.source.signature});
+            const restrictedIds=auto.maintenanceV1?.scenePaused?rows.filter(row=>!Number.isInteger(auto.maintenanceV1.scenePauseStart)||row.id>=auto.maintenanceV1.scenePauseStart).map(row=>row.id):[];
             if (rows.length&&(!resolutionOnly||targets.length)) {
                 const request = resolutionOnly?((_facts,rows,contextRows)=>resolutionPrompt(targets,rows,contextRows)):reviewOnly ? omissionReviewRequest : memoryRequest;
-                raw = await traceDiagnostic(resolutionOnly?'기억 해소 확인':reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx, request(value.facts.map(fact => ({ ...fact, supportingEvidence: availableSupportingEvidence(fact, ctx.chat, currentSourceChatId, recentWindowStart(ctx.chat), messageSignature) })), rows, contextRows, settings().collectionIntensity, value.collectionPreferences, { nameAliases:value.nameAliases, rejectedMemories:value.rejectedMemories, sourceChatId:currentSourceChatId }), profileId, job,resolutionOnly?2200:6000), { count: rows.length,mode:resolutionOnly?'resolution':'collection' });
+                const prompt=request(value.facts,rows,contextRows,settings().collectionIntensity,value.collectionPreferences,
+                    {nameAliases:value.nameAliases,rejectedMemories:value.rejectedMemories,sourceChatId:currentSourceChatId,rechecks:recheckEntries,restrictedIds});
+                raw = await traceDiagnostic(resolutionOnly?'기억 해소 확인':reviewOnly ? '누락 확인' : '규칙 수집', () => collectUtility(ctx,prompt,profileId,job,resolutionOnly?2200:6000), { count: rows.length,chars:prompt.length,mode:resolutionOnly?'resolution':'collection' });
                 if (!sameChat()) return;
                 if (tracked.some(({ id, signature }) => messageSignature(context().chat[id]) !== signature)) {
                     memoryPending = true;
@@ -2004,11 +2006,12 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 }
             }
             if (!sameChat()) return;
-            const {parsed, facts, receipts, result} = await traceDiagnostic('규칙 파싱 및 반영', () =>
+            const {parsed, facts, receipts, result,recheckCompleted} = await traceDiagnostic('규칙 파싱 및 반영', () =>
                 applyCollectedMemory({
                     raw, rows, contextRows, sourceChatId: currentSourceChatId, facts: value.facts,
                     nameAliases: value.nameAliases, rejectedMemories: value.rejectedMemories,
                     autoEvict: settings().autoEvict, memoryLimit: settings().memoryLimit, resolutionOnly, targetIds:resolutionOnly?targets.map(f=>f.id):null,
+                    recheckEntries,
                 }));
             if (!sameChat()) return;
             if (before !== snapshot() || tracked.some(({id, signature}) => messageSignature(context().chat[id]) !== signature)) {
@@ -2017,6 +2020,10 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
                 return;
             }
             const checkpoint=memoryBatchCheckpoint(value,state);
+            if(!resolutionOnly){
+                state.pendingReviewReceipts=pendingReviewReceipts(state.pendingReviewReceipts||[],state.pendingMemories||[],recheckCompleted||[],ctx.chat);
+                state.pendingMemories=mergePending(state.pendingMemories||[],parsed.pending||[],recheckCompleted||[],ctx.chat,currentSourceChatId,messageSignature,state.pendingReviewReceipts,facts);
+            }
             proposedCount += parsed.proposed || 0;
             structuralRejected += parsed.rejected;
             capacityDeferred.push(...result.capacityDeferred);
@@ -2029,7 +2036,8 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
             }
             value.aliasSuggestions = value.aliasSuggestions.slice(-24);
             if (rows.length) {
-                appendCollectionExclusions(exclusionReport, [...(parsed.exclusions || []), ...(result.exclusions || [])]);
+                appendCollectionExclusions(exclusionReport, [...(parsed.exclusions || []).filter(row=>row.code!=='evidence_pending'), ...(result.exclusions || [])]);
+                for(const entry of state.pendingMemories||[])if(!exclusionReport.items.some(row=>row.id===entry.id))appendCollectionExclusions(exclusionReport,[entry]);
                 state.collectionExclusions = exclusionReport;
             }
             recordMemoryBatch(state, { rows: tracked, start, offset,
@@ -2079,7 +2087,7 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
             if(currentMemoryWork(value,ctx).mode!=='none'){memoryPending=true;memoryPendingKey=key;}
         }
         if(sameChat()&&!stopExtractionRequested&&!resolutionOnly&&!recheckOnly&&!reviewOnly&&auto.cursor>=end){
-            auto.maintenanceV1 ||= {};auto.maintenanceV1.scenePaused=false;await save();
+            auto.maintenanceV1 ||= {};auto.maintenanceV1.scenePaused=false;delete auto.maintenanceV1.scenePauseStart;await save();
         }
         if (sameChat()) {
             const capacityCount = exclusionReport.items.filter(entry => entry.code === 'capacity').length;
@@ -2088,7 +2096,7 @@ async function performMemorySync({ rebuildRecent = false, force = false, reviewO
             if (!stopExtractionRequested && (analyzedAssistantIds.size || !cleanupResult.skipped)) {
                 const activity = [`${analyzedAssistantIds.size}개 답변 분석`, `규칙 ${added}개 추가`, `${updated}개 갱신`];
                 if (archived) activity.push(`${archived}개 종료`);
-                if (evicted) activity.push(`오래된 기억 ${evicted}개 밀어냄`);
+                if (evicted) activity.push(`유지 가치에 따라 기억 ${evicted}개 정리`);
                 if (reviewOnly) activity.unshift('수동 누락 재확인');
                 activity.push(`AI 제안 ${proposedCount}개 · 형식·출처 제외 ${structuralRejected}개 · 중복·한도 등 저장 생략 ${storeSkipped}개`);
                 if (!cleanupResult.skipped) activity.push(`AI 자동 청소 · ${cleanupResult.merged + cleanupResult.archived}개 정리${cleanupResult.conflicts ? ` · 충돌 확인 필요 ${cleanupResult.conflicts}쌍` : ''}`);
@@ -2717,11 +2725,11 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
         settings().translationProvider = event.target.value === 'google' ? 'google' : 'profile';
         scheduleStorageSave();
         render();
-        status(settings().translationProvider === 'google' ? '한국어 번역 방식을 Google 번역으로 바꿨어요.' : '한국어 번역 방식을 AI 연결 프로필로 바꿨어요.');
+        translationStatus(settings().translationProvider === 'google' ? '한국어 번역 방식을 Google 번역으로 바꿨어요.' : '한국어 번역 방식을 AI 연결 프로필로 바꿨어요.');
     });
     $id('translate-all')?.addEventListener('click', () => { void translateRecords('all'); });
     $id('translate-missing')?.addEventListener('click', () => { void translateRecords('missing'); });
-    $id('translate-stop')?.addEventListener('click', () => { stopTranslationRequested = true; status('진행 중인 묶음을 마치고 번역을 멈출게요.'); });
+    $id('translate-stop')?.addEventListener('click', () => { stopTranslationRequested = true; translationStatus('진행 중인 묶음을 마치고 번역을 멈출게요.'); });
     $id('add')?.addEventListener('click', async () => {
         const value = data();
         const text = $id('newfact').value.trim();
@@ -2762,7 +2770,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
     $id('auto-evict')?.addEventListener('change', async (event) => {
         settings().autoEvict = event.target.checked;
         scheduleStorageSave();
-        if (!event.target.checked) { render(); status('오래된 기억 자동 밀어내기를 껐어요.'); return; }
+        if (!event.target.checked) { render(); status('한도 초과 시 자동 정리를 껐어요. 기억 해소 확인과 갱신은 유지돼요.'); return; }
         try { await applyEvictionSetting(); } catch (error) { diagnosticError('규칙 저장', error); status(error.message); }
     });
     $id('memory-limit')?.addEventListener('change', async (event) => {
@@ -2801,7 +2809,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
     $id('collection-exclusions-clear')?.addEventListener('click', async () => {
         if (busy || extracting || translating) return;
         const value = data(); const state = chatState(value, context(), false); if (!state) return;
-        delete state.collectionExclusions; await save(); render();
+        delete state.collectionExclusions;delete state.pendingMemories; await save(); render();
     });
     $id('collection-intensity')?.addEventListener('change', (event) => {
         settings().collectionIntensity = ['detailed', 'balanced', 'meaningful'].includes(event.target.value) ? event.target.value : 'balanced';
@@ -2828,6 +2836,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
     });
     $id('stop')?.addEventListener('click', stopCollection);
     ctx.eventSource.on((ctx.eventTypes ?? ctx.event_types).CHAT_CHANGED, () => {
+        activeTranslationController?.abort();
         diagnostic('event', { event: 'CHAT_CHANGED', busy, extracting, translating });
         stopReviewJob();
         stopCollection();
@@ -2836,6 +2845,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
         memoryForcePending = false;
         if (sourceMutationTimer !== null) { clearTimeout(sourceMutationTimer); sourceMutationTimer = null; }
         collectionStatusText = ''; refreshCollectionStatus();
+        if($id('translation-status')){$id('translation-status').textContent='';$id('translation-status').hidden=true;}
         const value = data();
         const state = chatState(value, context(), false);
         if (state) initializeAuto(state, context().chat);
@@ -2873,6 +2883,7 @@ export async function setBrowserEnabled(enabled) {
     config.autoMemory=Boolean(enabled);config.enabled=Boolean(enabled);
     memoryEpoch++;memoryPending=false;
     if(!enabled){
+        activeTranslationController?.abort();
         stopCollection();stopReviewJob();stopTranslationRequested=true;
         if(sourceMutationTimer!==null){clearTimeout(sourceMutationTimer);sourceMutationTimer=null;}
     }

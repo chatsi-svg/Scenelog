@@ -98,6 +98,15 @@ export async function checkCurrentStatus(page,requests,setViewportSize,root) {
     assert.equal(await page.locator('#sr-current-status-panel').isVisible(),false,'the mascot must not open failure details');
     await page.locator('#sr-current-status').click();
     assert.equal(await page.locator('#sr-current-status-panel').isVisible(),true,'only the status button opens failure details');
+    await page.evaluate(()=>{
+        statusFixture.emit({code:'RUN_STARTED'});
+        statusFixture.emit({stage:'jev_request',requestKind:'scene',status:'succeeded'});
+        statusFixture.emit({stage:'jev_request',requestKind:'decision',status:'succeeded'});
+        statusFixture.emit({code:'RUN_PREPARED'});
+    });
+    assert.equal(await page.locator('#sr-current-status').getAttribute('data-tone'),'neutral','successful manual judgment clears the old Jev error without a generation');
+    assert.equal(await panel.locator('[data-state="failed"]').count(),0);
+    assert.match(await delivery.textContent(),/확인 전/);
     await page.evaluate(()=>statusFixture.dispose());
     console.log('Status UI passed: icon-only trigger, failure face/recovery, honest request receipt, no API work, mobile/landscape header and scrolling.');
 }

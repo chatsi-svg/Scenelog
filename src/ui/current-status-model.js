@@ -69,7 +69,8 @@ export function createCurrentStatusModel({getContinuityEnabled = () => true} = {
         if(event.code==='RUN_CANCELLED') {valid=false;finishPending('cancelled');set('execution',event,{state:'cancelled',sticky:false});return;}
         if(event.code==='RUN_SKIPPED') {valid=false;finishPending('skipped');set('execution',event,{state:'skipped',message:'이번 입력은 판독 대상이 아닙니다.',sticky:false});return;}
         if(event.code==='RUN_PREPARED') {
-            settled=true;set('execution',event,{state:'success',message:'판독 완료 · 실제 요청 포함 여부는 아래에서 별도 확인합니다.'});return;
+            for(const [key,row] of pendingFailures)if(row.id==='execution')pendingFailures.delete(key);
+            settled=true;set('execution',event,{state:'success',sticky:false,message:'판독 완료 · 실제 요청 포함 여부는 아래에서 별도 확인합니다.'});return;
         }
         if(event.stage==='embedding_rebuild') {
             if(event.status==='started'){
@@ -81,7 +82,7 @@ export function createCurrentStatusModel({getContinuityEnabled = () => true} = {
         }
         if(event.stage==='retrieval_request') {
             if(event.phase==='shared_search'){sharedSearch=event.code==='SHARED_VECTOR_ENABLED'?'공유 검색':'기존 검색 · 공유 검색은 플러그인 업데이트와 호스트 지원이 필요합니다.';return;}
-            if(event.phase==='scene_vector'){set('embedding',event,{key:'scene-vector',message:event.cache==='miss'?'장면 임베딩 생성 완료':'장면 임베딩 재사용'});return;}
+            if(event.phase==='scene_vector'){if(event.status==='succeeded')pendingFailures.delete('embedding:scene-vector');set('embedding',event,{key:'scene-vector',sticky:event.status!=='succeeded',message:event.status==='succeeded'?(event.cache==='miss'?'장면 임베딩 생성 완료':'장면 임베딩 재사용'):''});return;}
             if(event.phase==='connection_test')return; // A test does not verify the current record bank.
             if(event.phase==='index_sync'&&event.status==='deferred') {
                 if(event.code==='EMBEDDING_PREPARE_ON_SEARCH'){set('embedding',event,{key:`${event.bankHash||''}:pending`,state:'idle',message:'해당 자료를 검색할 때 필요한 임베딩을 확인하고 준비합니다.'});return;}
@@ -89,17 +90,27 @@ export function createCurrentStatusModel({getContinuityEnabled = () => true} = {
             }
             const id=['query','total'].includes(event.phase)?'search':'embedding';
             const message=event.status==='succeeded'?(event.phase==='list'?'저장 색인 확인 완료':event.phase==='query'?`관련 기록 검색 완료${sharedSearch?' · '+sharedSearch:''}`:event.phase==='insert'?'요청한 기록 저장 응답 확인':'색인 정리 완료'):'';
-            set(id,event,{key:`${event.bankHash || ''}:${event.phase}`,message});return;
+            const key=`${event.bankHash || ''}:${event.phase}`,recovered=event.status==='succeeded';
+            if(recovered)pendingFailures.delete(`${id}:${key}`);
+            set(id,event,{key,sticky:!recovered,message});return;
         }
         if(event.stage==='jev_request') {
-            set(event.requestKind==='scene'?'scene':'decision',event,{message:event.status==='degraded'?'일부 판정 응답이 누락되거나 형식이 맞지 않습니다. 전체 로그를 확인해 주세요.':''});return;
+            // Connection tests have their own settings result; they are not scene judgments.
+            if(event.requestKind==='connection_test')return;
+            const id=event.requestKind==='scene'?'scene':'decision',recovered=event.status==='succeeded';
+            if(recovered)for(const [key,row] of pendingFailures)if(row.id===id)pendingFailures.delete(key);
+            set(id,event,{sticky:!recovered,message:event.status==='degraded'?'일부 판정 응답이 누락되거나 형식이 맞지 않습니다. 전체 로그를 확인해 주세요.':''});return;
         }
         if(event.stage==='emotion_storage'){
             if(event.status==='succeeded')pendingFailures.delete('storage:emotion');
             set('storage',event,{key:'emotion',sticky:false,message:event.status==='failed'?'감정 저장소 확인 필요 · 연속성·주입은 별도로 진행합니다.':'감정 자료 저장 확인'});return;
         }
         if(['history_analysis','profile_request','character_state_capture','auxiliary_result','analysis_vault'].includes(event.stage))return;
-        if(event.stage==='visibility') {set('preparation',event,{state:event.status==='failed'?'failed':'skipped',sticky:false,message:event.status==='failed'?'숨김 반영 실패 · 다음 실행 전에 확인해 주세요.':'가시성 변경 반영 · 이전 주입은 해제했습니다.'});return;}
+        if(event.stage==='visibility') {
+            const recovered=['VISIBILITY_APPLIED','VISIBILITY_AFTER_SEND'].includes(event.code)||['applied','succeeded'].includes(event.status);
+            if(recovered)pendingFailures.delete('preparation:visibility');
+            set('preparation',event,{key:'visibility',state:event.status==='failed'?'failed':recovered?'skipped':'running',sticky:!recovered,message:event.status==='failed'?'숨김 반영 실패 · 다음 실행 전에 확인해 주세요.':recovered?'가시성 변경 반영 · 이전 주입은 해제했습니다.':'가시성 변경 반영 중'});return;
+        }
         // Transport/capture events cannot prove that continuity actually ran.
         if(event.stage?.startsWith('analysis_') || event.stage==='auxiliary_usage') {
             if(event.continuityIncluded===false || !getContinuityEnabled())return;
@@ -138,18 +149,25 @@ export function createCurrentStatusModel({getContinuityEnabled = () => true} = {
             set('storage',event,{key:event.storageScope||event.phase||'',sticky:!recovered});return;
         }
         if(event.code==='PROMPT_REGISTERED') {
-            set('preparation',event,{state:'success',message:'주입문 등록 완료 · 실제 요청 포함은 아직 확인 전입니다.'});
+            pendingFailures.delete('preparation:');
+            set('preparation',event,{state:'success',sticky:false,message:'주입문 등록 완료 · 실제 요청 포함은 아직 확인 전입니다.'});
             set('delivery',event,{state:event.payloadChars || event.worldChars?'idle':'skipped',message:event.payloadChars || event.worldChars?'생성 요청 전송 시 확인합니다.':'이번 판독에서 추가할 주입문이 없습니다.',sticky:false});return;
         }
         if(event.code==='PROMPT_OBSERVED') {
             const expected=[event.scene,event.world,event.character,event.state].filter(value=>value && value!=='not_expected');
             const missing=event.phase==='request'&&expected.includes('unconfirmed');
             const confirmed=expected.length>0 && expected.every(value=>value==='confirmed');
+            if(event.phase==='request'&&confirmed){
+                for(const map of [entries,pendingFailures])for(const key of map.keys())if(key.startsWith('preparation:slot:'))map.delete(key);
+                pendingFailures.delete('delivery:');
+            }
             set('delivery',event,{state:missing?'failed':event.phase==='request'&&confirmed?'success':'idle',
-                message:expected.length===0&&(event.sceneSuppressed||event.worldSuppressed)?'주입 항목 꺼짐 · 전달 제외':missing?'요청에서 주입문 전체를 찾지 못했습니다. 주입 위치와 프리셋을 확인해 주세요.':event.phase==='request'&&confirmed?'실제 전송 요청에 주입문 포함 확인':'아직 실제 전송 요청 포함을 확인하지 못했습니다.',sticky:false});return;
+                message:expected.length===0&&(event.sceneSuppressed||event.worldSuppressed)?'주입 항목 꺼짐 · 전달 제외':missing?'요청에서 주입문 전체를 찾지 못했습니다. 주입 위치와 프리셋을 확인해 주세요.':event.phase==='request'&&confirmed?'실제 전송 요청에 주입문 포함 확인':'아직 실제 전송 요청 포함을 확인하지 못했습니다.',sticky:event.phase!=='request'});return;
         }
-        if(event.stage==='injection.slot' && (event.resultStatus==='missing'||event.code==='PRESET_SLOT_SEND_ERROR')) {
-            set('preparation',event,{state:'failed'});return;
+        if(event.stage==='injection.slot' && (['missing','inserted'].includes(event.resultStatus)||event.code==='PRESET_SLOT_SEND_ERROR')) {
+            const key=`slot:${event.kind||''}:${event.identifier||''}`,recovered=event.resultStatus==='inserted';
+            if(recovered)pendingFailures.delete(`preparation:${key}`);
+            set('preparation',event,{key,state:recovered?'success':'failed',sticky:!recovered});return;
         }
         if(event.code==='ADDITION_RECEIPT' && event.status==='degraded') {set('delivery',event,{state:'failed'});return;}
         if(event.code==='STAGE_STARTED'||event.code==='STAGE_FINISHED')return;

@@ -78,6 +78,7 @@ export async function checkBacklogMaintenance(page,store,getBacklog,prefix){
     await turn('After the scene','They return to their earlier discussion.');
     assert.equal(state().autoMemory.cursor,146,'all deferred rows are processed in bounded batches');
     assert.equal(state().autoMemory.maintenanceV1.scenePaused,false);
+    assert.ok(await page.evaluate(()=>mock.memoryRequests.some(prompt=>prompt.includes('NSFW SOURCE IDS'))),'ending collection uses the existing scene boundaries and strict lasting-impact criterion');
     assert.equal(await page.evaluate(()=>JSON.parse(mock.memoryRequests[0].split('NEW_MESSAGES: ').at(-1))[0].id),24,'the deferred range is not truncated to the recent hundred rows');
     const completedRequests=await page.evaluate(()=>mock.memoryRequests.length);
     await turn('A follow-up','An ordinary follow-up response.');

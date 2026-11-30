@@ -1,5 +1,7 @@
 import {collectionPrompt,MEMORY_LANGUAGE} from './collection-prompts.js';
 import {collectionRows} from './collection-source.js';
+import {sourceEvidence} from './evidence.js';
+import {selectMemories, projectMemories} from './memory-selection.js';
 import {reconcileSources, rememberChange} from './source-mutations.js';
 import { boundJournal } from './retention.js?v=1.10.9';
 import { canonicalName, resolveFactNames, normalizeAliases, normalizeSupportingEvidence, appendSupportingEvidence, rejectedMemoryMatch, aliasSuggestions } from './continuity-tools.js?v=1.10.9';
@@ -83,6 +85,8 @@ export const EXCLUSION_REASONS = {
     unchanged: '내용·인물별 지식·진행 상태가 기존 기억과 같아요.',
     capacity: '현재 사용 중인 규칙이 40개 한도에 도달했어요.',
     protected_capacity: '유지할 개수가 직접 저장·잠금한 기억으로 차 있어 새 기억을 넣지 못했어요.',
+    retention_capacity: '기존 기억과 함께 비교한 결과 유지 가치가 높은 기억을 우선했어요.',
+    evidence_pending: '출처는 있지만 인용을 확인하지 못해 보관 중이에요. 자동 주입하지 않아요.',
     batch_limit: '한 묶음의 제안 64개 처리 한도를 넘었어요.',
     approval: '이전 방식의 승인 조건이 충족되지 않았어요.',
 };
@@ -185,8 +189,9 @@ export function saveExcludedMemory(value, entry, text, chat = [], sourceChatId =
 
 const MEMORY_SOURCE_LANGUAGE=MEMORY_LANGUAGE;
 export function memoryRequest(facts, rows, contextRows = [], intensity = 'balanced', preferences = {}, identity = {}) {
-    const current=facts.filter(isCurrent).map(fact=>resolveFactNames(fact,identity.nameAliases)).map(({id,text,kind,knowledge,knowledgeEvidence,commitment,pinned,active,retention,resolvable,summaryCarryover})=>({id,text,kind,knowledge,knowledgeEvidence,commitment,pinned:Boolean(pinned),paused:!active,retention,resolvable,summaryCarryover}));
-    return collectionPrompt({facts:current,rows,contextRows,intensity,preferences:collectionPreferencePrompt(preferences),aliases:normalizeAliases(identity.nameAliases),rejected:identity.rejectedMemories||[]});
+    const current=projectMemories(facts.map(fact=>resolveFactNames(fact,identity.nameAliases)));
+    const rejected=(identity.rejectedMemories||[]).filter(row=>!identity.sourceChatId||row.sourceChatId===identity.sourceChatId).map(({text,sourceId})=>({text,sourceId}));
+    return collectionPrompt({facts:current,rows,contextRows,intensity,preferences:collectionPreferencePrompt(preferences),aliases:normalizeAliases(identity.nameAliases),rejected,rechecks:identity.rechecks||[],restrictedIds:identity.restrictedIds||[]});
 }
 
 export function omissionReviewRequest(facts, rows, contextRows = [], intensity = 'balanced', preferences = {}, identity = {}) {
@@ -433,6 +438,7 @@ export function pruneToRecentWindow(value, chatState, chat, sourceChatId, limit 
         && isVisibleChatMessage(chat[row.sourceId]) && (!row.sourceSignature || row.sourceSignature === messageSignature(chat[row.sourceId]))));
     if (value.aliasSuggestions) value.aliasSuggestions = value.aliasSuggestions.filter(row => row.sourceChatId !== sourceChatId || row.sourceId >= cutoff);
     if (chatState?.collectionExclusions?.items) chatState.collectionExclusions.items = chatState.collectionExclusions.items.filter(row => row.sourceChatId !== sourceChatId || row.sourceId >= cutoff);
+    if(chatState?.pendingMemories)chatState.pendingMemories=chatState.pendingMemories.filter(row=>row.sourceChatId!==sourceChatId||row.sourceId>=cutoff);
     const factsBefore = value.facts?.length ?? 0;
     const candidatesBefore = value.candidates?.length ?? 0;
     value.facts = (value.facts ?? []).filter(keep);
@@ -536,12 +542,14 @@ export function parseMemoryOperations(raw, rows, facts, sourceChatId = '', conte
     const byId = new Map(facts.map((fact) => [fact.id, fact]));
     const used = new Map();
     const valid = [];
+    const pending = [];
     const exclusions = [];
     let rejected = 0;
     for (const op of result.operations.slice(0, 64)) {
         const source = sources.get(op?.sourceId);
         const prior = byId.get(op?.id);
-        const evidence = compact(op?.evidence);
+        const proof = sourceEvidence(source?.text, op?.evidence);
+        const evidence = compact(proof.evidence);
         let action = op?.action;
         const kind = prior?.kind || op?.kind || 'fact';
         const text = typeof op?.text === 'string' ? op.text.trim().slice(0, 300) : '';
@@ -557,7 +565,8 @@ export function parseMemoryOperations(raw, rows, facts, sourceChatId = '', conte
             && (evidence.length >= 4 || ((collectorOnly || deferConfidenceToJev) && evidence === sourceQuote)));
         const supported = collectorOnly || deferConfidenceToJev || (Number.isFinite(op?.confidence) && op.confidence >= .85 && op.confidence <= 1);
         const type = op?.evidenceType;
-        let allowed = hasEvidence && supported && ['add', 'update', 'knowledge', 'confirm', 'complete', 'cancel', 'archive'].includes(action)
+        const canPend = collectorOnly && action === 'add' && Boolean(source) && !hasEvidence;
+        let allowed = (hasEvidence || canPend) && supported && ['add', 'update', 'knowledge', 'confirm', 'complete', 'cancel', 'archive'].includes(action)
             && ['occurred', 'explicit_statement', 'promise', 'intention', 'explicit_cancellation'].includes(type);
         if (action === 'add') allowed &&= Boolean(text && MEMORY_KINDS[kind] && (!['promise', 'intention'].includes(type) || kind === 'commitment'));
         else allowed &&= Boolean(prior && isCurrent(prior) && prior.active && !prior.pinned && prior.origin !== 'manual' && !repeatedTarget
@@ -579,15 +588,22 @@ export function parseMemoryOperations(raw, rows, facts, sourceChatId = '', conte
             exclusions.push(excludedOperation(op, code, sourceChatId, source, prior));
             rejected++; continue;
         }
+        if (canPend) {
+            const entry=excludedOperation(op,'evidence_pending',sourceChatId,source);
+            pending.push({...entry,attempted:false});
+            exclusions.push(entry);
+            continue;
+        }
         const reason = String(op.reason ?? '').slice(0, 150);
         const knowledge = normalizeKnowledge(op.knowledge);
         const knowledgeEvidence = normalizeKnowledgeEvidence(op.knowledgeEvidence, knowledge);
         for (const [name, proof] of Object.entries(knowledgeEvidence)) {
             const row = [...rows, ...contextRows].find((item) => item.id === proof.sourceId);
-            const quote = compact(proof.evidence);
+            const checked = sourceEvidence(row?.text, proof.evidence);
+            const quote = compact(checked.evidence);
             if (!row || !proof.reason.trim() || !quote || !compact(row.text).includes(quote)
                 || (quote.length < 4 && quote !== compact(row.text))) delete knowledgeEvidence[name];
-            else { proof.verified = false; proof.manual = false; proof.sourceChecked = true; proof.sourceChatId = sourceChatId; proof.sourceSignature = row.signature; }
+            else { proof.evidence=checked.evidence; proof.verified = false; proof.manual = false; proof.sourceChecked = true; proof.sourceChatId = sourceChatId; proof.sourceSignature = row.signature; }
         }
         if (['knowledge', 'confirm'].includes(action)) {
             // A patch cannot remove unmentioned people or rewrite the underlying event.
@@ -604,13 +620,13 @@ export function parseMemoryOperations(raw, rows, facts, sourceChatId = '', conte
             }
         }
         if (prior) used.set(prior.id, patchOnly ? 'patch' : 'mutation');
-        valid.push({ rejectedMatchId: typeof op.rejectedMatchId === 'string' ? op.rejectedMatchId : '', needsJevValidation: !collectorOnly && deferConfidenceToJev, action, id: prior?.id, text, kind, evidenceType: type, sourceId: source.id, sourceText: String(op.evidence).trim().slice(0, 350), sourceSignature: source.signature,
+        valid.push({ rejectedMatchId: typeof op.rejectedMatchId === 'string' ? op.rejectedMatchId : '', needsJevValidation: !collectorOnly && deferConfidenceToJev, action, id: prior?.id, text, kind, evidenceType: type, sourceId: source.id, sourceText: proof.evidence.trim().slice(0, 350), sourceSignature: source.signature, evidenceStatus:proof.status,
             resolvable: typeof op.resolvable==='boolean'?op.resolvable:prior?.resolvable,
             progress: kind === 'commitment' && ['planned', 'underway'].includes(op.progress) ? op.progress : undefined,
             retention: memoryRetention(kind, text || prior?.text, reason, op.retention || prior?.retention), knowledge, knowledgeEvidence, importance: Math.max(1, Math.min(5, Number(op.importance) || 3)), reason });
     }
     for (const op of result.operations.slice(64)) exclusions.push(excludedOperation(op, 'batch_limit', sourceChatId, sources.get(op?.sourceId), byId.get(op?.id)));
-    return { aliasSuggestions: aliasSuggestions(result.aliasSuggestions, rows, sourceChatId), operations: valid, proposed: result.operations.length, rejected: rejected + Math.max(0, result.operations.length - 64), exclusions };
+    return { aliasSuggestions: aliasSuggestions(result.aliasSuggestions, rows, sourceChatId), operations: valid, pending, reassessments:Array.isArray(result.reassessments)?result.reassessments:[], rechecks:Array.isArray(result.rechecks)?result.rechecks:[], proposed: result.operations.length, rejected: rejected + Math.max(0, result.operations.length - 64), exclusions };
 }
 
 export function normalizeMemoryLimit(value, fallback = 30) {
@@ -618,19 +634,18 @@ export function normalizeMemoryLimit(value, fallback = 30) {
     return Number.isFinite(number) && number >= 1 ? Math.max(1, Math.min(MAX_FACTS, Math.floor(number))) : fallback;
 }
 
-// The array is collection order (the UI reverses it). Do not use sourceId:
-// character memories can span chats, and updates retain their collection slot.
+// Kept as an export for existing callers; selection now uses retention value.
 export function evictOldestMemories(value, limit = 30, sourceChatId = '', sourceId = null, protectedIds = new Set()) {
     const active = value.facts.filter(fact => fact.active && isCurrent(fact));
     let excess = Math.max(0, active.length - Math.max(0, Math.floor(limit)));
     const changes = [];
-    for (const fact of active) {
+    for (const fact of selectMemories(value.facts,Math.max(0,Math.floor(limit)),protectedIds).removed) {
         if (!excess) break;
         if (fact.pinned || fact.origin !== 'auto' || protectedIds.has(fact.id)) continue;
         const before = copy(fact);
         fact.active = false;
-        fact.archived = 'oldest_evicted';
-        fact.archiveReason = '오래된 기억 자동 밀어내기 · 수집 순서 기준';
+        fact.archived = 'capacity_evicted';
+        fact.archiveReason = '기억 한도 자동 정리 · 현재 효력과 유지 가치 기준';
         fact.endedAtSourceChatId = sourceChatId;
         fact.endedAtSourceId = sourceId;
         changes.push({ id: fact.id, before, after: copy(fact) });
@@ -646,9 +661,8 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
     const capacityDeferred = [];
     const limit = options.autoEvict ? normalizeMemoryLimit(options.memoryLimit) : MAX_FACTS;
     // Apply updates/closures before additions can evict their old targets.
-    const orderedOperations = options.autoEvict
-        ? [...operations.filter(op => op.action !== 'add'), ...operations.filter(op => op.action === 'add')]
-        : operations;
+    const orderedOperations = [...operations.filter(op => op.action !== 'add'), ...operations.filter(op => op.action === 'add')];
+    const additions = new Map();
     let evicted = 0;
     const skip = (op, code, prior = null) => {
         skipped++;
@@ -689,17 +703,13 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
                 if (op.action === 'add') {
                     const duplicate = value.facts.find((fact) => isCurrent(fact) && duplicateKey(fact.text) === duplicateKey(op.text));
                     if (duplicate) { skip(op, 'duplicate', duplicate); continue; }
-                    if (options.autoEvict) {
-                        evicted += evictOldestMemories(value, limit - 1, sourceChatId, op.sourceId).evicted;
-                        if (value.facts.filter(fact => fact.active && isCurrent(fact)).length >= limit) { skip(op, 'protected_capacity'); continue; }
-                    }
-                    if (value.facts.filter((fact) => isCurrent(fact) && fact.active).length >= MAX_FACTS) { skip(op, 'capacity'); continue; }
+                    if (!options.autoEvict && value.facts.filter((fact) => isCurrent(fact) && fact.active).length >= MAX_FACTS) { skip(op, 'capacity'); continue; }
                 }
                 if (prior && prior.text === op.text && JSON.stringify(prior.knowledge ?? {}) === JSON.stringify(op.knowledge)
                     && JSON.stringify(prior.knowledgeEvidence ?? {}) === JSON.stringify(op.knowledgeEvidence ?? {})
                     && (!op.progress || op.progress === commitmentState(prior)) && (op.resolvable===undefined||op.resolvable===prior.resolvable)) { skip(op, 'unchanged', prior); continue; }
                 const next = { id: newId(), text: op.text, kind: op.kind, scope: 'always', active: true, origin: 'auto', retention: op.retention || memoryRetention(op.kind, op.text, op.reason),
-                    sourceChatId, sourceId: op.sourceId, sourceText: op.sourceText, sourceSignature: op.sourceSignature, importance: op.importance, ...(typeof op.resolvable==='boolean'?{resolvable:op.resolvable}:{}),
+                    sourceChatId, sourceId: op.sourceId, sourceText: op.sourceText, sourceSignature: op.sourceSignature, importance: op.importance, evidenceStatus:op.evidenceStatus||'exact', ...(typeof op.resolvable==='boolean'?{resolvable:op.resolvable}:{}),
                     knowledge: normalizeKnowledge(op.knowledge), knowledgeEvidence: normalizeKnowledgeEvidence(op.knowledgeEvidence, op.knowledge), reason: op.reason, createdAt: Date.now() };
                 if (op.kind === 'commitment') next.commitment = advanceCommitment(prior, op, sourceChatId);
                 // Progress belongs to one event: keep its identity; journal stores rollback snapshots.
@@ -726,7 +736,7 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
                         delete prior.carriedAt;
                     }
                     updated++;
-                } else added++;
+                } else { added++; additions.set(next.id,op); }
                 value.facts.push(next);
             } else {
                 if (prior.kind === 'commitment') {
@@ -757,7 +767,27 @@ export function applyMemoryOperations(value, operations, sourceChatId = '', opti
             }
         }
     }
-    if (options.autoEvict) evicted += evictOldestMemories(value, limit, sourceChatId, operations.at(-1)?.sourceId ?? null).evicted;
+    if (options.autoEvict) {
+        const selected=selectMemories(value.facts,limit);
+        const winners=value.facts.filter(f=>additions.has(f.id)&&selected.retained.has(f.id));
+        let replacementIndex=0;
+        for(const fact of selected.removed){
+            if(additions.has(fact.id)){
+                skip(additions.get(fact.id),'retention_capacity');added--;continue;
+            }
+            const previous=copy(fact),winner=winners[replacementIndex++];
+            const trigger=winner||operations.findLast(op=>op.sourceSignature);
+            fact.active=false;fact.archived='capacity_evicted';
+            fact.archiveReason='기억 한도 자동 정리 · 현재 효력과 유지 가치 기준';
+            fact.endedAtSourceChatId=sourceChatId;fact.endedAtSourceId=trigger?.sourceId??null;
+            if(trigger&&options.sourceChanges){
+                const receipt=rememberChange(previous,fact,{sourceId:trigger.sourceId,sourceChatId,sourceText:trigger.sourceText,sourceSignature:trigger.sourceSignature});
+                if(receipt)options.sourceChanges.push({...receipt,replacement:winner?.id});
+            }
+            evicted++;
+        }
+        value.facts=value.facts.filter(f=>!additions.has(f.id)||selected.retained.has(f.id));
+    }
     const changes = [];
     for (const fact of value.facts) {
         const old = before.get(fact.id) ?? null;

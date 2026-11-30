@@ -1,4 +1,6 @@
 import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
+import {checkBacklogRetention} from './browser-backlog-retention.mjs';
+import {checkBacklogTranslation} from './browser-backlog-translation.mjs';
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
 import executionPlugin from '../server-plugin/execution.cjs';
 import {checkCompactContinuity} from './browser-compact-continuity.mjs';
@@ -165,7 +167,13 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='backlog-maintenance'){
+    if(process.env.SR_BROWSER_CASE==='backlog-retention'){
+        await checkBacklogRetention(page,store,()=>backlogFile,prefix);
+        assert.deepEqual(errors,[]);
+    } else if(process.env.SR_BROWSER_CASE==='backlog-translation'){
+        await checkBacklogTranslation(page,()=>backlogFile,prefix);
+        assert.deepEqual(errors,[]);
+    } else if(process.env.SR_BROWSER_CASE==='backlog-maintenance'){
         await checkBacklogMaintenance(page,store,()=>backlogFile,prefix);
         assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
     } else if(process.env.SR_BROWSER_CASE==='usage-toggle'){

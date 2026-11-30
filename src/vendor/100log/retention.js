@@ -76,6 +76,7 @@ export function forgetFactCopies(value, id, text) {
         // Reports may contain excerpts of a removed fact. They are disposable UI data.
         delete state.lastReview;
         if (state.collectionExclusions?.items) state.collectionExclusions.items = state.collectionExclusions.items.filter(row => row.id !== id && row.text !== text && row.targetId !== id && row.existingId !== id && row.savedId !== id);
+        if(state.pendingMemories)state.pendingMemories=state.pendingMemories.filter(row=>row.id!==id&&row.text!==text);
     }
     delete value.lastCleanupSignature;
     for (const key of ['cleanupWarnings', 'cleanupConflicts']) if (value[key]) value[key] = value[key].filter(row => !row.ids?.includes(id));

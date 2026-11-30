@@ -32,10 +32,62 @@ assert.equal(row('delivery').state,'idle','old request inclusion cannot be prese
 assert.equal(row('continuity').state,'not_run');
 cycleId='hub-3';begin();
 emit({stage:'jev_request',requestKind:'decision',status:'failed',errorKind:'JEV_TIMEOUT'});
-emit({stage:'jev_request',requestKind:'decision',status:'succeeded',questionCount:1});
+emit({stage:'jev_request',requestKind:'connection_test',status:'succeeded',questionCount:1});
 assert.equal(row('decision').state,'failed','a tiny later test does not erase failed judgment');
 assert.match(row('decision').message,/응답 시간/);
+{
+    const view=createCurrentStatusModel();
+    view.accept({stage:'jev_request',requestKind:'connection_test',status:'failed',httpStatus:401});
+    assert.equal(view.snapshot().tone,'neutral','connection-test failure belongs to the key settings, not judgment');
+    // A legacy key test was incorrectly logged as a decision before this fix.
+    view.accept({stage:'jev_request',requestKind:'decision',status:'failed',httpStatus:401});
+    view.accept({code:'RUN_STARTED',cycleId:'recovered'});
+    view.accept({stage:'jev_request',requestKind:'decision',status:'degraded',cycleId:'recovered'});
+    assert.equal(view.snapshot().tone,'error');
+    view.accept({stage:'jev_request',requestKind:'decision',status:'succeeded',cycleId:'recovered'});
+    view.accept({code:'RUN_PREPARED',cycleId:'recovered'});
+    assert.equal(view.snapshot().tone,'neutral','actual judgment success resolves the old error before reply transmission');
+    assert.equal(view.snapshot().rows.find(row=>row.id==='delivery').state,'idle','judgment success does not prove transmission');
+    assert.ok(!view.snapshot().rows.some(row=>row.id==='previous'));
+    view.accept({stage:'retrieval_request',phase:'query',status:'failed',errorKind:'RETRIEVAL_TIMEOUT',cycleId:'recovered'});
+    view.accept({stage:'jev_request',requestKind:'decision',status:'succeeded',cycleId:'recovered'});
+    assert.equal(view.snapshot().tone,'error','a recovered judgment must not clear a search failure');
+}
 model.reset();cycleId='hub-4';begin();
+{
+    for(const phase of ['list','insert','query','delete','total']){
+        const view=createCurrentStatusModel();
+        view.accept({code:'RUN_STARTED',cycleId:'old'});
+        view.accept({stage:'retrieval_request',phase,bankHash:'a',status:'failed',errorKind:'RETRIEVAL_TIMEOUT'});
+        view.accept({code:'RUN_STARTED',cycleId:'retry'});
+        view.accept({stage:'retrieval_request',phase,bankHash:'b',status:'succeeded'});
+        assert.equal(view.snapshot().tone,'error','another bank cannot repair this bank');
+        view.accept({stage:'retrieval_request',phase,bankHash:'a',status:'started'});
+        assert.equal(view.snapshot().tone,'error','starting a retry is not proof');
+        view.accept({stage:'retrieval_request',phase,bankHash:'a',status:'succeeded'});
+        assert.equal(view.snapshot().tone,'neutral',phase+' verified recovery must clear its own error');
+    }
+    const view=createCurrentStatusModel();
+    view.accept({code:'RUN_STARTED',cycleId:'old'});
+    view.accept({stage:'visibility',status:'failed',code:'VISIBILITY_FAILED'});
+    view.accept({code:'RUN_STARTED',cycleId:'retry'});
+    view.accept({stage:'visibility',status:'info',code:'VISIBILITY_CHANGED'});
+    assert.equal(view.snapshot().tone,'error');
+    view.accept({stage:'visibility',status:'info',code:'VISIBILITY_APPLIED'});
+    assert.equal(view.snapshot().tone,'neutral');
+    for(const kind of ['scene','world'])view.accept({stage:'injection.slot',kind,identifier:kind,resultStatus:'missing'});
+    view.accept({stage:'injection.slot',kind:'scene',identifier:'scene',resultStatus:'inserted'});
+    assert.equal(view.snapshot().tone,'error','one repaired slot does not repair a different slot');
+    view.accept({stage:'injection.slot',kind:'world',identifier:'world',resultStatus:'inserted'});
+    assert.equal(view.snapshot().tone,'neutral');
+    view.accept({stage:'injection.slot',code:'PRESET_SLOT_SEND_ERROR'});
+    view.accept({code:'PROMPT_OBSERVED',phase:'request',scene:'unconfirmed',world:'confirmed'});
+    assert.equal(view.snapshot().tone,'error');
+    view.accept({code:'PROMPT_OBSERVED',phase:'assembly',scene:'confirmed',world:'confirmed'});
+    assert.equal(view.snapshot().tone,'error','assembly cannot erase failed transmission');
+    view.accept({code:'PROMPT_OBSERVED',phase:'request',scene:'confirmed',world:'confirmed'});
+    assert.equal(view.snapshot().tone,'neutral','verified outbound inclusion resolves repaired slot errors');
+}
 emit({stage:'retrieval_request',phase:'insert',status:'started'});
 emit({code:'RUN_CANCELLED'});
 assert.equal(model.snapshot().tone,'neutral','user cancellation is not a failure');

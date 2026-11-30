@@ -20,16 +20,17 @@ async function callJev(body, timeoutMs = 30000, signal = null, connection = null
     const nano = provider === 'nanogpt';
     const route = jevRoute(provider);
     const key = String(connection ? connection.key || '' : nano ? '' : deps.getSavedKey() || '').trim();
+    const requestKind=Object.keys(body?.questions||{}).length===1&&Object.hasOwn(body.questions,'connection')?'connection_test':body?.questions?.scene_status||body?.questions?.scene_level?'scene':'decision';
     // Reject recognizable foreign credentials without sending them to another service.
     if (!nano && /^(sk-or-v1-|vck_)/.test(key)) throw Object.assign(new Error('공홈 TypeSafe에서 발급받은 Jev 키를 입력하세요.'), {code:'JEV_CREDENTIAL_PROVIDER'});
     if (!nano && !key && !deps.serverKeyStatus?.startsWith('저장됨')) {
-        deps.noteDiagnostic?.('jev_request',{module:'src/adapters/jev-client.js',provider,status:'failed',errorKind:'JEV_CREDENTIAL_MISSING'});
+        deps.noteDiagnostic?.('jev_request',{module:'src/adapters/jev-client.js',provider,requestKind,status:'failed',errorKind:'JEV_CREDENTIAL_MISSING'});
         throw Object.assign(new Error('공홈 TypeSafe Jev API 키를 먼저 저장하세요.'),{code:'JEV_CREDENTIAL_MISSING'});
     }
     timeoutMs=Math.min(timeoutMs,30000);
     const started = Date.now();
     const requestBody = JSON.stringify({...body,model});
-    const report = detail => { try { deps.noteDiagnostic?.('jev_request',{module:'src/adapters/jev-client.js',provider,requestChars:requestBody.length,timeoutMs,questionCount:Object.keys(body?.questions || {}).length,requestKind:body?.questions?.scene_status||body?.questions?.scene_level?'scene':'decision',...detail}); } catch { /* diagnostic only */ } };
+    const report = detail => { try { deps.noteDiagnostic?.('jev_request',{module:'src/adapters/jev-client.js',provider,requestChars:requestBody.length,timeoutMs,questionCount:Object.keys(body?.questions || {}).length,requestKind,...detail}); } catch { /* diagnostic only */ } };
     report({status:'started'});
     try {
         const {response,data} = await withRequestLifetime(async requestSignal => {

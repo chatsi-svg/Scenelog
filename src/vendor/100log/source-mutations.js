@@ -60,7 +60,7 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
         if(!current && change.closed && !value.facts.some(f=>f.id===change.replacement && (f.pinned || f.origin==='manual' || f.supportingEvidence?.some(p=>verify(p,'evidence'))))) {
             value.facts.push(structuredClone(change.before));
         } else if(current && !current.pinned && current.origin!=='manual'){
-            if(change.replacement && value.facts.some(f=>f.id===change.replacement && (f.pinned || f.origin==='manual'))) { changes.splice(i,1);continue; }
+            if(change.replacement && value.facts.some(f=>f.id===change.replacement && (f.pinned || f.origin==='manual'||f.supportingEvidence?.some(p=>verify(p,'evidence'))))) { changes.splice(i,1);continue; }
             for(const field of Object.keys(change.after || {})){
                 if(JSON.stringify(current[field] ?? null)!==JSON.stringify(change.after[field]))continue;
                 if(Object.hasOwn(change.before,field))current[field]=structuredClone(change.before[field]);
@@ -105,6 +105,12 @@ export function reconcileSources(value, state, chat, room, signature, auto, muta
     }
     value.facts=value.facts.filter(retain);
     if(value.candidates)value.candidates=value.candidates.filter(retain);
+    if(state.pendingMemories)state.pendingMemories=state.pendingMemories.filter(entry=>{
+        const proof={...entry,sourceText:''};
+        if(!verify(proof,'sourceText'))return false;
+        if(proof.sourceId!==entry.sourceId)entry.sourceId=proof.sourceId;
+        return true;
+    });
     for(const entry of auto.journal){
         let touched=false;
         entry.sources=entry.sources.filter(row=>{

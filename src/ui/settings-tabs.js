@@ -40,6 +40,7 @@ export function bindSettingsTabs({ document, dialog }) {
     const memorySlot = document.getElementById('sr-backlog-memory-slot');
     const overviewSlot = document.getElementById('sr-backlog-overview-slot');
     const translationSlot = document.getElementById('sr-backlog-translation-slot');
+    const managementSlot = document.getElementById('sr-backlog-management-slot');
     const storageSlot = document.getElementById('sr-backlog-storage-slot');
     const screenStatus = document.getElementById('sr-backlog-screen-status');
     const screenDescription = document.getElementById('sr-backlog-description');
@@ -109,6 +110,8 @@ export function bindSettingsTabs({ document, dialog }) {
         for (const id of ['hundredlog-translation-tools', 'hundredlog-storage-status', 'hundredlog-storage-retry']) {
             move(document.getElementById(id), id === 'hundredlog-translation-tools' ? translationSlot : storageSlot);
         }
+        const management=document.getElementById('hundredlog-memory-management')||document.getElementById('hundredlog-extract')?.closest('.hundredlog-settings-block');
+        if(management&&managementSlot)move(management,managementSlot);
 
         const toggle = document.getElementById('hundredlog-auto-memory')?.closest('label');
         if (toggle) {

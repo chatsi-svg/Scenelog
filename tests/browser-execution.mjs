@@ -53,8 +53,13 @@ test('local collection retains current parsing/results and does not mutate the l
     const before=structuredClone(input);
     const local=applyCollectedMemory(input);
     const expected=await stages.executeStage('backlog-memory',structuredClone(input));
-    // Both existing parsers assign new IDs and timestamps independently.
-    const normalize=result=>JSON.stringify(result, (key,value)=>['id','createdAt','updatedAt'].includes(key)?undefined:value);
+    // Keep legacy factual parity while allowing the browser's new verification
+    // metadata. The frozen server stage is intentionally not being upgraded.
+    assert.deepEqual(local.parsed.pending,[]);assert.deepEqual(local.recheckCompleted,[]);
+    assert.equal(local.facts[0].evidenceStatus,'exact');
+    const metadata=['pending','reassessments','rechecks','recheckCompleted'];
+    const normalize=result=>JSON.stringify(result, (key,value)=>['id','createdAt','updatedAt'].includes(key)
+        ||(key==='evidenceStatus'&&value==='exact')||(metadata.includes(key)&&Array.isArray(value)&&!value.length)?undefined:value);
     assert.equal(normalize(local),normalize(expected));
     assert.deepEqual(input,before);
 });

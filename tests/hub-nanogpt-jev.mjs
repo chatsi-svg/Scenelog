@@ -69,6 +69,17 @@ assert.equal(transport[0].url,'/api/plugins/scene-reader-jev/nanogpt/systemone')
 await client.callJev(body,1000,null,{provider:'nanogpt',key:'synthetic-nano-key'});
 assert.equal(transport.at(-1).options.headers['X-NanoGPT-Key'],'synthetic-nano-key');
 assert.ok(!JSON.stringify(events).includes('synthetic-nano-key'));
+for(const failed of [false,true]){
+    const probe=createJevClient({...deps,fetch:async()=>({ok:!failed,status:failed?401:200,json:async()=>failed?{code:'NANO_UPSTREAM_ERROR',error:'Authentication failed',phase:'decision'}:{answers:{connection:{choice:'yes',confidence:1}}}})});
+    const call=probe.callJev({questions:{connection:{type:'choice',criteria:{yes:'Yes',no:'No'}}}});
+    if(failed)await assert.rejects(call,{code:'NANO_UPSTREAM_ERROR',httpStatus:401});else await call;
+    assert.equal(events.at(-1).requestKind,'connection_test','connection checks cannot masquerade as scene decisions');
+}
+{
+    const missing=createJevClient({...deps,settings:{jevConnection:'typesafe'},getSavedKey:()=>'',serverKeyStatus:''});
+    await assert.rejects(missing.callJev({questions:{connection:{type:'choice',criteria:{yes:'Yes'}}}}),{code:'JEV_CREDENTIAL_MISSING'});
+    assert.equal(events.at(-1).requestKind,'connection_test');
+}
 for(const code of ['NANO_INVALID_RESPONSE','NANO_CONNECTION_FAILED','NANO_UPSTREAM_ERROR','NANO_TIMEOUT']){
     const failing=createJevClient({...deps,fetch:async()=>({ok:false,status:502,json:async()=>({code,error:'Safe diagnostic',phase:'response'})})});
     await assert.rejects(failing.callJev(body),{code,httpStatus:502,phase:'response'});

@@ -27,7 +27,7 @@ test('collection instructions use English memory, original evidence, eligible ra
     assert.match(prompt,/in English/);assert.match(prompt,/verbatim in its original language/);
     assert.doesNotMatch(prompt,/latest 100|HIGH RECALL|FINAL COVERAGE|Another extension manages/);
     assert.doesNotMatch(prompt,/secret<\/status>|<status>/);
-    assert.match(prompt,/no operations is a valid result/);
+    assert.match(prompt,/Return \{"operations":\[\]\} when no supported change is needed/);
     assert.ok(prompt.length<9500,'instructions stay compact');
     const review=resolutionPrompt([{id:'p',text:'A visit is promised.',kind:'commitment',sourceSignature:'INTERNAL_SIGNATURE',commitment:{status:'planned',originalText:'A visit is promised.',history:['INTERNAL_HISTORY']}}],[]);
     assert.match(review,/A visit is promised/);assert.match(review,/planned/);

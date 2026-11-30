@@ -844,7 +844,7 @@
 /* Embedded backlog keeps its controls and order, and uses reader card surfaces. */
 #scene-reader-dialog #sr-tab-backlog .hundredlog-panel { padding: 0; font-size: inherit; line-height: 1.45; }
 #scene-reader-dialog #sr-tab-backlog .hundredlog-view { padding: 0; }
-#scene-reader-dialog #sr-tab-backlog :is(.hundredlog-overview, .hundredlog-translation-tools, #hundredlog-view-memory) {
+#scene-reader-dialog #sr-tab-backlog :is(.hundredlog-overview, .hundredlog-translation-tools, #hundredlog-memory-management, #hundredlog-view-memory) {
     box-sizing: border-box;
     min-width: 0;
     margin: 0 0 10px;

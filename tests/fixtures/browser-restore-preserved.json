@@ -7,7 +7,6 @@
     "src/adapters/connection-profile.js": "1e5709910a1307ea41fbe8c5acf3865c429861ec177299122190f45195c003cb",
     "src/adapters/failure-info.js": "1c37410a84bee4e3a7b4bbd52a35224183f96e4f58c28e4c3af381181cde8387",
     "src/adapters/jev-answer-normalizer.js": "0f14838ef98b92fc695468c898029ff0db72718be13a7aed7b75a33659c4a31e",
-    "src/adapters/jev-client.js": "b8b182b107c322fdd299230a54b03f04f75bedd8cec1cb8a579bf7d5f7c47cf7",
     "src/adapters/jev-connection.js": "70ff8139d02ff6cccb15cd184939f9f2c9d25dbd78eebef62edaf5cc800f3550",
     "src/adapters/message-visibility.js": "08553f640432edc228ecfbbe4172f3879a50213f8e5e2f339777b7fb930a3612",
     "src/adapters/preset-entry-host.js": "1d1825bbda150138b43f4ebd30808ad5e6fd8da7195ea2a42a805fd323f07a1b",
@@ -255,7 +254,6 @@
     "src/ui/clipboard.js": "c9b4ddeac534476e874185478eb97282bc6f90e11f3067532d5d2f4a2b9bd162",
     "src/ui/compiler-copy.js": "b115f3ef9c236915116af2c3217cd59886f791f6c5894140de4654d4331b1983",
     "src/ui/controller.js": "d55c7c7a583174f531e8ecf480daf09c6cde9edc8ebea3e675af5a0324951697",
-    "src/ui/current-status-model.js": "ec6799be7763c6ef262b58a05976067db210a403f5e144874da76ba3e8b61f53",
     "src/ui/embedding-maintenance.js": "ca1c4f9ad18019744de9ea0b7c2e41c2a8aecc2ad7fb5097e6cf4479ceaf8ab0",
     "src/ui/font-size.js": "75ea397111bb616039bae5bdefe22f935642b2d22d28343c2bab9da602bbfd7e",
     "src/ui/forms/backup.js": "0934d3667b52482e6dc9f8ce39706e996598c3a09bfa44202753fdacdfc1c400",
@@ -356,5 +354,9 @@
   },
   "nanoJevKeyFixFiles": {
     "src/ui/nanogpt-jev.js": "dd28d2df8e8196a6930fae81cb2b06175f7eff6b15fe40dbbfc497347b7e64f4"
+  },
+  "jevStatusRecoveryFixFiles": {
+    "src/adapters/jev-client.js": "b8b182b107c322fdd299230a54b03f04f75bedd8cec1cb8a579bf7d5f7c47cf7",
+    "src/ui/current-status-model.js": "ec6799be7763c6ef262b58a05976067db210a403f5e144874da76ba3e8b61f53"
   }
 }
