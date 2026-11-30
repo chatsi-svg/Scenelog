@@ -80,8 +80,8 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
         save() { return enqueue(async () => {
             if (!data) throw fail('not_ready');
             compact(data);
-            const candidate = clone(data);
-            if (serial(candidate) === baseline) {
+            const serialized = serial(data);
+            if (serialized === baseline) {
                 if (failure) {
                     const remote = await read();
                     if (!remote) throw fail('missing_file');
@@ -89,7 +89,7 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
                 }
                 return;
             }
-            await write(candidate, revision);
+            await write(JSON.parse(serialized), revision);
         }); },
         refresh() { return enqueue(async () => {
             if (!data) throw fail('not_ready');

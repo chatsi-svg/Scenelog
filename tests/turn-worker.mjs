@@ -52,6 +52,9 @@ test('a detached turn is collected after its client leaves; same-room retries do
     await wait(async()=>(await status(root,'room')).phase==='completed');
     assert.deepEqual(steps,['prepare','generate','review','save','collect']);
     assert.equal((await submit(root,input)).saved,true);
+    const timings=(await status(root,'room')).timings;
+    assert.deepEqual(timings.map(item=>item.stage),['accepted','preparing','generating','reviewing','saving','collecting']);
+    assert.ok(timings.every(item=>Number.isInteger(item.durationMs)&&item.durationMs>=0));
     finish=null;
     await submit(root,{...input,jobId:'job2',previousJobId:'job1'});
     await wait(()=>finish);
@@ -119,4 +122,17 @@ test('the next input is accepted while a saved answer is collecting and runs onc
     await finished.promise;
     assert.deepEqual(steps,['prior saved','next prepared']);
     assert.equal((await second.status(root,'room')).jobId,'next');
+});
+
+test('metadata changes from the worker and disk merge by field, including deletions and nested conflicts',async t=>{
+    const {checkedRows}=await import('../server-plugin/chat-file.cjs');
+    const {writeFile}=await import('node:fs/promises');
+    const root=await mkdtemp(path.join(tmpdir(),'scenelog-header-'));t.after(()=>rm(root,{recursive:true,force:true}));
+    const file=path.join(root,'chat.jsonl');
+    const base={chat_metadata:{integrity:'room',display:{color:'red',layout:0},removed:1,keep:1}};
+    const next={chat_metadata:{integrity:'room',display:{color:'green',layout:1},removed:2,worker:true}};
+    const latest={chat_metadata:{integrity:'room',display:{color:'blue',layout:0},keep:1,external:[1]}};
+    await writeFile(file,JSON.stringify(latest));
+    const [merged]=checkedRows(file,JSON.stringify(base),[next]);
+    assert.deepEqual(JSON.parse(JSON.stringify(merged)),{chat_metadata:{integrity:'room',display:{color:'blue',layout:1},external:[1],worker:true}});
 });

@@ -80,15 +80,16 @@ function createServerRequest(request, {owner, signal, current, send = localReque
         const url = new URL(String(input), origin);
         const operationSignal = options.signal && signal
             ? AbortSignal.any([signal,options.signal]) : options.signal || signal;
-        function guard() {
+        async function guard() {
             operationSignal?.throwIfAborted();
-            if (!current()) throw failure('TURN_SOURCE_CHANGED');
+            if (!await current()) throw failure('TURN_SOURCE_CHANGED');
+            operationSignal?.throwIfAborted();
         }
-        guard();
+        await guard();
         if (googleTranslate(url)) {
             const response=await external(url, {...options, headers:undefined, signal:operationSignal});
             const body=await response.arrayBuffer();
-            guard();
+            await guard();
             return new Response(body,{status:response.status,headers:response.headers});
         }
         if (url.origin !== origin.origin || (!allowed(url.pathname) && !url.pathname.startsWith('/proxy/')))
@@ -112,12 +113,12 @@ function createServerRequest(request, {owner, signal, current, send = localReque
             return Response.json({token_count:count});
         }
         const action = async () => {
-            guard();
+            await guard();
             const response = await send(url, {...options,headers,streamEvents:Boolean(consumeEvents)}, operationSignal);
-            guard();
+            await guard();
             if(countKey && response.ok){
                 const result=await response.clone().json().catch(()=>null);
-                guard();
+                await guard();
                 if(Number.isSafeInteger(result?.token_count) && result.token_count>=0){
                     tokenCounts.set(countKey,result.token_count);
                     if(tokenCounts.size>8192)tokenCounts.delete(tokenCounts.keys().next().value);

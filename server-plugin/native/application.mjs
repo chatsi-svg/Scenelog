@@ -375,6 +375,7 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
                 if(!['MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED'].includes(event.name)||!Number.isInteger(event.index))throw new Error('Invalid source event');
                 await emit(event.name,event.index);
             }
+            await backlog.flushNativeSourceMutations();
             result={reconciled:true};
         }
         else if(name==='backlog.sync')result=await backlog.syncMemories(args);
@@ -401,7 +402,17 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
         collecting?.abort();
         input=next.input;
         rows=next.rows;
-        for(const key of ['input','pendingAttachments','generationOptions','extensionPrompts','executionState','firstDisplayedMessage'])snapshot[key]=input.snapshot[key];
+        if(input.kind==='action'&&input.action?.name==='scene.sourceMutation'){
+            // Reconcile the real new source against the retained rollback journals.
+            // Keep the chat/metadata object identities used by ST modules.
+            context.chat.splice(0,context.chat.length,...structuredClone(rows.slice(1)));
+            for(const key of Object.keys(header))delete header[key];
+            Object.assign(header,structuredClone(rows[0]));
+            for(const key of Object.keys(context.chatMetadata))delete context.chatMetadata[key];
+            Object.assign(context.chatMetadata,structuredClone(rows[0].chat_metadata||{}));
+            st.syncContext();
+        }
+        for(const key of ['rawInput','input','pendingAttachments','generationOptions','extensionPrompts','executionState','firstDisplayedMessage'])snapshot[key]=input.snapshot[key];
         for(const key of Object.keys(context.extensionPrompts))delete context.extensionPrompts[key];
         Object.assign(context.extensionPrompts,structuredClone(snapshot.extensionPrompts||{}));
         const sceneSettingsChanged=JSON.stringify(snapshot.extensionSettings.sceneReader)!==JSON.stringify(input.snapshot.extensionSettings.sceneReader);
@@ -419,7 +430,7 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
             }
         }
         backlogHost.admission=input.admission;
-        kind='normal';prepared=undefined;members=null;memberIndex=0;outputPrefix=rows.length-1;inputSent=false;
+        kind=input.kind;prepared=undefined;members=null;memberIndex=0;outputPrefix=kind==='swipe'?rows.length-2:rows.length-1;inputSent=false;
         st.host.groupGenerationId=Date.now();
         await scene.resume(snapshot.executionState,next.refreshRoom||sceneSettingsChanged);
     }

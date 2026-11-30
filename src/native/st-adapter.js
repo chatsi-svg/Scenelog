@@ -1,6 +1,6 @@
-import {getNativeEnvironment} from './environment.js';
+import {environmentReady} from './environment.js';
 
-export const environment = getNativeEnvironment();
+export const environment = await environmentReady;
 const context = environment.context;
 export const eventSource = context.eventSource;
 export const event_types = context.eventTypes;

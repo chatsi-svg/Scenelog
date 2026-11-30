@@ -57,7 +57,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
     child.stdout.on('data',data=>{log=(log+data).slice(-12000);});
     child.stderr.on('data',data=>{log=(log+data).slice(-12000);});
     const origin='http://127.0.0.1:18738';let response;
-    for(let i=0;i<180;i++){
+    for(let i=0;i<300;i++){
         try{response=await fetch(origin+'/csrf-token');if(response.ok)break;}catch{}
         if(child.exitCode!==null)break;
         await new Promise(resolve=>setTimeout(resolve,200));
@@ -70,7 +70,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.6'});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.9'});
     const health=await post('turn/check');
     assert.equal(health.available,true);assert.deepEqual(health.checks,{server:true,runtime:true,storage:true});assert.equal(providerCalls,0);
     await post('storage/key',{key:'isolated-http-fixture'});

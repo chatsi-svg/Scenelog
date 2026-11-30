@@ -5,15 +5,21 @@ import {HUB_VERSION} from '../version.js';
 import {applyServerChatView,createTurnPreview} from './server-chat.js';
 
 const base = '/api/plugins/scene-reader-jev/turn/';
-const project = chat => chat.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
+const project = chat => chat.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id??0,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
 export const turnSource = chat => sha256Fallback(JSON.stringify(project(chat)));
 
 export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},judgeBusy=()=>{},refreshJudgment=async()=>{},syncSettings=()=>{},reportError=()=>{},executionState=()=>({}),accepted=()=>{}}) {
     let available = false, active = '', timer, busy = false, watching;
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
-    let mutationTimer;
+    let mutationTimer,waitingMutation,lastPreparation,lastRequestFailure;
+    const mutationDelayMs=120;
+    function resumeMutations(){
+        if(busy||watching||!waitingMutation)return;
+        const run=waitingMutation;waitingMutation=undefined;
+        queueMicrotask(run);
+    }
     const roomMutations=new Map();
-    let macroSeed,savedSettingsStamp,savedChatStamp,providerSettings=()=>[];
+    let openingStamp,macroSeed,savedSettingsStamp,savedChatStamp,providerSettings=()=>[];
     const preview=createTurnPreview(typeof document==='undefined'?null:document);
     let finishAction;
     let inputBound=false,initializing,lastCheck,unavailableReason='서버 플러그인 연결을 확인하지 못했어요.',fallbackNoticeBound=false;
@@ -21,32 +27,44 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
     function settingsStamp() {
         const ctx=context();
         const extensions=ctx.extensionSettings;
-        return sha256Fallback(JSON.stringify([
+        return JSON.stringify([
             ctx.powerUserSettings,ctx.chatCompletionSettings,ctx.textCompletionSettings,...providerSettings(),
             ctx.accountStorage.getState(),extensions.sceneReader,extensions.hundredlog,extensions.memorybean,
             extensions['knowledge-vault'],extensions.variables,extensions.note,extensions.cfg,
             extensions.regex,extensions.disabledExtensions,extensions.connectionManager,
-        ]));
+        ]);
     }
     let sendLocked=false;
     function lock(value){if(!frontend||sendLocked===value)return;sendLocked=value;frontend.setSendButtonState(value);value?frontend.deactivateSendButtons():frontend.activateSendButtons();}
     const room = ctx => ({avatar:ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '',
         group:String(ctx.groupId || ''), chat:String(ctx.chatId || '')});
     async function post(route,body) {
+        try{
         const response = await fetch(base+route,{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify(body),
             signal:AbortSignal.timeout(route==='capabilities'?10000:30000)});
         if (!response.ok) {
             const failure=await response.json().catch(()=>({}));
             const labels={configuration:'설정',media:'미디어'};
             const sizes=failure.exceeded?.map(key=>labels[key]+' '+failure.sizes[key].toLocaleString()+'자');
-            throw Object.assign(new Error((failure.error || '서버 작업 조회 실패')+(sizes?.length?' · '+sizes.join(', '):'')),{httpStatus:response.status});
+            throw Object.assign(new Error((failure.error || '서버 작업 조회 실패')+(sizes?.length?' · '+sizes.join(', '):'')),{httpStatus:response.status,code:failure.error,diagnostic:failure.diagnostic});
         }
-        return response.json();
+        return await response.json();
+        }catch(error){
+            const detail=error.diagnostic||{};
+            const safeCode=value=>typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(value)?value:undefined;
+            lastRequestFailure={route,code:safeCode(error.code)||(error.name==='TimeoutError'?'TURN_REQUEST_TIMEOUT':'TURN_REQUEST_FAILED'),
+                ...(Number.isInteger(error.httpStatus)?{httpStatus:error.httpStatus}:{}),
+                ...(typeof detail.check==='string'&&/^[a-zA-Z0-9_.]{1,80}$/.test(detail.check)?{check:detail.check}:{}),
+                ...(safeCode(detail.sourceCode)?{sourceCode:detail.sourceCode}:{}),
+                ...(typeof detail.field==='string'&&/^[a-zA-Z0-9_.]{1,80}$/.test(detail.field)?{field:detail.field}:{})};
+            throw error;
+        }
     }
     function showStop(target,jobId,judging=false) {
         if(Boolean(watching?.judging)!==judging)judgeBusy(judging);
         if(!target){preview.clear();finishAction?.();finishAction=undefined;}
         watching=target?{...target,jobId,judging}:null;
+        if(!watching)resumeMutations();
         const button=document.getElementById('sr-turn-stop');
         if(button)button.hidden=!watching;
     }
@@ -103,7 +121,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
             catch{if(current())timer=setTimeout(poll,1500);return;}
             if(!current())return;
             try {
-                if (!state || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
+                if(restoring && !jobId && state?.savedChatStamp)openingStamp=savedChatStamp=state.savedChatStamp;
+                if (!state?.jobId || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
                 latest=state;
                 syncSettings(state);
                 const judging=state.actionName==='scene.judge';
@@ -119,7 +138,11 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                             await refresh(state);
                         }
                         if(!current())return;
-                        if(state.phase!=='completed')notice('서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
+                        if(state.phase!=='completed'){
+                            const message=state.saved && state.failedPhase==='collecting' && state.kind!=='action'
+                                ?'답변은 저장됐어요. 후처리를 마치지 못했어요':'서버 작업을 마치지 못했어요';
+                            notice(message+' · '+(state.error || state.phase));
+                        }
                     }
                     if(!current())return;
                     finishAction?.(state);
@@ -173,7 +196,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         try{
         const ctx=context();
         if(ctx.eventTypes.GROUP_WRAPPER_FINISHED)ctx.eventSource.on(ctx.eventTypes.GROUP_WRAPPER_FINISHED,()=>{groupDelegated=false;});
-        const restore=()=>{const target=room(context());savedChatStamp=undefined;progressKey='';
+        const restore=()=>{const target=room(context());openingStamp=savedChatStamp=undefined;progressKey='';
             if(watching)progress({silent:true});
             clearTimeout(timer);active='';showStop(null);lock(false);if(target.chat)void follow(target,null,true);};
         ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,restore);
@@ -245,24 +268,62 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         const sourceEvents=action?[]:[...(roomMutations.get(roomKey)||[])];
         // The saved user message (including its date and room) identifies a normal send across tabs.
         let jobId;
+        const started=performance.now();
+        const preparation={kind:action?'action':kind,stages:[],stage:'flush_and_status',durationMs:0};
+        lastPreparation=preparation;
+        const measured=async(stage,task)=>{const begin=performance.now();try{return await task();}finally{preparation.stages.push({stage,durationMs:Math.round(performance.now()-begin)});}};
         try {
-            await flush();
-            if(!following || sourceEvents.length){
+            const [previous]=await measured('flush_and_status',()=>Promise.all([post('status',target),flush()]));
+            if(JSON.stringify(room(context()))!==roomKey)throw new Error('TURN_ROOM_CHANGED');
+            let openDefaults;
+            const saveRoom=async()=>{
+                if(following && !sourceEvents.length)return;
                 const lastSaved=await savedChatStamp;
                 const local=lastSaved && await sha256Hex(JSON.stringify([target,ctx.chatMetadata,ctx.chat]));
-                if(!lastSaved || lastSaved!==local)await ctx.saveChat?.();
-            }
-            if (frontend?.saveSettings && settingsStamp()!==savedSettingsStamp) await frontend.saveSettings();
-            if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
-            const [snapshot,previous]=await Promise.all([
-                captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary}),
-                post('status',target),
+                if(lastSaved && lastSaved===local)return;
+                if(lastSaved && lastSaved===openingStamp && !target.group && !sourceEvents.length && boundary.rawInput && boundary.input?.trim()){
+                    const swipes=[];
+                    for(let i=0;i<ctx.chat.length && swipes.length<=4096;i++){
+                        const row=ctx.chat[i];
+                        if(!row.is_user && row.swipe_id===0 && row.swipes?.length===1)swipes.push(i);
+                    }
+                    const note=Object.fromEntries(Object.entries(ctx.chatMetadata||{}).filter(([key])=>
+                        ['note_prompt','note_interval','note_position','note_depth','note_role'].includes(key)));
+                    if(swipes.length<=4096 && JSON.stringify(note).length<=32768){
+                        openDefaults={base:lastSaved,target:local,note,swipes};return;
+                    }
+                }
+                await ctx.saveChat?.();
+            };
+            // Snapshot capture reads the current page. It does not depend on the
+            // server save response, so media/import preparation can overlap saves.
+            // Still await EVERY operation before failing or accepting a job.
+            preparation.stage='saves_and_snapshot';
+            const prepared=await Promise.allSettled([
+                measured('chat_save',saveRoom),
+                measured('settings_save',async()=>{if(frontend?.saveSettings && settingsStamp()!==savedSettingsStamp)await frontend.saveSettings();}),
+                measured('snapshot',()=>captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary})),
             ]);
+            const failure=prepared.find(item=>item.status==='rejected');
+            if(failure)throw failure.reason;
+            const snapshot=prepared[2].value;
             if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
             snapshot.executionState=executionState();
             jobId=sha256Fallback(JSON.stringify([target,source,kind,sourceEvents,action||null,snapshot.input,snapshot.pendingAttachments,action?crypto.randomUUID():'']));
             if(previous?.source===source && ['failed','stale','cancelled','interrupted'].includes(previous.phase))jobId=sha256Fallback(jobId+previous.jobId);
-            const state=await post('submit',{...target,kind,action,sourceEvents,source,jobId,snapshot,previousJobId:previous?.jobId ?? null});
+            const payload={...target,kind,action,sourceEvents,source,jobId,snapshot,previousJobId:previous?.jobId ?? null};
+            let state;
+            preparation.stage='accept';
+            try{state=await measured('accept',()=>post('submit',{...payload,openDefaults}));}
+            catch(error){
+                if(!openDefaults || error.message!=='TURN_CHAT_SAVE_REQUIRED')throw error;
+                if(JSON.stringify(room(context()))!==roomKey || await sha256Hex(JSON.stringify([target,ctx.chatMetadata,ctx.chat]))!==openDefaults.target)throw new Error('TURN_SOURCE_CHANGED');
+                await ctx.saveChat?.();
+                if(JSON.stringify(room(context()))!==roomKey)throw new Error('TURN_ROOM_CHANGED');
+                state=await post('submit',payload);
+            }
+            preparation.stage='accepted';preparation.durationMs=Math.round(performance.now()-started);
+            openingStamp=undefined;
             const delivered=action?.name==='scene.sourceMutation'?action.args.events:sourceEvents;
             if(delivered.length){
                 const sent=new Set(delivered),pending=(roomMutations.get(roomKey)||[]).filter(event=>!sent.has(event));
@@ -270,7 +331,6 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                 else roomMutations.delete(roomKey);
             }
             const judging=action?.name==='scene.judge';
-            if(!judging)notice(action?'서버가 작업을 접수했어요.':'서버가 전송을 접수했어요.');
             showStop(target,state.jobId,judging);if(!judging)lock(true);accepted(kind);
             if(!action && boundary.rawInput && snapshot.input)preview.show({text:snapshot.input,name:ctx.name1,user:true});
             const finished=action?new Promise(resolve=>{finishAction=resolve;}):null;
@@ -285,12 +345,12 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
             notice('서버 전송을 확인하지 못했어요 · '+error.message);
             if(jobId)void follow(target,jobId,true);else lock(false);
             if(action)throw error;
-        } finally {busy=false;}
+        } finally {if(preparation.stage!=='accepted'){preparation.durationMs=Math.round(performance.now()-started);preparation.failedStage=preparation.stage;preparation.stage='failed';}busy=false;resumeMutations();}
         return {accepted:false};
     }
     async function check(){
         try{
-            const caps=await post('capabilities',{});available=caps.available===true&&caps.protocol===1&&caps.engine==='node'&&caps.compactSnapshot===2&&caps.pluginVersion===HUB_VERSION;
+            const caps=await post('capabilities',{warmTimezone:Intl.DateTimeFormat().resolvedOptions().timeZone});available=caps.available===true&&caps.protocol===1&&caps.engine==='node'&&caps.compactSnapshot===2&&caps.pluginVersion===HUB_VERSION;
             if(!available)unavailableReason=caps.reason==='TURN_NODE_22_REQUIRED'?'서버의 Node.js 22 이상이 필요해요.':
                 caps.reason==='TURN_SERVER_DEPENDENCIES_UNAVAILABLE'?'실리태번 실행 폴더와 서버 의존성을 확인해 주세요.':
                 `화면 확장 ${HUB_VERSION} · 서버 플러그인 ${caps.pluginVersion||'버전 확인 불가'}. 씬로그 서버 플러그인을 최신 버전으로 업데이트하고 실리태번을 재시작해 주세요.`;
@@ -324,20 +384,20 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         else if(frontend?.is_send_press)return;
         const key=JSON.stringify(room(context()));
         if(!roomMutations.has(key))roomMutations.set(key,[]);
-        roomMutations.get(key).push({name,index:Number(index)});clearTimeout(mutationTimer);
+        roomMutations.get(key).push({name,index:Number(index)});clearTimeout(mutationTimer);waitingMutation=undefined;
         const run=async()=>{
             if(key!==JSON.stringify(room(context())))return;
-            if(busy||watching){mutationTimer=setTimeout(run,900);return;}
+            if(busy||watching){waitingMutation=run;return;}
             const events=[...(roomMutations.get(key)||[])];
             if(events.length)await submit(context(),'action',{name:'scene.sourceMutation',args:{events}}).catch(()=>{});
         };
-        mutationTimer=setTimeout(run,900);
+        mutationTimer=setTimeout(run,mutationDelayMs);
     }
     async function diagnostics(){
-        if(!available||!context().chatId)return lastCheck?{health:lastCheck}:null;
-        const state=await post('status',room(context()));
-        return state?{engine:'node',phase:state.phase,saved:state.saved,error:state.error,
-            report:(state.report||[]).filter(report=>['failure','diagnostics'].includes(report.kind)),...(lastCheck?{health:lastCheck}:{})}:lastCheck?{health:lastCheck}:null;
+        if(!available||!context().chatId)return lastPreparation||lastCheck?{...(lastPreparation?{preparation:lastPreparation}:{}),...(lastRequestFailure?{requestFailure:lastRequestFailure}:{}),...(lastCheck?{health:lastCheck}:{})}:null;
+        let state;try{state=await post('status',room(context()));}catch{return {engine:'node',requestFailure:lastRequestFailure,preparation:lastPreparation};}
+        return state?{engine:'node',jobId:state.report?.findLast(r=>r.kind==='turn-failure')?.jobId||(/^[a-f0-9]{64}$/.test(state.jobId)?state.jobId:undefined),phase:state.phase,failedPhase:state.failedPhase,saved:state.saved,error:state.error,timings:state.timings,
+            preparation:lastPreparation,requestFailure:lastRequestFailure,report:(state.report||[]).filter(report=>['failure','diagnostics','turn-failure','turn-timing'].includes(report.kind)),...(lastCheck?{health:lastCheck}:{})}:lastPreparation||lastCheck?{...(lastPreparation?{preparation:lastPreparation}:{}),...(lastRequestFailure?{requestFailure:lastRequestFailure}:{}),...(lastCheck?{health:lastCheck}:{})}:null;
     }
     return {init,check,verify,handles,handoff,diagnostics,sourceChanged,action:(name,args)=>submit(context(),'action',{name,args}),get enabled(){return available&&enabled();},
         observeStart(_type,options={},dry=false){if(dry)return;input=document.getElementById('send_textarea')?.value||'';

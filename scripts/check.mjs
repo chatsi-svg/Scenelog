@@ -6,7 +6,7 @@ for(const test of ['tests/native-server-status.mjs','tests/server-health.mjs','t
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);
 }
-for(const test of ['tests/native-client.mjs','tests/server-request.mjs','tests/native-application.mjs','tests/native-turns.mjs']){
+for(const test of ['tests/native-client.mjs','tests/server-request.mjs','tests/server-source-diagnostics.mjs','tests/native-application.mjs','tests/native-turns.mjs']){
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);
 }

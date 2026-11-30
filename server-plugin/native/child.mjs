@@ -8,6 +8,9 @@ const pending=new Map(), streams=new Map();
 const failure=data=>Object.assign(new Error(data?.message||'Native operation failed'),{code:data?.code});
 process.on('disconnect',()=>process.exit(0));
 if(process.argv.includes('--preload')){
+    // Link and compile the scene modules while idle. The ST adapter waits for
+    // this worker's authentic room context before executing any room-bound code.
+    void import('../runtime/app/bootstrap.js').catch(()=>{});
     const root=process.cwd();
     const requireST=createRequire(path.join(root,'package.json'));
     for(const name of ['moment','seedrandom','droll','handlebars','lodash','image-size'])requireST(name);
@@ -72,8 +75,10 @@ process.on('message',async message=>{
             value={ready:true};
         } else if(method==='admission')value=app?.backlog.turnAdmission();
         else if(method==='prepare') {
+            const started=performance.now(),stage=app?'runtime_resume':'runtime_create';
             if(app)await app.resume(args);
             else app=await createApplication({...args,request,checkpoint,report:report=>process.send?.({type:'report',report})});
+            process.send?.({type:'report',report:{kind:'turn-timing',stage,durationMs:Math.round(performance.now()-started)}});
             if(args.input.sourceEvents?.length)await app.executeAction({name:'scene.sourceMutation',args:{events:args.input.sourceEvents}});
             value=args.input.kind==='action'?{ready:true}:await app.prepare();
         } else if(method==='generate'){draft=await app.generate();value={ready:true};}

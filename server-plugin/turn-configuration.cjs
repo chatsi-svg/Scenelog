@@ -63,27 +63,37 @@ async function resolveTurnConfiguration(req, root, location, snapshot, {requestF
     const request = requestFactory(req, {
         owner: root, signal: AbortSignal.timeout(20000), current: () => true,
     });
-    const characters = [];
-    for (const avatar of avatars) {
-        try {
-            const cardRoot = await fs.realpath(dirs.characters);
-            const file = path.join(cardRoot, avatar);
-            if (await fs.realpath(file) !== file) throw error('TURN_CARD_UNAVAILABLE');
-            const response = await request('/api/characters/get', {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({avatar_url: avatar}),
-            });
-            if (!response.ok) throw error('TURN_CARD_UNAVAILABLE');
-            const card = await response.json();
-            if (card?.avatar !== avatar || !card.name) throw error('TURN_CARD_UNAVAILABLE');
-            characters.push(card);
-        } catch (cause) {
-            // Group activation already skips card references removed from the account.
-            if (!group || cause.code !== 'ENOENT') throw error('TURN_CARD_UNAVAILABLE');
-        }
-    }
-    if (!characters.length) throw error('TURN_CARD_UNAVAILABLE');
 
+    const power = saved.power_user || {};
+    const oai = saved.oai_settings || {};
+    const text = saved.textgenerationwebui_settings || {};
+    const presetSettings = {
+        ...power, openai: oai, textgenerationwebui: text, kobold: saved.kai_settings, novel: saved.nai_settings,
+    };
+    const [characters,presets]=await Promise.all([loadCards(),loadPresets(dirs,snapshot.selectedPresets,extensionSettings,presetSettings)]);
+    async function loadCards(){
+        const characters = [];
+        for (const avatar of avatars) {
+            try {
+                const cardRoot = await fs.realpath(dirs.characters);
+                const file = path.join(cardRoot, avatar);
+                if (await fs.realpath(file) !== file) throw error('TURN_CARD_UNAVAILABLE');
+                const response = await request('/api/characters/get', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({avatar_url: avatar}),
+                });
+                if (!response.ok) throw error('TURN_CARD_UNAVAILABLE');
+                const card = await response.json();
+                if (card?.avatar !== avatar || !card.name) throw error('TURN_CARD_UNAVAILABLE');
+                characters.push(card);
+            } catch (cause) {
+                // Group activation already skips card references removed from the account.
+                if (!group || cause.code !== 'ENOENT') throw error('TURN_CARD_UNAVAILABLE');
+            }
+        }
+        return characters;
+    }
+    if(!characters.length)throw error('TURN_CARD_UNAVAILABLE');
     const indexFor = avatar => characters.findIndex(card => card.avatar === avatar);
     const active = indexFor(group ? snapshot.currentAvatar : location.avatar);
     const characterId = active < 0 ? undefined : active;
@@ -95,15 +105,9 @@ async function resolveTurnConfiguration(req, root, location, snapshot, {requestF
         delete generationOptions.force_chid;
     }
 
-    const power = saved.power_user || {};
-    const oai = saved.oai_settings || {};
-    const text = saved.textgenerationwebui_settings || {};
-    const presetSettings = {
-        ...power, openai: oai, textgenerationwebui: text, kobold: saved.kai_settings, novel: saved.nai_settings,
-    };
     return {
         ...snapshot,
-        ...await loadPresets(dirs, snapshot.selectedPresets, extensionSettings, presetSettings),
+        ...presets,
         context: {...snapshot.context, chatId: location.chat, groupId: group ? location.group : null,
             characterId, name2: characters[characterId]?.name ?? snapshot.context.name2},
         characters, groups: group ? [{...group, id: location.group}] : [], generationOptions,

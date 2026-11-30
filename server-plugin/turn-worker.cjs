@@ -10,7 +10,7 @@ function fileFor(root, room) {
     return path.join(root, 'storage-v2', 'turns', id(room) + '.json');
 }
 function publicState(state) {
-    return state && {jobId:state.jobId, kind:state.kind, actionName:state.actionName, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,chatRevision:state.chatRevision,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
+    return state && {jobId:state.jobId, kind:state.kind, actionName:state.actionName, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,chatRevision:state.chatRevision,failedPhase:state.failedPhase,error:state.error,report:state.report,timings:state.timings,result:state.result,settingsChanges:state.settingsChanges};
 }
 
 async function status(root, room, {after,jobId}={}) {
@@ -74,7 +74,11 @@ function createTurnWorker(host) {
             }
             const accepted = publicState(state);
             const task = Promise.resolve().then(async () => {
+                let phaseStarted=performance.now();
                 async function phase(name) {
+                    const durationMs=Math.round(performance.now()-phaseStarted);
+                    state.timings=[...(state.timings||[]),{stage:state.phase,durationMs}].slice(-12);
+                    phaseStarted=performance.now();
                     state.phase = name;
                     if(host.report)state.report=host.report();
                     if(host.inputSaved)state.inputSaved=host.inputSaved();
@@ -122,6 +126,7 @@ function createTurnWorker(host) {
                     const err = host.resolveError?.(error) ?? error;
                     state.error = /^TURN_[A-Z_]+$/.test(err.code || '') ? err.code : 'TURN_STAGE_FAILED';
                     state.failedPhase = state.phase;
+                    host.recordFailure?.(err,state.phase,state.error);
                     await phase(state.error === 'TURN_SOURCE_CHANGED' ? 'stale' : state.error==='TURN_CANCELLED'?'cancelled':'failed');
                 } finally {
                     await host.close?.();

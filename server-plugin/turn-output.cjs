@@ -1,10 +1,11 @@
 const fs = require('node:fs');
+const {checkedRows}=require('./chat-file.cjs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {pathToFileURL} = require('node:url');
 
 function projection(rows) {
-    const fields = rows.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
+    const fields = rows.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id??0,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
     return crypto.createHash('sha256').update(JSON.stringify(fields)).digest('hex');
 }
 
@@ -12,7 +13,7 @@ function fail(code) {
     return Object.assign(new Error(code), {code});
 }
 
-async function saveTurnOutput({file, expectedFile, captured, kind, group, prefix, jobId, user, character, backups, signal, stale}, saveChat) {
+async function saveTurnOutput({file, expectedFile, captured, kind, group, prefix, jobId, user, character, backups, signal, stale, guardRows=checkedRows}, saveChat) {
     const [header, ...messages] = expectedFile.trimEnd().split(/\r?\n/).map(line => JSON.parse(line));
     const lastSource = messages.at(-1);
     const replies = captured?.slice(prefix + 1);
@@ -34,8 +35,7 @@ async function saveTurnOutput({file, expectedFile, captured, kind, group, prefix
     }))];
     const write = saveChat ?? (await import(pathToFileURL(path.resolve('src/endpoints/chats.js')).href)).trySaveChat;
     if (signal.aborted) throw fail('TURN_CANCELLED');
-    if (fs.readFileSync(file, 'utf8') !== expectedFile) throw fail('TURN_SOURCE_CHANGED');
-    await write(result, file, true, user, character, backups);
+    await write(guardRows(file,expectedFile,result,prefix), file, true, user, character, backups);
     const saved = fs.readFileSync(file, 'utf8');
     const last = JSON.parse(saved.trimEnd().split('\n').at(-1));
     if (last.extra?.sceneLogTurnId !== jobId) throw fail('TURN_SAVE_NOT_CONFIRMED');

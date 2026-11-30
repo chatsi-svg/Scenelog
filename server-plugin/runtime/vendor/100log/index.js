@@ -1893,10 +1893,24 @@ function queueSourceMutation(index, eventType) {
     sourceMutationTimer = setTimeout(() => {
         sourceMutationTimer = null;
         if (chatKey(context()) !== scheduledKey) return;
-        const run = processSourceMutation().catch((error) => { diagnosticError('규칙 저장', error, { site: 1522 }); status(error.message); });
-        sourceMutationRuns.add(run);
-        void run.finally(() => sourceMutationRuns.delete(run));
+        runQueuedSourceMutation();
     }, 900);
+}
+
+function runQueuedSourceMutation(){
+    const run=processSourceMutation().catch(error=>{diagnosticError('규칙 저장',error,{site:1522});status(error.message);});
+    sourceMutationRuns.add(run);
+    void run.finally(()=>sourceMutationRuns.delete(run));
+    return run;
+}
+
+// The server has received the entire batch for this room. Its original event
+// handlers have already registered every deletion and cancelled stale work.
+export async function flushNativeSourceMutations(){
+    if(!nativeHost || sourceMutationTimer===null)return;
+    clearTimeout(sourceMutationTimer);
+    sourceMutationTimer=null;
+    await runQueuedSourceMutation();
 }
 
 async function performMemorySync({ rebuildRecent = false, force = false, reviewOnly = false, cleanupOnly = false } = {}) {

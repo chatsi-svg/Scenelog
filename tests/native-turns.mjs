@@ -92,7 +92,7 @@ async function fixture(t) {
                 if(['completed','failed','stale','cancelled'].includes(state.phase))break;
                 await new Promise(resolve=>setTimeout(resolve,20));
             }
-            return {state,rows:(await fs.readFile(file,'utf8')).split('\n').map(line=>JSON.parse(line)),error:host.error};
+            return {state,rows:(await fs.readFile(file,'utf8')).trimEnd().split(/\r?\n/).map(line=>JSON.parse(line)),error:host.error};
         }
         return {host,input,req,finish,file};
     }
@@ -166,6 +166,54 @@ test('group list activation runs every member in the detached job',options,async
     assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
     assert.deepEqual(result.rows.slice(-2).map(row=>row.name),['Dana','Eli']);
     assert.equal(result.rows.at(-1).extra.gen_id,result.rows.at(-2).extra.gen_id);
+});
+
+test('pure OOC, mixed RP/OOC and the next RP turn save their original input and reply',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    let rows=initial();
+    for(const [text,skip] of [['[OOC: 지금까지 있었던 일을 정리해 줘.]',true],['책을 펼쳤다. (OOC: 짧게 답해 줘.)',false],['다음 장을 넘겼다.',false]]){
+        const start=f.calls.length;
+        f.snapshot.input=text;
+        const job=await f.start(rows),result=await job.finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack||JSON.stringify(result.state));
+        assert.equal(result.rows.at(-2).mes,text);assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
+        const calls=f.calls.slice(start);
+        assert.equal(calls.some(call=>call.path.includes('systemone')),!skip);
+        assert.equal(calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,1);
+        rows=result.rows;
+    }
+});
+
+test('presentation-only resaves during judgment and after the output commit keep the turn alive',options,async t=>{
+    const f=await fixture(t),judging=Promise.withResolvers(),release=Promise.withResolvers();
+    t.after(()=>release.resolve());
+    f.setJev(async body=>{
+        judging.resolve();await release.promise;
+        return {answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
+            const choices=q.criteria||{},choice=key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary'].find(k=>k in choices)||Object.keys(choices)[0];
+            return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];
+        }))};
+    });
+    const job=await f.start(initial());
+    async function resave(afterOutput){
+        const rows=(await fs.readFile(job.file,'utf8')).trimEnd().split('\n').map(JSON.parse);
+        const message=rows.at(-1);
+        rows[0].chat_metadata.display={nested:{color:afterOutput?'green':'blue'},opened:true};
+        message.extra={...message.extra,token_count:afterOutput?19:7};
+        rows[rows.length-1]=Object.fromEntries(Object.entries(message).reverse());
+        await fs.writeFile(job.file+'.tmp',rows.map(row=>JSON.stringify(row)).join('\r\n')+'\r\n');
+        await fs.rename(job.file+'.tmp',job.file);
+    }
+    const collect=job.host.collect;
+    job.host.collect=async(...args)=>{await resave(true);return collect(...args);};
+    await judging.promise;
+    await resave(false);release.resolve();
+    const result=await job.finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    assert.equal(result.rows[0].chat_metadata.display.nested.color,'green');
+    assert.equal(result.rows.at(-2).extra.token_count,7);
+    assert.equal(result.rows.at(-1).extra.token_count,19);
+    assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
 });
 
 test('source edits and cancellation stop detached work without overwriting the chat',options,async t=>{
@@ -550,6 +598,44 @@ test('a legacy direct-Generate handoff rebases card macros after the already-bui
     assert.equal(Number(JSON.parse(await fs.readFile(settingsFile)).extension_settings.variables.global.counter),3);
 });
 
+test('normal, consecutive new swipes and the next normal send preserve the selected alternate',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    let n=0;f.setModel(async()=>({choices:[{message:{role:'assistant',content:'Alternate '+(++n)}}]}));
+    let result=await (await f.start([{chat_metadata:{integrity:'fixture'}}])).finish();
+    f.snapshot.rawInput=false;f.snapshot.input='';
+    for(let index=1;index<=2;index++){
+        result=await (await f.start(result.rows,{kind:'swipe'})).finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack);
+        assert.equal(result.rows.length,3);
+        assert.equal(result.rows.at(-1).swipe_id,index);
+        assert.equal(result.rows.at(-1).swipes.length,index+1);
+        assert.equal(result.rows.at(-1).mes,'Alternate '+(index+1));
+    }
+    f.snapshot.rawInput=true;f.snapshot.input='Continue from the third alternative.';
+    result=await (await f.start(result.rows)).finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    assert.equal(result.rows.length,5);
+    assert.equal(result.rows.at(-3).mes,'Alternate 3');
+    assert.equal(result.rows.at(-1).mes,'Alternate 4');
+});
+
+test('selecting a saved swipe and deleting it reconcile without a new RP reply',options,async t=>{
+    const f=await fixture(t);
+    let result=await (await f.start(initial())).finish();
+    assert.equal(result.state.phase,'completed');
+    const reply=result.rows.at(-1);
+    reply.swipes=[reply.mes,'A saved alternative.'];reply.swipe_id=1;reply.mes=reply.swipes[1];
+    for(const name of ['MESSAGE_SWIPED','MESSAGE_DELETED']){
+        if(name==='MESSAGE_DELETED')result.rows.pop();
+        result=await (await f.start(result.rows,{kind:'action',action:{name:'scene.sourceMutation',args:{events:[{name,index:1}]}}})).finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack);
+        assert.equal(result.state.result.reconciled,true);
+        if(name==='MESSAGE_SWIPED')assert.equal(result.rows.at(-1).mes,'A saved alternative.');
+        else assert.equal(result.rows.length,2);
+    }
+    assert.equal(f.calls.filter(c=>c.path==='/api/backends/chat-completions/generate').length,1);
+});
+
 test('an idle source edit reconciles both engines in a detached action without generating another answer',options,async t=>{
     const f=await fixture(t),first=await (await f.start(initial())).finish();
     first.rows.at(-1).mes='Edited answer.';
@@ -666,4 +752,53 @@ test('room storage reuse observes UI edits and ignores its own saves',()=>{
     write.emit('finish');assert.equal(store.needsRefresh(room),true);
     assert.equal(store.needsRefresh(room),false);
     child.emit('exit');
+});
+
+for(const [field,change] of [
+    ['mes',rows=>{rows.at(-1).mes='edited by user';}],
+    ['messageCount',rows=>rows.pop()],
+    ['swipe_id',rows=>{rows.at(-1).swipe_id=1;}],
+    ['chat_metadata.integrity',rows=>{rows[0].chat_metadata.integrity='replacement';}],
+])test('after output, collection preserves the external edit and records '+field,options,async t=>{
+    const f=await fixture(t),job=await f.start(initial());
+    const collect=job.host.collect;
+    let external;
+    job.host.collect=async(...args)=>{
+        const rows=(await fs.readFile(job.file,'utf8')).trimEnd().split(/\r?\n/).map(JSON.parse);
+        change(rows);external=encode(rows);
+        await fs.writeFile(job.file+'.tmp',external);
+        await fs.rename(job.file+'.tmp',job.file);
+        return collect(...args);
+    };
+    const {state}=await job.finish();
+    assert.equal(state.phase,'stale');assert.equal(state.saved,true);assert.equal(state.failedPhase,'collecting');
+    const report=state.report.find(r=>r.kind==='turn-failure');
+    assert.equal(report.field,field);assert.ok(report.jobId&&report.check&&report.expectedHash&&report.actualHash);
+    assert.ok(!JSON.stringify(report).includes('edited by user'));
+    assert.equal(await fs.readFile(job.file,'utf8'),external);
+    assert.equal(f.calls.filter(c=>c.path==='/api/backends/chat-completions/generate').length,1);
+});
+
+
+test('idle edit/delete/stored-swipe reconciliation reuses a completed room without regenerating',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    let result=await (await f.start([{chat_metadata:{integrity:'fixture'}}])).finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    for(const type of ['MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_DELETED']){
+        const rows=structuredClone(result.rows),index=rows.length-2;
+        if(type==='MESSAGE_EDITED')rows.at(-1).mes='Edited reply, retained source.';
+        if(type==='MESSAGE_SWIPED'){const last=rows.at(-1);last.swipes=[last.mes,'Stored alternative.'];last.swipe_id=1;last.mes=last.swipes[1];}
+        if(type==='MESSAGE_DELETED')rows.pop();
+        result=await (await f.start(rows,{kind:'action',action:{name:'scene.sourceMutation',args:{events:[{name:type,index}]}}})).finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack);
+        assert.equal(result.state.result.reconciled,true);
+        assert.ok(result.state.report.some(item=>item.kind==='turn-timing'&&item.stage==='runtime_resume'),type+' must reuse the existing room runtime');
+        assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,1,'source cleanup does not generate again');
+        assert.deepEqual(result.rows.slice(1).map(m=>m.mes),rows.slice(1).map(m=>m.mes));
+    }
+    f.snapshot.input='Next actual turn.';
+    const next=await (await f.start(result.rows)).finish();
+    assert.equal(next.state.phase,'completed',next.error?.stack);
+    assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,2);
+    assert.ok(next.rows.some(message=>message.mes==='Next actual turn.'));
 });

@@ -5,6 +5,7 @@ const {status,createTurnWorker} = require('./turn-worker.cjs');
 const {createNativeHost,prepareNextChild}=require('./native-host.cjs');
 const {serverDirectory,capabilities}=require('./native-config.cjs');
 const {resolveTurnConfiguration}=require('./turn-configuration.cjs');
+const {failureInfo}=require('./turn-diagnostics.cjs');
 const active=new Map();
 
 const fail = (code,status=409) => Object.assign(new Error(code),{code,status});
@@ -31,18 +32,32 @@ function register(router,safeRoot) {
     function api(route, action) {
         router.post('/turn/' + route, async (req,res) => {
             try { const root=safeRoot(req); res.json(await action(req,root)); }
-            catch(error) { res.status(error.status || 500).json({error:error.code?.startsWith('TURN_') ? error.code : 'TURN_SERVER_ERROR',
+            catch(error) {
+                const diagnostic=failureInfo(error,{jobId:req.body?.jobId,phase:'request',check:'route.'+route,code:error.code?.startsWith('TURN_')?error.code:'TURN_SERVER_ERROR'});
+                console.warn('[Scenelog]',JSON.stringify(diagnostic));
+                res.status(error.status || 500).json({error:error.code?.startsWith('TURN_') ? error.code : 'TURN_SERVER_ERROR',diagnostic,
                 ...(error.code==='TURN_INPUT_TOO_LARGE'?{sizes:error.sizes,exceeded:error.exceeded}:{})}); }
         });
     }
-    api('capabilities', req => ({...capabilities(),user:req.user.profile.handle}));
+    function warm(req,caps){
+        const tz=req.body?.warmTimezone;
+        if(caps.available && typeof tz==='string' && tz.length<=120 && /^[A-Za-z_+\-/0-9]+$/.test(tz))prepareNextChild(serverDirectory(),tz);
+    }
+    api('capabilities', req => {
+        const caps=capabilities();warm(req,caps);
+        return {...caps,user:req.user.profile.handle};
+    });
     api('check', (_req,root) => require('./native-health.cjs').checkNativeServer(root));
-    api('status', (req,root) => {
-        const {room}=locate(req,req.body);
-        const tz=req.body.warmTimezone;
-        if(typeof tz==='string' && tz.length<=120 && /^[A-Za-z_+\-/0-9]+$/.test(tz) && capabilities().available)
-            prepareNextChild(serverDirectory(),tz);
-        return status(root,room,req.body);
+    api('status', async(req,root) => {
+        const location=locate(req,req.body);
+        if(!req.body.warmTimezone)return status(root,location.room,req.body);
+        warm(req,capabilities());
+        const state=await status(root,location.room,req.body);
+        if(state && !['completed','cancelled','stale','failed','interrupted'].includes(state.phase))return state;
+        const rows=(await fs.promises.readFile(location.file,'utf8')).trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
+        const target={avatar:location.avatar,group:location.group,chat:location.chat};
+        const savedChatStamp=require('./open-chat.cjs').stamp(target,rows);
+        return {...state,savedChatStamp};
     });
     api('view',async(req,root)=>{
         const location=locate(req,req.body),state=await status(root,location.room);
