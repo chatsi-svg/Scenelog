@@ -96,6 +96,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     </nav>
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <section class="sr-settings-card"><h3>확장 사용</h3>
+                            <label class="checkbox_label"><input id="sr-master-enabled" type="checkbox"><span>씬로그 사용</span></label>
                             <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span>씬판독기 사용</span></label>
                             <p id="sr-turn-execution-status" class="sr-help" role="status">서버 실행 상태 확인 중</p>
                             <button type="button" id="sr-turn-stop" class="menu_button" hidden>이 방의 서버 작업 중단</button>

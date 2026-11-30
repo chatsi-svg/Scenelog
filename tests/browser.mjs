@@ -180,8 +180,16 @@ try{
         assert.equal(store.settings.global.enabled,true);assert.equal(backlogFile.data.autoMemory,true);
         assert.equal(store.settings.global.autoJudge,false,'combined usage does not overwrite the separate automatic judgment choice');
         await page.locator('#scene-reader-quick-button').click();await page.locator('#sr-settings-button').click();
+        const insideMaster=page.locator('#sr-master-enabled');
+        assert.equal(await insideMaster.locator('..').textContent(),'씬로그 사용');
+        assert.equal(await insideMaster.isChecked(),true);
+        await insideMaster.uncheck();await page.waitForFunction(()=>!document.getElementById('sr-master-enabled').disabled);
+        assert.equal(await master.isChecked(),false);assert.equal(store.settings.global.enabled,false);assert.equal(backlogFile.data.autoMemory,false);
+        await insideMaster.check();await page.waitForFunction(()=>!document.getElementById('sr-master-enabled').disabled);
+        assert.equal(await master.isChecked(),true);assert.equal(store.settings.global.enabled,true);assert.equal(backlogFile.data.autoMemory,true);
         await page.locator('#sr-enabled').uncheck();
         await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
+        assert.equal(await insideMaster.evaluate(node=>node.indeterminate),true);
         assert.equal(backlogFile.data.autoMemory,true,'individual scene switch does not change backlog');
         await page.locator('#sr-enabled').check();
         await page.locator('#hundredlog-auto-memory').uncheck();

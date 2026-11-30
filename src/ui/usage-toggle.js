@@ -1,20 +1,22 @@
 import {backlogTurnEnabled,setBacklogEnabled} from './bundled-backlog.js';
+const usageButtons=document=>['sr-extension-enabled','sr-master-enabled'].map(id=>document.getElementById(id)).filter(Boolean);
 
 export function renderUsageToggle(document,sceneEnabled) {
-    const button=document.getElementById('sr-extension-enabled');
-    if(!button)return;
     const backlogEnabled=backlogTurnEnabled();
+    for(const button of usageButtons(document)){
     button.checked=Boolean(sceneEnabled&&backlogEnabled);
     button.indeterminate=Boolean(sceneEnabled)!==backlogEnabled;
+    }
 }
 
 export function bindUsageToggle(deps) {
-    const button=deps.document.getElementById('sr-extension-enabled');
-    if(!button)return;
+    const buttons=usageButtons(deps.document);
+    if(!buttons.length)return;
     deps.document.addEventListener('scenelog-backlog-toggle',()=>renderUsageToggle(deps.document,deps.settings.enabled));
+    for(const button of buttons){
     button.addEventListener('change',()=>{
         const enabled=button.checked;
-        button.disabled=true;
+        buttons.forEach(item=>item.disabled=true);
         // Apply the existing flags before waiting for storage; off means off now.
         const sceneSave=deps.saveGlobal('enabled',enabled);
         if(!enabled)deps.invalidateReasonerJobs();
@@ -30,9 +32,10 @@ export function bindUsageToggle(deps) {
                 }
                 deps.updateStatus(enabled?'씬로그 켜짐 · 다음 생성부터 실행':'씬로그 꺼짐 · 판독·검색·수집·주입 중단');
             } finally {
-                button.disabled=false;
+                buttons.forEach(item=>item.disabled=false);
                 deps.setFormValues();
             }
         })(),'씬로그 사용 설정을 저장하지 못했습니다.');
     });
+    }
 }
