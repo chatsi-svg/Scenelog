@@ -13,7 +13,7 @@ function capabilities() {
         if(Number(process.versions.node.split('.')[0])<22)return {available:false,protocol:1,engine:'node',reason:'TURN_NODE_22_REQUIRED'};
         const root=serverDirectory(),requireST=createRequire(path.join(root,'package.json'));
         for(const dependency of ['moment','seedrandom','droll','handlebars','lodash','image-size','write-file-atomic'])requireST.resolve(dependency);
-        return {available:true,protocol:1,engine:'node'};
+        return {available:true,protocol:1,engine:'node',compactSnapshot:2};
     }catch{return {available:false,protocol:1,engine:'node',reason:'TURN_SERVER_DEPENDENCIES_UNAVAILABLE'};}
 }
 module.exports={serverDirectory,capabilities};

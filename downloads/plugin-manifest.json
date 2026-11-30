@@ -13,6 +13,11 @@
       "sha256": "e1864a8d6ce941ea2c86efa0b16226810ae8de10c94ccce12a9b138207d11397"
     },
     {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 1546,
+      "sha256": "dcda31dc4bb378222e369bf088ad6946c3d9679197e6bdf4b43835151a1160ea"
+    },
+    {
       "path": "execution.cjs",
       "bytes": 4344,
       "sha256": "cc84c7bf6c3b0705554f4df0c0f6d26ac22beeef1096759217311cfb41ab5dc0"
@@ -59,8 +64,8 @@
     },
     {
       "path": "native-config.cjs",
-      "bytes": 1123,
-      "sha256": "7896dd81bda8783dfdf1efca15055064437a7728c300f9a13553c9939913a38d"
+      "bytes": 1141,
+      "sha256": "d2ca1feb0703e00ab096f42c055cf149679578ca0758980712950c5d16f1f4fd"
     },
     {
       "path": "native-host.cjs",
@@ -174,13 +179,13 @@
     },
     {
       "path": "runtime/adapters/server-snapshot.js",
-      "bytes": 5605,
-      "sha256": "240117e089e80aecc144564c4b1d88d6ff33173e018b860c693d3685e57ad249"
+      "bytes": 5156,
+      "sha256": "037efcea2443d524f145baa0213e3a35dde44fc9fb457f7fe7a90c2b0cca2ab5"
     },
     {
       "path": "runtime/adapters/server-turn.js",
-      "bytes": 11337,
-      "sha256": "25bdd40acdc0bb63c9c95be2610d74db4f5962bd1232167ed2ee1d31c4cd2ac8"
+      "bytes": 12600,
+      "sha256": "c98d728b44412714d19107f4f5a9b0afb053eb51caf72deb70dad1ba3adcc5db"
     },
     {
       "path": "runtime/adapters/slash-commands.js",
@@ -1873,9 +1878,9 @@
       "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
     },
     {
-      "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 1546,
-      "sha256": "dcda31dc4bb378222e369bf088ad6946c3d9679197e6bdf4b43835151a1160ea"
+      "path": "turn-configuration.cjs",
+      "bytes": 5926,
+      "sha256": "0446eff8ffbcdb6c76ab04d23bbe1178a7182f66dd79cf93d107acedbd45c3dc"
     },
     {
       "path": "turn-output.cjs",
@@ -1884,8 +1889,8 @@
     },
     {
       "path": "turn-routes.cjs",
-      "bytes": 4082,
-      "sha256": "cf52df69171052e6779a5f635c1abdd1492d18dd50a28297e5086b3c75e1f1dd"
+      "bytes": 4940,
+      "sha256": "b6d4b47ee43c29a322b4d1c13fea05001177d5da7d100f522c51c2a1293a9154"
     },
     {
       "path": "turn-worker.cjs",
@@ -1983,6 +1988,21 @@
       "sha256": "f96b8dcd5ffcfcc3f8e968374720d0e3811d023d2f6578272c67ded50710c759"
     },
     {
+      "path": "vendor/sillytavern/LICENSE",
+      "bytes": 34523,
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
+    },
+    {
+      "path": "vendor/sillytavern/SimpleMutex.js",
+      "bytes": 887,
+      "sha256": "1cc9c206647912ee5b05902f2b55995c6d46c4bb373a127193cf1b76dee50cc7"
+    },
+    {
+      "path": "vendor/sillytavern/StructuredCloneMap.js",
+      "bytes": 2078,
+      "sha256": "086902fdb5ddd1d34a6c3c93a64ddb240d6b4336b43fbd973c3e372d883a7f10"
+    },
+    {
       "path": "vendor/sillytavern/api-map.js",
       "bytes": 3079,
       "sha256": "cad496afcbb7bb6ee3c5168f84b60f47185dc536a2455cedd120bb6386555f01"
@@ -2071,11 +2091,6 @@
       "path": "vendor/sillytavern/legacy-macros.js",
       "bytes": 22932,
       "sha256": "5d5801f36f7113c8fdac4e76d65b3c2dee89f9798691a83de7328d50fde94c0b"
-    },
-    {
-      "path": "vendor/sillytavern/LICENSE",
-      "bytes": 34523,
-      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
     },
     {
       "path": "vendor/sillytavern/logit-bias.js",
@@ -2208,11 +2223,6 @@
       "sha256": "2a9c5f4c44704da76a3dec4b50050aca1003c3b0643105a038e7b745c3e8c3bc"
     },
     {
-      "path": "vendor/sillytavern/SimpleMutex.js",
-      "bytes": 887,
-      "sha256": "1cc9c206647912ee5b05902f2b55995c6d46c4bb373a127193cf1b76dee50cc7"
-    },
-    {
       "path": "vendor/sillytavern/source.json",
       "bytes": 5777,
       "sha256": "47e1b6be206c4ba0f2102673dcac02de214e8a08519068a0e4fbca2c4140aa01"
@@ -2231,11 +2241,6 @@
       "path": "vendor/sillytavern/story-string.js",
       "bytes": 9625,
       "sha256": "58c0bcb56019586c95856b9ce44445ad4b83defaf16e47f43b2f7034fa1f88a7"
-    },
-    {
-      "path": "vendor/sillytavern/StructuredCloneMap.js",
-      "bytes": 2078,
-      "sha256": "086902fdb5ddd1d34a6c3c93a64ddb240d6b4336b43fbd973c3e372d883a7f10"
     },
     {
       "path": "vendor/sillytavern/system-messages.js",

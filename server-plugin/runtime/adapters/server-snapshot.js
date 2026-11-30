@@ -2,16 +2,13 @@
 // API credentials stay in SillyTavern's server secret store.
 import {sha256Fallback} from '../shared/security.js';
 export async function captureServerSnapshot(context,{input='',generationOptions={},rawInput=false,pendingAttachments={},macroSeed,preparedKind}={}) {
-    const [native,openai,world,textgen,models,presets,i18n,kobold,novel,horde,persona,system]=await Promise.all([
+    const [native,openai,world,textgen,models,presets,i18n,kobold,novel,persona,system]=await Promise.all([
         import('/script.js'),import('/scripts/openai.js'),import('/scripts/world-info.js'),
         import('/scripts/textgen-settings.js'),import('/scripts/textgen-models.js'),
         import('/scripts/preset-manager.js'),import('/scripts/i18n.js'),
-        import('/scripts/kai-settings.js'),import('/scripts/nai-settings.js'),import('/scripts/horde.js'),
+        import('/scripts/kai-settings.js'),import('/scripts/nai-settings.js'),
         import('/scripts/personas.js'),import('/scripts/system-messages.js'),
     ]);
-    const members=context.groupId?context.groups.find(group=>String(group.id)===String(context.groupId))?.members:undefined;
-    for(let index=0;index<context.characters.length;index++)if(context.characters[index]?.shallow&&
-        (members?.includes(context.characters[index].avatar)||index===Number(context.characterId)))await native.unshallowCharacter(index);
     const manager=openai.promptManager||context.promptManager;
     const mediaData={},mediaMetadata={};
     const media=[...(context.chat||[]).flatMap(message=>message.extra?.media||[]),...(pendingAttachments.media||[])];
@@ -40,28 +37,30 @@ export async function captureServerSnapshot(context,{input='',generationOptions=
             }
         }
     }
-    const presetData={},presetNames={};
+    const selectedPresets={};
     for(const api of ['openai','textgenerationwebui','kobold','novel','instruct','context','sysprompt','reasoning']) {
         const service=presets.getPresetManager(api);
-        if(!service)continue;
-        presetData[api]=service.getPresetList();
-        presetNames[api]=service.getSelectedPresetName();
+        if(service)selectedPresets[api]=service.getSelectedPresetName();
     }
-    const result={protocol:1,pageOrigin:location.origin,mediaData,mediaMetadata,rawInput,pendingAttachments,preparedKind,macroSeed:rawInput?undefined:macroSeed,
+    const currentAvatar=context.groupId ? context.characters[context.characterId]?.avatar : undefined;
+    const forcedAvatar=Number.isInteger(generationOptions.force_chid)
+        ? context.characters[generationOptions.force_chid]?.avatar : undefined;
+    const options={...generationOptions};
+    delete options.force_chid;
+    const activeCharacter=manager?.activeCharacter;
+    const result={protocol:2,pageOrigin:location.origin,mediaData,mediaMetadata,rawInput,pendingAttachments,preparedKind,macroSeed:rawInput?undefined:macroSeed,
         userAvatar:persona.user_avatar,systemGeneric:system.system_messages[system.system_message_types.GENERIC],
-        context:Object.fromEntries(['characterId','chatId','groupId','mainApi','name1','name2','onlineStatus'].map(key=>[key,context[key]])),
-        characters:context.characters,groups:context.groups,eventTypes:context.eventTypes,
-        powerUserSettings:context.powerUserSettings,chatCompletionSettings:context.chatCompletionSettings,
-        textCompletionSettings:context.textCompletionSettings,extensionSettings:context.extensionSettings,
-        extensionPrompts:context.extensionPrompts,accountStorage:context.accountStorage.getState(),
-        promptConfiguration:manager?.configuration,activeCharacter:manager?.activeCharacter,
+        context:Object.fromEntries(['mainApi','name1','name2','onlineStatus'].map(key=>[key,context[key]])),
+        currentAvatar,forcedAvatar,eventTypes:context.eventTypes,extensionPrompts:context.extensionPrompts,
+        promptConfiguration:manager?.configuration,activeCharacter:activeCharacter && {
+            id:activeCharacter.id,group:activeCharacter.group && {members:activeCharacter.group.members},
+        },
         worldInfoSettings:{...world.getWorldInfoSettings(),selected_world_info:world.selected_world_info},
-        modelList:openai.model_list,proxies:openai.proxies,openRouterModels:models.openRouterModels,
-        kaiSettings:kobold.kai_settings,kaiFlags:kobold.kai_flags,naiSettings:novel.nai_settings,novelData:novel.novel_data,
-        hordeSettings:horde.horde_settings,
+        modelList:openai.model_list,openRouterModels:models.openRouterModels,
+        kaiFlags:kobold.kai_flags,novelData:novel.novel_data,
         maxContext:native.getMaxContextTokens(),amountGen:native.getMaxResponseTokens(),
-        presets:presetData,presetNames,locale:i18n.getCurrentLocale(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-        input,generationOptions,authorNote:document.getElementById('extension_floating_prompt')?.value||'',
+        selectedPresets,locale:i18n.getCurrentLocale(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+        input,generationOptions:options,authorNote:document.getElementById('extension_floating_prompt')?.value||'',
         firstDisplayedMessage:Number(document.querySelector('#chat .mes')?.getAttribute('mesid')||0),
         dynamicTemperatureTypes:document.getElementById('dynatemp_block_ooba')?.dataset?.tgType||'',
         localStorage:{mancer_server:localStorage.getItem('mancer_server')},

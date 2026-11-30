@@ -10,13 +10,28 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
     let available = false, active = '', timer, busy = false, watching;
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
     let mutationTimer,mutationRoom='',mutations=[];
-    let macroSeed;
+    let macroSeed,savedSettingsStamp;
+    function settingsStamp() {
+        const ctx=context();
+        const extensions=ctx.extensionSettings;
+        return sha256Fallback(JSON.stringify([
+            ctx.powerUserSettings,ctx.chatCompletionSettings,ctx.textCompletionSettings,
+            ctx.accountStorage.getState(),extensions.sceneReader,extensions.hundredlog,extensions.memorybean,
+            extensions['knowledge-vault'],extensions.variables,extensions.note,extensions.cfg,
+            extensions.regex,extensions.disabledExtensions,extensions.connectionManager,
+        ]));
+    }
     function lock(value){if(!frontend)return;frontend.setSendButtonState(value);value?frontend.deactivateSendButtons():frontend.activateSendButtons();}
     const room = ctx => ({avatar:ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '',
         group:String(ctx.groupId || ''), chat:String(ctx.chatId || '')});
     async function post(route,body) {
         const response = await fetch(base+route,{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify(body)});
-        if (!response.ok) throw new Error((await response.json().catch(()=>({}))).error || '서버 작업 조회 실패');
+        if (!response.ok) {
+            const failure=await response.json().catch(()=>({}));
+            const labels={configuration:'설정',media:'미디어'};
+            const sizes=failure.exceeded?.map(key=>labels[key]+' '+failure.sizes[key].toLocaleString()+'자');
+            throw new Error((failure.error || '서버 작업 조회 실패')+(sizes?.length?' · '+sizes.join(', '):''));
+        }
         return response.json();
     }
     function showStop(target,jobId) {
@@ -66,6 +81,10 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         });
         const native=await import('/script.js');
         frontend=native;
+        savedSettingsStamp=settingsStamp();
+        if(ctx.eventTypes.SETTINGS_UPDATED)ctx.eventSource.on(ctx.eventTypes.SETTINGS_UPDATED,()=>{
+            savedSettingsStamp=settingsStamp();
+        });
         const seed=()=>{const current=context();macroSeed=structuredClone({
             variables:current.chatMetadata.variables,global:current.extensionSettings.variables?.global||{},accountStorage:current.accountStorage.getState(),
         });};
@@ -113,7 +132,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         try {
             await flush();
             await ctx.saveChat?.();
-            await frontend?.saveSettings?.();
+            if (frontend?.saveSettings && settingsStamp()!==savedSettingsStamp) await frontend.saveSettings();
+            if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
             const snapshot=await captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary});
             snapshot.executionState=executionState();
             jobId=sha256Fallback(JSON.stringify([target,source,kind,action||null,snapshot.input,snapshot.pendingAttachments,action?crypto.randomUUID():'']));
@@ -142,7 +162,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         } finally {busy=false;}
         return {accepted:false};
     }
-    async function check(){try{const caps=await post('capabilities',{});available=caps.available===true&&caps.protocol===1&&caps.engine==='node';}catch{available=false;}return available;}
+    async function check(){try{const caps=await post('capabilities',{});available=caps.available===true&&caps.protocol===1&&caps.engine==='node'&&caps.compactSnapshot===2;}catch{available=false;}return available;}
     function sourceChanged(name,index) {
         if(!available||!enabled()||frontend?.is_send_press||!Number.isInteger(Number(index)))return;
         const key=JSON.stringify(room(context()));

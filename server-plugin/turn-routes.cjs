@@ -3,6 +3,7 @@ const path = require('node:path');
 const {status,createTurnWorker} = require('./turn-worker.cjs');
 const {createNativeHost}=require('./native-host.cjs');
 const {serverDirectory,capabilities}=require('./native-config.cjs');
+const {resolveTurnConfiguration}=require('./turn-configuration.cjs');
 const active=new Map();
 
 const fail = (code,status=409) => Object.assign(new Error(code),{code,status});
@@ -37,32 +38,45 @@ function register(router,safeRoot) {
     api('cancel', (req,root) => {
         const location=locate(req,req.body),key=JSON.stringify([root,location.room]);
         const job=active.get(key);
-        if(job && job.input.jobId===req.body.jobId)job.host.cancel();
+        if(job && job.input.jobId===req.body.jobId)job.host?.cancel();
         return status(root,location.room);
     });
     api('submit', async (req,root) => {
-        const input=req.body,location=locate(req,input);
+        const input={...req.body},location=locate(req,input);
         if(!['normal','regenerate','swipe','continue','action'].includes(input.kind))throw fail('TURN_INVALID_KIND',400);
         if(input.kind==='action' && !['scene.judge','scene.emotion','scene.sourceMutation','scene.embeddings','scene.compileCharacter','scene.saveWorld','backlog.sync','backlog.translate'].includes(input.action?.name))throw fail('TURN_INVALID_ACTION',400);
-        if(!input.snapshot || input.snapshot.protocol!==1)throw fail('TURN_CONFIG_REQUIRED',400);
+        if(!input.snapshot || ![1,2].includes(input.snapshot.protocol))throw fail('TURN_CONFIG_REQUIRED',400);
         const {mediaData,...configuration}=input.snapshot;
-        if(JSON.stringify(configuration).length>20_000_000||JSON.stringify(mediaData||{}).length>134_000_000)throw fail('TURN_INPUT_TOO_LARGE',413);
+        const sizes={configuration:JSON.stringify(configuration).length,media:JSON.stringify(mediaData||{}).length};
+        const exceeded=Object.keys(sizes).filter(key=>sizes[key]>(key==='configuration'?20_000_000:134_000_000));
+        if(exceeded.length)throw Object.assign(fail('TURN_INPUT_TOO_LARGE',413),{sizes,exceeded});
         if(!['openai','textgenerationwebui','kobold','koboldhorde','novel'].includes(input.snapshot.context?.mainApi))throw fail('TURN_API_NOT_SUPPORTED',400);
         const key=JSON.stringify([root,location.room]),prior=active.get(key);
         if(prior) {
             if(prior.input.jobId!==input.jobId || prior.input.source!==input.source)throw fail('TURN_ROOM_CHANGED');
+            if(!prior.host)throw fail('TURN_CONFIG_LOADING');
             return status(root,location.room);
         }
         const caps=capabilities();if(!caps.available)throw fail(caps.reason,503);
-        const host=createNativeHost(req,{root,location,input,serverRoot:serverDirectory()});
-        const close=host.close;
-        host.close=async()=>{await close();if(active.get(key)?.host===host)active.delete(key);};
-        active.set(key,{input,host});
+        const reservation={input,host:null};
+        active.set(key,reservation);
         try {
-            const result=await createTurnWorker(host).submit(root,{...input,room:location.room});
-            if(result.phase!=='accepted')await host.close();
-            return result;
-        }catch(error){await host.close();throw error;}
+            if(input.snapshot.protocol===2) {
+                try {input.snapshot=await resolveTurnConfiguration(req,root,location,input.snapshot);}
+                catch(error) {if(error.code?.startsWith('TURN_'))throw error;throw fail('TURN_CONFIG_READ_FAILED',422);}
+            }
+            const host=createNativeHost(req,{root,location,input,serverRoot:serverDirectory()});
+            reservation.host=host;
+            const close=host.close;
+            host.close=async()=>{await close();if(active.get(key)===reservation)active.delete(key);};
+            try {
+                const result=await createTurnWorker(host).submit(root,{...input,room:location.room});
+                if(result.phase!=='accepted')await host.close();
+                return result;
+            }catch(error){await host.close();throw error;}
+        } finally {
+            if(!reservation.host && active.get(key)===reservation)active.delete(key);
+        }
     });
 }
 module.exports={register};

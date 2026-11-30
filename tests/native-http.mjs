@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
 import {spawn} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
 import {createRequire} from 'node:module';
 import output from '../server-plugin/turn-output.cjs';
@@ -39,6 +40,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
     const provider=http.createServer(async(req,res)=>{
         let body='';for await(const data of req)body+=data;
         const input=JSON.parse(body);assert.ok(JSON.stringify(input.messages).includes('HTTP accepted input'));
+        assert.ok(JSON.stringify(input.messages).includes('A careful librarian.'));
         providerCalls++;await new Promise(resolve=>setTimeout(resolve,300));
         res.writeHead(200,{'Content-Type':'application/json'});
         res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'Completed after the originating connection closed.'}}]}));
@@ -65,7 +67,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node'});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2});
     await post('storage/key',{key:'isolated-http-fixture'});
     await post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:false}}});
     const settings=JSON.parse(await fs.readFile(path.join(serverRoot,'default/content/settings.json')));
@@ -73,15 +75,18 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
     const names=['GENERATION_STARTED','GENERATION_AFTER_COMMANDS','GENERATE_AFTER_DATA','CHAT_COMPLETION_SETTINGS_READY',
         'CHAT_COMPLETION_PROMPT_READY','CHAT_CHANGED','MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_SWIPED','MESSAGE_EDITED','MESSAGE_DELETED',
         'GENERATION_ENDED','GENERATION_STOPPED','CHARACTER_MESSAGE_RENDERED','WORLD_INFO_ACTIVATED'];
-    const snapshot={protocol:1,rawInput:true,input:'HTTP accepted input',context:{characterId:0,chatId:'room',groupId:null,mainApi:'openai',name1:'User',name2:'Dana',onlineStatus:'connected'},
-        characters:[card],groups:[],extensionSettings:settings.extension_settings,powerUserSettings:settings.power_user,
-        chatCompletionSettings:{...settings.oai_settings,chat_completion_source:'custom',custom_model:'gpt-4o',custom_url:'http://127.0.0.1:18739/v1',stream_openai:false},
-        textCompletionSettings:settings.textgenerationwebui_settings,eventTypes:Object.fromEntries(names.map(name=>[name,name])),accountStorage:{},
+    settings.oai_settings={...settings.oai_settings,chat_completion_source:'custom',custom_model:'gpt-4o',custom_url:'http://127.0.0.1:18739/v1',stream_openai:false};
+    const snapshot={protocol:2,rawInput:true,input:'HTTP accepted input',context:{mainApi:'openai',name1:'User',name2:'Dana',onlineStatus:'connected'},
+        eventTypes:Object.fromEntries(names.map(name=>[name,name])),
         worldInfoSettings:{world_info:{charLore:[]},selected_world_info:[],world_info_depth:2,world_info_budget:25,world_info_include_names:true,
             world_info_min_activations:0,world_info_min_activations_depth_max:0,world_info_recursive:false,world_info_character_strategy:1,world_info_budget_cap:0,world_info_max_recursion_steps:0},
         locale:'en-US',timezone:'UTC',promptConfiguration:{promptOrder:{strategy:'global',dummyId:100000}}};
     const userRoot=path.join(dataRoot,'default-user'),chatDirectory=path.join(userRoot,'chats/Dana');
     await fs.mkdir(chatDirectory,{recursive:true});
+    await fs.writeFile(path.join(userRoot,'settings.json'),JSON.stringify(settings));
+    const {write}=await import(pathToFileURL(path.join(serverRoot,'src/character-card-parser.js')).href);
+    const picture=await fs.readFile(path.join(serverRoot,'default/content/Seraphina/admiration.png'));
+    await fs.writeFile(path.join(userRoot,'characters','Dana.png'),write(picture,JSON.stringify(card)));
     const rows=[{chat_metadata:{integrity:'http-test'}},{name:'Dana',is_user:false,mes:'Welcome.',send_date:'fixture'}];
     const file=path.join(chatDirectory,'room.jsonl');await fs.writeFile(file,rows.map(JSON.stringify).join('\n'));
     const target={avatar:'Dana.png',chat:'room',group:''},jobId='http-'+Date.now();
