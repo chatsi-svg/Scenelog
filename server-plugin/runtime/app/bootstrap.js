@@ -1,6 +1,7 @@
 import {environment} from '../st-adapter.js';
 const {window,document,SillyTavern,fetch,localStorage,jQuery}=environment;
 import {createServerTurns} from '../adapters/server-turn.js';
+import {createServerProgress} from '../ui/server-progress.js';
 import {compileStoredCharacter} from '../character/compile-entry.js';
 import {saveWorldOnServer} from '../world/save.js';
 import {backlogTurnEnabled,registerBacklogRuntime,settleBundledBacklog,refreshBundledBacklog} from '../ui/bundled-backlog.js';
@@ -393,14 +394,11 @@ const seasonalDate=createSeasonalDate({
     save:formats=>saveGlobal('seasonalDateFormats',formats),report:(...args)=>noteDiagnostic(...args),
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
-const serverTurns=createServerTurns({context:getContext,enabled:()=>Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
+const serverTurns=createServerTurns({context:getContext,enabled:()=>!nativeHost&&Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
     executionState:()=>({debugInjectionArmed:runtime.debugInjectionArmed}),
     accepted:kind=>{if(kind!=='action')runtime.debugInjectionArmed=false;},
-    progress:state=>{
-        const activity=state.report?.findLast(item=>item.kind==='activity'),status=state.report?.findLast(item=>item.kind==='status');
-        if(status?.text)updateStatus(status.text);
-        if(activity?.text)updateActivity(activity.text,{done:state.phase==='completed',error:['failed','stale'].includes(state.phase)});
-    },
+    progress:createServerProgress({status:text=>updateStatus(text),activity:(text,options)=>updateActivity(text,options),
+        toast:(level,message,title,options)=>notifySceneReaderToast(window,level,message,title,options)}),
     flush:async()=>{await settleBundledBacklog();await runtime.queueWrite.settle();},
     refresh:async state=>{
         const ctx=getContext();
@@ -1047,7 +1045,9 @@ const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getC
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
 window.SceneReaderHub=Object.freeze({companionStorage,diagnostics:()=>hub.snapshot(),canUseKnowledgeVault:vaultLauncher.canUse,openKnowledgeVault:vaultLauncher.open});
 if (typeof globalThis.document !== 'undefined') jQuery(() => void (startupPromise=init().then(()=>{
-    void serverTurns.init();
+    void serverTurns.init().catch(error=>{
+        noteDiagnostic('server_input_startup',{module:'src/adapters/server-turn.js',status:'failed',errorKind:error.code||'SERVER_INPUT_INIT_FAILED'});
+    });
     sharedStorageUi.watchDeletions(eventSource,event_types);
     registerSlashCommands({getContext,hub,document,openSceneReader,saveGlobal,setFormValues,invalidateReasonerJobs,clearInjection,updateStatus,diagnosticSnapshot,noteDiagnostic,get settings(){return runtime.settings;}});
 })).catch((error) => {
@@ -1061,6 +1061,9 @@ export async function createServerRuntime(host) {
     if (nativeHost || !host?.openai || !host.worldInfo || !host.backlog || typeof host.report !== 'function')
         throw new Error('SceneLog server host is incomplete or already initialized.');
     nativeHost = host;
+    window.toastr=Object.fromEntries(['info','success','warning','error'].map(level=>[level,(message,title,options={})=>
+        host.report({kind:'toast',level,message:String(message??''),title:String(title??'씬판독기'),
+            options:{timeOut:options.timeOut,extendedTimeOut:options.extendedTimeOut,sceneState:options.sceneState}})]));
     runtime.connectionRequestService = host.context.ConnectionManagerRequestService;
     const render = () => {};
     renderAll = render;

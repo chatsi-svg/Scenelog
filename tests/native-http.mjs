@@ -67,7 +67,9 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node',compactSnapshot:2});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.1'});
+    const health=await post('turn/check');
+    assert.equal(health.available,true);assert.deepEqual(health.checks,{server:true,runtime:true,storage:true});assert.equal(providerCalls,0);
     await post('storage/key',{key:'isolated-http-fixture'});
     await post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:false}}});
     const settings=JSON.parse(await fs.readFile(path.join(serverRoot,'default/content/settings.json')));

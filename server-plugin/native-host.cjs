@@ -12,7 +12,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
     let expected=fs.readFileSync(location.file,'utf8'),child,sequence=0,closed=false,committing=false;
     const rows=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
     const controller=new AbortController(),pending=new Map(),requests=new Map(),reports=[];
-    let lastError,actionResult,settingsChanges,inputSaved=false,outputSaved=false;
+    let lastError,actionResult,settingsChanges,inputSaved=false,outputSaved=false,reportSequence=0;
     const appliedSettings=new Map();
     let prefix=input.kind==='normal'||input.kind==='action'?rows.length-1:rows.length-2;
     if(location.group && input.kind==='regenerate') {
@@ -80,6 +80,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
             } else if(message.type==='report') {
                 // Only the same authenticated user can read their room's latest report.
                 const value=JSON.parse(JSON.stringify(message.report));
+                value.sequence=++reportSequence;
                 if(JSON.stringify(value).length<(value.kind==='diagnostics'?250000:12000)){reports.push(value);if(reports.length>40)reports.shift();}
             } else if(message.type==='request-cancel')requests.get(message.id)?.abort();
             else if(message.type==='request') {

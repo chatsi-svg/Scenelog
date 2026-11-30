@@ -1,4 +1,6 @@
 import {createApplication} from './application.mjs';
+import {createRequire} from 'node:module';
+import path from 'node:path';
 
 let app,draft,sequence=0;
 const pending=new Map();
@@ -34,7 +36,11 @@ process.on('message',async message=>{
     const {id,method,args}=message;
     try {
         let value;
-        if(method==='prepare') {
+        if(method==='health') {
+            const requireST=createRequire(path.join(args.serverRoot,'package.json'));
+            for(const dependency of ['moment','seedrandom','droll','handlebars','lodash','image-size','write-file-atomic'])requireST(dependency);
+            value={ready:true};
+        } else if(method==='prepare') {
             app=await createApplication({...args,request,checkpoint,report:report=>process.send?.({type:'report',report})});
             value=args.input.kind==='action'?{ready:true}:await app.prepare();
         } else if(method==='generate'){draft=await app.generate();value={ready:true};}

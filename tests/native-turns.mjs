@@ -370,6 +370,8 @@ test('native manual emotion collection awaits its profile and persists the compl
     assert.equal(result.state.phase,'completed',JSON.stringify({phase:result.state.phase,error:result.error?.stack}));
     const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
     assert.equal(saved.chat.characterStateEvents.at(-1).states[0].values.joy,20);
+    assert.ok(result.state.report.some(report=>report.kind==='toast'&&Number.isInteger(report.sequence)&&report.title==='씬판독기'),
+        'original emotion notifications cross the native worker boundary for the browser toast renderer');
 });
 
 test('a legacy direct-Generate handoff rebases card macros after the already-built input',options,async t=>{

@@ -18,7 +18,8 @@ async function status(root, room) {
     const state = await read(file);
     if (state && !terminal.has(state.phase) && !running.has(file))
         return {...publicState(state), phase:'interrupted'};
-    return publicState(state);
+    const live=running.get(file)?.host;
+    return publicState(live?.report?{...state,report:live.report()}:state);
 }
 
 // The host must perform an atomic source check inside saveReply and make both
@@ -83,7 +84,7 @@ function createTurnWorker(host) {
                     await host.close?.();
                 }
             }).finally(() => running.delete(file));
-            running.set(file, task);
+            running.set(file, {task,host});
             // If storage itself fails, the last checkpoint stays interrupted.
             void task.catch(() => {});
             return accepted;

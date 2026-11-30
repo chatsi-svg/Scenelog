@@ -2,6 +2,10 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
+for(const test of ['tests/native-server-status.mjs','tests/server-health.mjs','tests/server-feedback.mjs','tests/turn-configuration.mjs']){
+    const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
+    if(result.status!==0)process.exit(result.status||1);
+}
 for(const test of ['tests/native-client.mjs','tests/server-request.mjs','tests/native-application.mjs','tests/native-turns.mjs']){
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);

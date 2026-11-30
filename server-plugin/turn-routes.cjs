@@ -30,10 +30,12 @@ function register(router,safeRoot) {
     function api(route, action) {
         router.post('/turn/' + route, async (req,res) => {
             try { const root=safeRoot(req); res.json(await action(req,root)); }
-            catch(error) { res.status(error.status || 500).json({error:error.code?.startsWith('TURN_') ? error.code : 'TURN_SERVER_ERROR'}); }
+            catch(error) { res.status(error.status || 500).json({error:error.code?.startsWith('TURN_') ? error.code : 'TURN_SERVER_ERROR',
+                ...(error.code==='TURN_INPUT_TOO_LARGE'?{sizes:error.sizes,exceeded:error.exceeded}:{})}); }
         });
     }
     api('capabilities', req => ({...capabilities(),user:req.user.profile.handle}));
+    api('check', (_req,root) => require('./native-health.cjs').checkNativeServer(root));
     api('status', (req,root) => status(root,locate(req,req.body).room));
     api('cancel', (req,root) => {
         const location=locate(req,req.body),key=JSON.stringify([root,location.room]);

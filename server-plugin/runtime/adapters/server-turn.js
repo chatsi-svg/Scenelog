@@ -1,6 +1,7 @@
 import {sha256Fallback} from '../shared/security.js';
 import {captureServerSnapshot} from './server-snapshot.js';
 import {bindServerInput} from './server-input.js';
+import {HUB_VERSION} from '../version.js';
 
 const base = '/api/plugins/scene-reader-jev/turn/';
 const project = chat => chat.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
@@ -11,6 +12,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
     let mutationTimer,mutationRoom='',mutations=[];
     let macroSeed,savedSettingsStamp;
+    let inputBound=false,initializing,lastCheck,unavailableReason='서버 플러그인 연결을 확인하지 못했어요.',fallbackNoticeBound=false;
     function settingsStamp() {
         const ctx=context();
         const extensions=ctx.extensionSettings;
@@ -25,12 +27,13 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
     const room = ctx => ({avatar:ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '',
         group:String(ctx.groupId || ''), chat:String(ctx.chatId || '')});
     async function post(route,body) {
-        const response = await fetch(base+route,{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify(body)});
+        const response = await fetch(base+route,{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify(body),
+            signal:AbortSignal.timeout(route==='capabilities'?10000:30000)});
         if (!response.ok) {
             const failure=await response.json().catch(()=>({}));
             const labels={configuration:'설정',media:'미디어'};
             const sizes=failure.exceeded?.map(key=>labels[key]+' '+failure.sizes[key].toLocaleString()+'자');
-            throw new Error((failure.error || '서버 작업 조회 실패')+(sizes?.length?' · '+sizes.join(', '):''));
+            throw Object.assign(new Error((failure.error || '서버 작업 조회 실패')+(sizes?.length?' · '+sizes.join(', '):'')),{httpStatus:response.status});
         }
         return response.json();
     }
@@ -51,7 +54,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                 if (active !== observer || JSON.stringify(room(context())) !== token) return;
                 if (!state || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
                 const nextProgress=JSON.stringify([state.jobId,state.phase,state.report?.at(-1)]);
-                if(progressKey!==nextProgress){progressKey=nextProgress;progress(state);}
+                if(progressKey!==nextProgress){progressKey=nextProgress;progress({...state,silent:restoring&&['completed','failed','stale','cancelled','interrupted'].includes(state.phase)});}
                 if (['completed','failed','stale','cancelled','interrupted'].includes(state.phase)) {
                     active='';showStop(null);lock(false);
                     if (!restoring || turnSource(context().chat) === state.source) {
@@ -67,11 +70,28 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         };
         await poll();
     }
-    async function init() {
+    function init(){if(!initializing)initializing=initialize().finally(()=>{initializing=null;});return initializing;}
+    async function initialize() {
         await check();
+        if(!fallbackNoticeBound){
+            fallbackNoticeBound=true;
+            const warn=event=>{if(!available&&enabled()){
+                event.preventDefault();event.stopImmediatePropagation();notice('서버에 접수되지 않았어요 · '+unavailableReason+' 입력은 그대로 유지했어요.');
+            }};
+            document.addEventListener('click',event=>{
+                const button=event.target?.closest?.('#send_but,#option_regenerate,#option_continue,#mes_continue');
+                if(button&&!(button.id==='send_but'&&String(document.getElementById('send_textarea')?.value||'').trimStart().startsWith('/')))warn(event);
+            },true);
+            document.addEventListener('keydown',event=>{
+                if(event.target?.id==='send_textarea'&&event.key==='Enter'&&!event.isComposing&&!event.shiftKey&&!event.ctrlKey&&!event.altKey&&
+                    !String(event.target.value||'').trimStart().startsWith('/')&&context().shouldSendOnEnter?.()!==false)warn(event);
+            },true);
+        }
         const indicator=document.getElementById('sr-turn-execution-status');
-        if(indicator)indicator.textContent=available?'서버 실행 준비됨 · 전송 접수 후 화면을 닫을 수 있어요.':'서버 실행 준비 안 됨 · 플러그인 업데이트와 Node.js 22 이상을 확인해 주세요.';
+        if(indicator)indicator.textContent=available?'서버 실행 준비됨 · 전송 접수 후 화면을 닫을 수 있어요.':'서버 실행 준비 안 됨 · '+unavailableReason;
         if (!available) return;
+        if(inputBound)return;
+        try{
         const ctx=context();
         if(ctx.eventTypes.GROUP_WRAPPER_FINISHED)ctx.eventSource.on(ctx.eventTypes.GROUP_WRAPPER_FINISHED,()=>{groupDelegated=false;});
         const restore=()=>{clearTimeout(timer);active='';showStop(null);lock(false);const target=room(context());if(target.chat)void follow(target,null,true);};
@@ -109,13 +129,20 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
             event.preventDefault();event.stopImmediatePropagation();
             void submit(ctx,kind);
         },true);
+        inputBound=true;
+        }catch(error){
+            available=false;unavailableReason='입력 연결을 초기화하지 못했어요. 새로고침 후에도 계속되면 진단 로그를 확인해 주세요.';
+            if(indicator)indicator.textContent='서버 실행 준비 안 됨 · '+unavailableReason;
+            notice(unavailableReason);throw error;
+        }
     }
-    const handles = (type,data={},dry=false) => available && enabled() && !dry && !data.quiet_prompt &&
+    const handles = (type,data={},dry=false) => enabled() && !dry && !data.quiet_prompt &&
         (!type || ['normal','regenerate','swipe','continue'].includes(type)) && Boolean(context().chatId);
     async function handoff(type,abort) {
         const ctx=context();
         if (!handles(type) || !ctx.chat.length) return false;
         abort(true);
+        if(!available){notice('서버에 접수되지 않았어요 · '+unavailableReason);return true;}
         if(ctx.groupId && groupDelegated)return true;
         if(ctx.groupId)groupDelegated=true;
         // ST has already removed the regenerated reply at its interceptor boundary.
@@ -162,7 +189,36 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         } finally {busy=false;}
         return {accepted:false};
     }
-    async function check(){try{const caps=await post('capabilities',{});available=caps.available===true&&caps.protocol===1&&caps.engine==='node'&&caps.compactSnapshot===2;}catch{available=false;}return available;}
+    async function check(){
+        try{
+            const caps=await post('capabilities',{});available=caps.available===true&&caps.protocol===1&&caps.engine==='node'&&caps.compactSnapshot===2&&caps.pluginVersion===HUB_VERSION;
+            if(!available)unavailableReason=caps.reason==='TURN_NODE_22_REQUIRED'?'서버의 Node.js 22 이상이 필요해요.':
+                caps.reason==='TURN_SERVER_DEPENDENCIES_UNAVAILABLE'?'실리태번 실행 폴더와 서버 의존성을 확인해 주세요.':
+                `화면 확장 ${HUB_VERSION} · 서버 플러그인 ${caps.pluginVersion||'버전 확인 불가'}. 씬로그 서버 플러그인을 최신 버전으로 업데이트하고 실리태번을 재시작해 주세요.`;
+        }catch{available=false;unavailableReason='씬로그 서버 플러그인의 활성화·업데이트와 서버 연결을 확인해 주세요.';}
+        return available;
+    }
+    async function verify(){
+        try{
+            const result=await post('check',{});
+            const versionMatch=result.pluginVersion===HUB_VERSION;
+            const ready=result.available===true&&result.protocol===1&&result.engine==='node'&&result.compactSnapshot===2&&versionMatch&&
+                result.checks?.runtime===true&&result.checks?.storage===true;
+            available=ready;
+            lastCheck={...result,available:ready,extensionVersion:HUB_VERSION,
+                ...(!versionMatch?{reason:'TURN_PLUGIN_VERSION_MISMATCH'}:{})};
+            if(ready&&!inputBound){
+                try{await init();if(!available)lastCheck={...lastCheck,available:false,reason:'TURN_INPUT_BINDING_FAILED'};}
+                catch{lastCheck={...lastCheck,available:false,reason:'TURN_INPUT_BINDING_FAILED'};}
+            }
+        }catch(error){
+            let caps;try{caps=await post('capabilities',{});}catch{}
+            lastCheck={available:false,extensionVersion:HUB_VERSION,pluginVersion:caps?.pluginVersion,
+                checkedAt:new Date().toISOString(),reason:error.httpStatus===404?'TURN_CHECK_NOT_SUPPORTED':'TURN_CHECK_FAILED',
+                checks:{server:Boolean(error.httpStatus),runtime:false,storage:false}};
+        }
+        return lastCheck;
+    }
     function sourceChanged(name,index) {
         if(!available||!enabled()||frontend?.is_send_press||!Number.isInteger(Number(index)))return;
         const key=JSON.stringify(room(context()));
@@ -177,12 +233,12 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         mutationTimer=setTimeout(run,900);
     }
     async function diagnostics(){
-        if(!available||!context().chatId)return null;
+        if(!available||!context().chatId)return lastCheck?{health:lastCheck}:null;
         const state=await post('status',room(context()));
         return state?{engine:'node',phase:state.phase,saved:state.saved,error:state.error,
-            report:(state.report||[]).filter(report=>['failure','diagnostics'].includes(report.kind))}:null;
+            report:(state.report||[]).filter(report=>['failure','diagnostics'].includes(report.kind)),...(lastCheck?{health:lastCheck}:{})}:lastCheck?{health:lastCheck}:null;
     }
-    return {init,check,handles,handoff,diagnostics,sourceChanged,action:(name,args)=>submit(context(),'action',{name,args}),get enabled(){return available&&enabled();},
+    return {init,check,verify,handles,handoff,diagnostics,sourceChanged,action:(name,args)=>submit(context(),'action',{name,args}),get enabled(){return available&&enabled();},
         observeStart(_type,options={},dry=false){if(dry)return;input=document.getElementById('send_textarea')?.value||'';
             const {signal,...rest}=options;generationOptions=rest;}};
 }

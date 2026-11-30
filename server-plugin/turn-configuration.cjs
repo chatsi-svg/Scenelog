@@ -47,7 +47,7 @@ async function loadPresets(dirs, names, extensionSettings, settings) {
     return {presets, presetNames};
 }
 
-async function resolveTurnConfiguration(req, root, location, snapshot) {
+async function resolveTurnConfiguration(req, root, location, snapshot, {requestFactory=createServerRequest}={}) {
     const dirs = req.user.directories;
     const saved = await readJson(dirs.root, 'settings.json');
     const extensionSettings = Object.fromEntries(extensionKeys
@@ -60,7 +60,7 @@ async function resolveTurnConfiguration(req, root, location, snapshot) {
     if (!avatars.length || avatars.some(avatar => !validName(avatar) || !avatar.endsWith('.png')))
         throw error('TURN_CARD_UNAVAILABLE');
 
-    const request = createServerRequest(req, {
+    const request = requestFactory(req, {
         owner: root, signal: AbortSignal.timeout(20000), current: () => true,
     });
     const characters = [];

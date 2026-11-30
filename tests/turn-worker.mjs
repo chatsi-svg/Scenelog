@@ -10,8 +10,9 @@ test('a detached turn is collected after its client leaves; same-room retries do
     const root = await mkdtemp(path.join(tmpdir(),'scenelog-turn-'));
     t.after(() => rm(root,{recursive:true,force:true}));
     const steps = [];
-    let finish, current = 'v1';
+    let finish, current = 'v1',reports=[];
     const host = {
+        report:()=>reports,
         sourceIsCurrent: async ({source}) => current === source,
         prepare: async () => {steps.push('prepare');return 'prompt';},
         generate: async () => {steps.push('generate');return new Promise(resolve=>{finish=resolve;});},
@@ -27,6 +28,8 @@ test('a detached turn is collected after its client leaves; same-room retries do
     const input = {room:'room',source:'v1',jobId:'job1'};
     assert.equal((await submit(root,input)).phase,'accepted');
     await wait(()=>finish);
+    reports=[{kind:'toast',sequence:1,message:'Currently generating'}];
+    assert.equal((await status(root,'room')).report[0].message,'Currently generating','live reports are visible while the model phase is still waiting');
     assert.equal((await submit(root,input)).phase,'generating');
     await assert.rejects(submit(root,{...input,jobId:'job2'}),{code:'TURN_ROOM_CHANGED'});
     finish('reply');

@@ -10,6 +10,7 @@ import {backupSource, backupFilename} from '../../storage/backup-label.js';
 import {openBackupCharacters} from '../backup-characters.js';
 import {openBackupRestore} from '../backup-restore.js';
 import {bindEmbeddingMaintenance} from '../embedding-maintenance.js';
+import {bindServerCheck} from '../server-check.js';
 import {wholeDiagnosticReport} from '../../debug/whole-report.js';
 import {vaultDiagnosticReport} from '../../integration/vault-diagnostics.js';
 import {bindRetrievalSettings} from '../retrieval-settings.js';
@@ -38,6 +39,7 @@ function bindForm() {
     deps.document.getElementById('sr-world-advanced')?.addEventListener('toggle',updateWorldCopy);
     bindRetrievalSettings(deps);
     bindEmbeddingMaintenance(deps);
+    bindServerCheck(deps);
     bindCharacterTransfer(deps,{characterForm: deps.characterForm,invalidatePreparedJudgment: deps.invalidatePreparedJudgment,downloadJson: deps.downloadJson,ensureLoreLoaded: deps.ensureLoreLoaded,captureCharacterError: deps.captureCharacterError,showVersionEditor: deps.showVersionEditor,showVersionPreview: deps.showVersionPreview});
     const importCurrentSheet=async()=>{
         const kind=deps.characterEditorKind, context=deps.getContext();
