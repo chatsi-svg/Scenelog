@@ -96,10 +96,10 @@ function createTurnWorker(host) {
                         const {promise, reject}=Promise.withResolvers();
                         const stop=()=>reject(signal.reason);
                         signal?.addEventListener('abort',stop,{once:true});
-                        try{await Promise.race([previous.host.sceneSettled||previous.task,promise]);}
+                        try{await Promise.race([input.sourceEvents?.length?previous.task:previous.host.sceneSettled||previous.task,promise]);}
                         finally{signal?.removeEventListener('abort',stop);}
                     }
-                    await host.rebaseAfterCollection?.(following?previous.task:null);
+                    await host.rebaseAfterCollection?.(following?previous.task:null,following?previous.host:null);
                     await guard();
                     await phase('preparing');
                     const prompt = await host.prepare(input);

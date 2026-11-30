@@ -1,4 +1,4 @@
-import {sha256Fallback} from '../shared/security.js';
+import {sha256Fallback,sha256Hex} from '../shared/security.js';
 import {captureServerSnapshot} from './server-snapshot.js';
 import {bindServerInput} from './server-input.js';
 import {HUB_VERSION} from '../version.js';
@@ -11,8 +11,9 @@ export const turnSource = chat => sha256Fallback(JSON.stringify(project(chat)));
 export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},judgeBusy=()=>{},refreshJudgment=async()=>{},syncSettings=()=>{},reportError=()=>{},executionState=()=>({}),accepted=()=>{}}) {
     let available = false, active = '', timer, busy = false, watching;
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
-    let mutationTimer,mutationRoom='',mutations=[];
-    let macroSeed,savedSettingsStamp;
+    let mutationTimer;
+    const roomMutations=new Map();
+    let macroSeed,savedSettingsStamp,savedChatStamp,providerSettings=()=>[];
     const preview=createTurnPreview(typeof document==='undefined'?null:document);
     let finishAction;
     let inputBound=false,initializing,lastCheck,unavailableReason='서버 플러그인 연결을 확인하지 못했어요.',fallbackNoticeBound=false;
@@ -21,7 +22,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         const ctx=context();
         const extensions=ctx.extensionSettings;
         return sha256Fallback(JSON.stringify([
-            ctx.powerUserSettings,ctx.chatCompletionSettings,ctx.textCompletionSettings,
+            ctx.powerUserSettings,ctx.chatCompletionSettings,ctx.textCompletionSettings,...providerSettings(),
             ctx.accountStorage.getState(),extensions.sceneReader,extensions.hundredlog,extensions.memorybean,
             extensions['knowledge-vault'],extensions.variables,extensions.note,extensions.cfg,
             extensions.regex,extensions.disabledExtensions,extensions.connectionManager,
@@ -54,38 +55,69 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         const token = JSON.stringify(target);
         const observer=Symbol();
         active=observer;
-        let displayedRevision=0,displayError='',after;
+        let displayedRevision=0,displayError='',after,pendingView,latest;
         const current=()=>active===observer&&JSON.stringify(room(context()))===token;
-        async function syncChat(state,final=false){
-            if(!final){
-                const source=turnSource(context().chat);
-                const view=await post('view',{...target,jobId:state.jobId});
-                if(!current())return;
-                if(turnSource(context().chat)!==source)throw new Error('TURN_LOCAL_CHAT_CHANGED');
-                preview.clear();
-                await applyServerChatView(context(),frontend,view);
-                return view.chatRevision;
-            }
-            if(Number(state.chatRevision)>displayedRevision)displayedRevision=await syncChat(state);
-            if(current())await refresh(state);
+        async function syncChat(state){
+            const chat=context().chat;
+            const prefixLength=Math.max(0,chat.length-1);
+            // Verify every field, including swipe data and attachments, before keeping the local prefix.
+            const prefix=JSON.stringify(chat.slice(0,prefixLength));
+            const tail=JSON.stringify(chat.slice(prefixLength));
+            const prefixHash=prefixLength?await sha256Hex(prefix):undefined;
+            if(!current())return;
+            const view=await post('view',{...target,jobId:state.jobId,prefixLength,prefixHash});
+            if(!current())return;
+            const local=context().chat;
+            if(JSON.stringify(local.slice(prefixLength))!==tail || JSON.stringify(local.slice(0,prefixLength))!==prefix)
+                throw new Error('TURN_LOCAL_CHAT_CHANGED');
+            if(view.startIndex && view.startIndex!==prefixLength)throw new Error('TURN_CHAT_VIEW_INVALID');
+            preview.clear();
+            const messages=view.startIndex ? [...local.slice(0,view.startIndex),...view.messages] : view.messages;
+            const stamp=sha256Hex(JSON.stringify([target,view.metadata,messages]));
+            await applyServerChatView(context(),frontend,view);
+            if(current())savedChatStamp=stamp;
+            displayedRevision=view.chatRevision;
+        }
+        function syncLatest(){
+            if(!pendingView)pendingView=(async()=>{
+                while(current() && Number(latest.chatRevision)>displayedRevision)await syncChat(latest);
+            })().finally(()=>{pendingView=undefined;});
+            return pendingView;
+        }
+        function allowFollowing(){
+            if(!current() || !watching)return;
+            watching.collecting=latest.phase==='collecting' && latest.saved && latest.kind!=='action' &&
+                displayedRevision>=Number(latest.chatRevision);
+            if(!watching.judging)lock(!watching.collecting);
+        }
+        function displayFailure(error){
+            if(!current() || displayError===error.message)return;
+            displayError=error.message;reportError(error);
+            notice('서버 진행 표시를 갱신하지 못했어요. 서버 작업은 계속 실행 중이에요.');
         }
         const poll = async () => {
             if (!current()) return;
             let state;
-            try{state=await post('status',{...target,jobId:jobId||watching?.jobId,after});}
+            try{state=await post('status',{...target,jobId:jobId||watching?.jobId,after,
+                warmTimezone:restoring && !jobId && enabled()?Intl.DateTimeFormat().resolvedOptions().timeZone:undefined});}
             catch{if(current())timer=setTimeout(poll,1500);return;}
             if(!current())return;
             try {
                 if (!state || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
+                latest=state;
                 syncSettings(state);
                 const judging=state.actionName==='scene.judge';
-                const nextProgress=JSON.stringify([state.jobId,state.phase,state.report?.at(-1)]);
+                const nextProgress=JSON.stringify([state.jobId,state.phase,state.report?.at(-1)?.sequence]);
                 if(progressKey!==nextProgress){progress({...state,restoring,silent:restoring&&terminal.has(state.phase)});progressKey=nextProgress;}
                 if (terminal.has(state.phase)) {
                     // Reopening a completed room already restored its saved chat.
                     if(!restoring){
                         if(judging){if(state.saved)await refreshJudgment();}
-                        else if (state.saved || state.inputSaved || state.phase === 'completed') await syncChat(state,true);
+                        else if (state.saved || state.inputSaved || state.phase === 'completed'){
+                            await syncLatest();
+                            if(!current())return;
+                            await refresh(state);
+                        }
                         if(!current())return;
                         if(state.phase!=='completed')notice('서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
                     }
@@ -95,24 +127,23 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                     return;
                 }
                 showStop(target,state.jobId,judging);
-                if(!judging&&Number(state.chatRevision)>displayedRevision){
-                    const revision=await syncChat(state);
-                    if(!current())return;
-                    displayedRevision=revision;
+                allowFollowing();
+                if(!judging && Number(state.chatRevision)>displayedRevision){
+                    // Observe progress while ST redraws the chat. Only one view fetch owns the DOM.
+                    if(!pendingView)void syncLatest().then(()=>{
+                        if(!current() || terminal.has(latest.phase))return;
+                        allowFollowing();
+                        if(latest.preview)preview.show(latest.preview);
+                    }).catch(displayFailure);
                 }
-                watching.collecting=state.phase==='collecting'&&state.saved&&state.kind!=='action';
-                if(!judging)lock(!watching.collecting);
                 after=state.revision;
-                if(state.preview)preview.show(state.preview);
+                if(state.preview && !pendingView)preview.show(state.preview);
                 restoring=false;
                 displayError='';
             } catch(error) {
                 // A UI exception is not a lost server connection. Keep observing
                 // the server and retry the unrendered update, with one diagnostic.
-                if(displayError!==error.message){
-                    displayError=error.message;reportError(error);
-                    notice('서버 진행 표시를 갱신하지 못했어요. 서버 작업은 계속 실행 중이에요.');
-                }
+                displayFailure(error);
             }
             if (current()) timer=setTimeout(poll,Number.isInteger(after)&&!displayError?0:1500);
         };
@@ -142,16 +173,20 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         try{
         const ctx=context();
         if(ctx.eventTypes.GROUP_WRAPPER_FINISHED)ctx.eventSource.on(ctx.eventTypes.GROUP_WRAPPER_FINISHED,()=>{groupDelegated=false;});
-        const restore=()=>{const target=room(context());
+        const restore=()=>{const target=room(context());savedChatStamp=undefined;progressKey='';
             if(watching)progress({silent:true});
             clearTimeout(timer);active='';showStop(null);lock(false);if(target.chat)void follow(target,null,true);};
         ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,restore);
         document.getElementById('sr-turn-stop')?.addEventListener('click',()=>{
             if(watching)void post('cancel',watching).catch(error=>notice(error.message));
         });
-        const native=await import('/script.js');
+        const [native,kobold,novel,horde,openai]=await Promise.all([
+            import('/script.js'),import('/scripts/kai-settings.js'),import('/scripts/nai-settings.js'),
+            import('/scripts/horde.js'),import('/scripts/openai.js'),
+        ]);
+        providerSettings=()=>[kobold.kai_settings,novel.nai_settings,horde.horde_settings,openai.proxies];
         frontend=native;
-        savedSettingsStamp=settingsStamp();
+        // Establish a confirmed baseline on the first save, including pending UI edits.
         if(ctx.eventTypes.SETTINGS_UPDATED)ctx.eventSource.on(ctx.eventTypes.SETTINGS_UPDATED,()=>{
             savedSettingsStamp=settingsStamp();
         });
@@ -204,21 +239,36 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         if(watching&&!following){if(action)throw new Error('현재 서버 작업이 끝난 뒤 실행해 주세요.');return {accepted:false};}
         if (busy) {if(action)throw new Error('서버 전송을 준비 중이에요.');return {accepted:false};}
         busy=true;
-        if(kind!=='action'){clearTimeout(mutationTimer);mutations=[];}
+
         const target=room(ctx), source=turnSource(ctx.chat);
+        const roomKey=JSON.stringify(target);
+        const sourceEvents=action?[]:[...(roomMutations.get(roomKey)||[])];
         // The saved user message (including its date and room) identifies a normal send across tabs.
         let jobId;
         try {
             await flush();
-            if(!following)await ctx.saveChat?.();
+            if(!following || sourceEvents.length){
+                const lastSaved=await savedChatStamp;
+                const local=lastSaved && await sha256Hex(JSON.stringify([target,ctx.chatMetadata,ctx.chat]));
+                if(!lastSaved || lastSaved!==local)await ctx.saveChat?.();
+            }
             if (frontend?.saveSettings && settingsStamp()!==savedSettingsStamp) await frontend.saveSettings();
             if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
-            const snapshot=await captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary});
+            const [snapshot,previous]=await Promise.all([
+                captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary}),
+                post('status',target),
+            ]);
+            if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
             snapshot.executionState=executionState();
-            jobId=sha256Fallback(JSON.stringify([target,source,kind,action||null,snapshot.input,snapshot.pendingAttachments,action?crypto.randomUUID():'']));
-            const previous=await post('status',target);
+            jobId=sha256Fallback(JSON.stringify([target,source,kind,sourceEvents,action||null,snapshot.input,snapshot.pendingAttachments,action?crypto.randomUUID():'']));
             if(previous?.source===source && ['failed','stale','cancelled','interrupted'].includes(previous.phase))jobId=sha256Fallback(jobId+previous.jobId);
-            const state=await post('submit',{...target,kind,action,source,jobId,snapshot,previousJobId:previous?.jobId ?? null});
+            const state=await post('submit',{...target,kind,action,sourceEvents,source,jobId,snapshot,previousJobId:previous?.jobId ?? null});
+            const delivered=action?.name==='scene.sourceMutation'?action.args.events:sourceEvents;
+            if(delivered.length){
+                const sent=new Set(delivered),pending=(roomMutations.get(roomKey)||[]).filter(event=>!sent.has(event));
+                if(pending.length)roomMutations.set(roomKey,pending);
+                else roomMutations.delete(roomKey);
+            }
             const judging=action?.name==='scene.judge';
             if(!judging)notice(action?'서버가 작업을 접수했어요.':'서버가 전송을 접수했어요.');
             showStop(target,state.jobId,judging);if(!judging)lock(true);accepted(kind);
@@ -273,12 +323,12 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         if(watching?.judging)void post('cancel',watching).catch(error=>notice(error.message));
         else if(frontend?.is_send_press)return;
         const key=JSON.stringify(room(context()));
-        if(mutationRoom!==key){mutations=[];mutationRoom=key;}
-        mutations.push({name,index:Number(index)});clearTimeout(mutationTimer);
+        if(!roomMutations.has(key))roomMutations.set(key,[]);
+        roomMutations.get(key).push({name,index:Number(index)});clearTimeout(mutationTimer);
         const run=async()=>{
             if(key!==JSON.stringify(room(context())))return;
             if(busy||watching){mutationTimer=setTimeout(run,900);return;}
-            const events=mutations.splice(0);
+            const events=[...(roomMutations.get(key)||[])];
             if(events.length)await submit(context(),'action',{name:'scene.sourceMutation',args:{events}}).catch(()=>{});
         };
         mutationTimer=setTimeout(run,900);

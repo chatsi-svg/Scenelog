@@ -29,8 +29,6 @@ export async function bindServerInput({context,enabled,submit,cancel,watching,lo
                 pendingExtra=temporary.extra;
             }
             lock(true);
-            // Flush the browser-owned settings boundary before native macro writes.
-            await native.saveSettings();
             const result=await submit(ctx,kind,undefined,{rawInput:kind==='normal',input:text,pendingAttachments:pendingExtra||{}});
             if(result?.accepted) {
                 if(textarea.value===text){textarea.value='';textarea.dispatchEvent(new Event('input',{bubbles:true}));}

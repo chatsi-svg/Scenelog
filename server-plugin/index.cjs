@@ -139,6 +139,7 @@ async function migrateChatIdentity(request, chatKey, legacyChatKey) {
     await scheduleCleanup(files.root,request.user.directories,{collections:changedCharacterCollections(legacyChatKey,previousCharacters,null)});
 }
 async function init(router) {
+    require('./room-storage.cjs').observe(router,safeRoot);
     require('./100log-store.cjs').registerBacklogStore(router,{safeRoot,storageHandler});
     require('./execution.cjs').register(router, safeRoot);
     require('./turn-routes.cjs').register(router,safeRoot);

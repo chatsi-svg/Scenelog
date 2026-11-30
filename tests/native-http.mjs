@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
+import {createHash} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {once} from 'node:events';
@@ -69,7 +70,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.4'});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.6'});
     const health=await post('turn/check');
     assert.equal(health.available,true);assert.deepEqual(health.checks,{server:true,runtime:true,storage:true});assert.equal(providerCalls,0);
     await post('storage/key',{key:'isolated-http-fixture'});
@@ -106,6 +107,11 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
             assert.equal(live.at(-1).mes,'HTTP accepted input');assert.equal(live.at(-1).is_user,true);
             const view=await post('turn/view',{...target,jobId});
             assert.equal(view.messages.at(-1).mes,'HTTP accepted input');assert.equal(view.metadata.integrity,'http-test');
+            const prefixHash=createHash('sha256').update(JSON.stringify(view.messages.slice(0,1))).digest('hex');
+            const delta=await post('turn/view',{...target,jobId,prefixLength:1,prefixHash});
+            assert.equal(delta.startIndex,1);assert.deepEqual(delta.messages,view.messages.slice(1));
+            const mismatch=await post('turn/view',{...target,jobId,prefixLength:1,prefixHash:'0'.repeat(64)});
+            assert.equal(mismatch.startIndex,0);assert.deepEqual(mismatch.messages,view.messages);
             liveInputChecked=true;releaseProvider();
         }
         if(['completed','failed','stale','cancelled'].includes(state.phase))break;

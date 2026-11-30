@@ -26,6 +26,7 @@ export function createEventSource() {
 export function createStorage(initial={}) {
     const values=new Map(Object.entries(initial));
     return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value)),
+        replace(entries){values.clear();for(const [key,value] of Object.entries(entries))values.set(key,value);},
         removeItem:key=>values.delete(key),getState:()=>Object.fromEntries(values)};
 }
 const tagged=(parts,...values)=>typeof parts==='string'?parts:parts.reduce((text,part,index)=>text+part+(values[index]??''),'');
@@ -138,16 +139,17 @@ export async function createSTRuntime({snapshot,context,request,report,serverRoo
         return implementations[name](...args);
     };
     const instances=[];
-    async function instantiate(spec) {
-        const module=await import(new URL('../vendor/sillytavern/'+spec.file,import.meta.url));
+    const first=['constants.js','utils.js','personas.js','system-messages.js','secret-types.js','openai.js'];
+    const ordered=[...first.map(file=>factories.find(spec=>spec.file===file)),...factories.filter(spec=>!first.includes(spec.file))];
+    // Loading the factory modules is independent. Binding them to ST must stay in upstream order.
+    const modules=await Promise.all(ordered.map(spec=>import(new URL('../vendor/sillytavern/'+spec.file,import.meta.url))));
+    for(const [index,spec] of ordered.entries()){
+        const module=modules[index];
         const instance=module[spec.factory](host);
         runtime[spec.file.replace('.js','')]=instance;
         instances.push(instance);
         for(const name of spec.roots){implementations[name]=instance[name];host[name]=instance[name];}
     }
-    const first=['constants.js','utils.js','personas.js','system-messages.js','secret-types.js','openai.js'];
-    for(const file of first)await instantiate(factories.find(spec=>spec.file===file));
-    for(const spec of factories)if(!first.includes(spec.file))await instantiate(spec);
     Object.assign(host,createMediaServices({snapshot,serverRoot,calculateThumbnailSize:host.calculateThumbnailSize}));
     configureSTHost(host);
     const macroSystem=await import('../vendor/sillytavern/macros/macro-system.js');

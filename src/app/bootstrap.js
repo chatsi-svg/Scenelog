@@ -1129,6 +1129,10 @@ export async function createServerRuntime(host) {
         get characterStore(){return runtime.characterStore;},
         get companionStorage(){return companionStorage;},
         get diagnostics(){return diagnosticSnapshot();},
+        async resume(state,refreshRoom){
+            if(refreshRoom && !await hydrateServerState())throw new Error('저장 상태를 다시 불러오지 못했어요.');
+            runtime.debugInjectionArmed=Boolean(state?.debugInjectionArmed);
+        },
         settleScene,
         async settle(){await settleScene();await settleBundledBacklog();await runtime.queueWrite.settle();},
     };

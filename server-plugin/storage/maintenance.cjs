@@ -34,7 +34,7 @@ async function execute(root){
     })().catch(error=>{
         s.result={...s.totals,status:error.name==='AbortError'?'waiting':'failed',code:error.name==='AbortError'?'FOREGROUND_ACTIVE':error.code||'STORAGE_MAINTENANCE_FAILED'};
         if(error.name!=='AbortError'){s.manual=false;s.continuing=false;}
-    }).finally(()=>{s.running=null;s.controller=null;s.last=Date.now();if(!s.active&&!s.stopped&&(s.manual||s.mode==='automatic'))schedule(root);});
+    }).finally(()=>{require('../room-storage.cjs').invalidate(root);s.running=null;s.controller=null;s.last=Date.now();if(!s.active&&!s.stopped&&(s.manual||s.mode==='automatic'))schedule(root);});
     await s.running;
 }
 async function run(root,task){

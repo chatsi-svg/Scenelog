@@ -5,6 +5,7 @@ import path from 'node:path';
 import {tmpdir} from 'node:os';
 import {EventEmitter} from 'node:events';
 import plugin from '../server-plugin/index.cjs';
+import roomStorage from '../server-plugin/room-storage.cjs';
 import nativeHost from '../server-plugin/native-host.cjs';
 import worker from '../server-plugin/turn-worker.cjs';
 import output from '../server-plugin/turn-output.cjs';
@@ -77,9 +78,9 @@ async function fixture(t) {
             world_info_max_recursion_steps:0},locale:'en-US',timezone:'UTC',
         promptConfiguration:{promptOrder:{strategy:'global',dummyId:100000}}};
     const file=path.join(root,'chat.jsonl');let previousJobId=null,sequence=0;
-    async function start(rows,{kind='normal',group='',action,predecessor}={}) {
+    async function start(rows,{kind='normal',group='',action,predecessor,sourceEvents}={}) {
         if(!predecessor)await fs.writeFile(file,encode(rows));
-        const input={kind,snapshot:structuredClone(snapshot),action,admission:await predecessor?.admission(),source:output.projection(rows.slice(1)),jobId:'fixture-'+(++sequence),room:'fixture',previousJobId};
+        const input={kind,sourceEvents,snapshot:structuredClone(snapshot),action,admission:await predecessor?.admission(),source:output.projection(rows.slice(1)),jobId:'fixture-'+(++sequence),room:'fixture',previousJobId};
         const req=Object.assign(new EventEmitter(),{user,headers:{},socket:{localAddress:'127.0.0.1',localPort:18738}});
         const host=nativeHost.createNativeHost(req,{root,location:{file,avatar:group?'':'Dana.png',group},input,serverRoot,following:Boolean(predecessor),
             send:(url,options)=>request(url,options),saveChat:(rows,file)=>fs.writeFile(file,encode(rows))});
@@ -135,11 +136,11 @@ test('a second raw input is accepted during collection, prepares its own scene a
     const successor=await f.start(rows,{predecessor:prior.host});
     try {
         for(let i=0;i<200;i++){
-            if(successor.host.report().some(r=>r.kind==='activity'))break;
+            if(successor.host.inputSaved())break;
             await new Promise(resolve=>setTimeout(resolve,20));
         }
         assert.ok(successor.host.report().some(r=>r.kind==='activity'),'scene preparations progress before the previous collector releases its store');
-        assert.equal(successor.host.inputSaved(),false);
+        assert.equal(successor.host.inputSaved(),true,'same-room input is saved while the previous task is still open');
     }finally{release.resolve();}
     const result=await successor.finish();
     assert.equal(result.state.phase,'completed',result.error?.stack||JSON.stringify(result.state));
@@ -221,6 +222,41 @@ test('100LOG shares the scene key, rewrites a conflict and collects through the 
     const facts=Object.values(saved.data.characterStores).flatMap(owner=>owner.facts);
     assert.ok(facts.some(fact=>fact.text==='Dana promises to visit the library on Friday.'),JSON.stringify(saved.data));
     assert.ok(f.calls.some(call=>call.path==='/api/backends/chat-completions/generate' && JSON.stringify(call.body.messages).includes('Dana owns a red notebook.')));
+});
+
+test('a real pending 100LOG model call retains its store when a second raw input arrives',options,async t=>{
+    const f=await fixture(t);
+    const seed=await (await f.start(initial())).finish();
+    const doc=await f.post('100log/store/read'),expected=doc.revision;
+    Object.assign(doc.data,{autoMemory:true,reviewEnabled:false,analysisInterval:1,autoCleanup:false});
+    doc.revision='collection-overlap';await f.post('100log/store/write',{expected,document:doc});
+    const entered=Promise.withResolvers(),release=Promise.withResolvers();
+    t.after(()=>release.resolve());
+    let collections=0;
+    f.setModel(async body=>{
+        const collecting=body.messages.some(message=>String(message.content).includes('NEW_MESSAGES'));
+        if(collecting && ++collections===1){entered.resolve();await release.promise;}
+        const fact={action:'add',kind:'commitment',progress:'planned',text:'Dana promises to visit the library on Friday.',
+            sourceId:3,evidence:'Dana promises to visit the library on Friday.',evidenceType:'explicit_statement',confidence:1,knowledge:{},reason:'Direct statement.'};
+        const content=collecting?JSON.stringify({operations:collections===1?[fact]:[]}):fact.text;
+        return {choices:[{message:{role:'assistant',content}}]};
+    });
+    f.snapshot.rawInput=true;f.snapshot.input='Visit the library.';
+    const first=await f.start(seed.rows);
+    await Promise.race([entered.promise,first.finish().then(()=>{throw Error('Collection never started');})]);
+    const rows=(await fs.readFile(first.file,'utf8')).trimEnd().split('\n').map(JSON.parse);
+    f.snapshot.input='What happens next?';
+    const second=await f.start(rows,{predecessor:first.host});
+    try{
+        for(let i=0;i<250&&!second.host.report().some(r=>r.kind==='activity');i++)await new Promise(resolve=>setTimeout(resolve,20));
+        assert.ok(second.host.report().some(r=>r.kind==='activity'),'next scene starts while the collector holds the model slot');
+    }finally{release.resolve();}
+    const result=await second.finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    assert.equal(result.rows.filter(row=>row.mes==='Dana promises to visit the library on Friday.').length,2);
+    const stored=await f.post('100log/store/read');
+    const facts=Object.values(stored.data.characterStores).flatMap(owner=>owner.facts);
+    assert.equal(facts.filter(fact=>fact.text==='Dana promises to visit the library on Friday.').length,1);
 });
 
 test('continuity keeps two results and the final request switches between scene, empty and backlog',options,async t=>{
@@ -523,6 +559,40 @@ test('an idle source edit reconciles both engines in a detached action without g
     assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,1);
 });
 
+test('an edit sent with the next raw input reaches the provider with current card and preset settings',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    const first=await (await f.start([{chat_metadata:{integrity:'fixture'}}])).finish();
+    assert.equal(first.state.phase,'completed');
+    first.rows.at(-1).mes='Edited reply about a violin.';
+    const card=f.snapshot.characters[0];
+    card.description=card.data.description='Keeper of the green violin.';
+    f.snapshot.chatCompletionSettings.openai_model='updated-model';
+    f.snapshot.input='Play the violin.';
+    const result=await (await f.start(first.rows,{sourceEvents:[{name:'MESSAGE_EDITED',index:1}]})).finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    assert.equal(result.rows.at(-3).mes,'Edited reply about a violin.');
+    const payload=f.calls.filter(c=>c.path==='/api/backends/chat-completions/generate').at(-1).body;
+    assert.equal(payload.model,'updated-model');
+    for(const text of ['Edited reply about a violin.','Keeper of the green violin.','Play the violin.'])assert.ok(JSON.stringify(payload.messages).includes(text),text);
+});
+
+test('editing just the active card or just the model preset refreshes an otherwise reusable room',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    let result=await (await f.start([{chat_metadata:{integrity:'fixture'}}])).finish();
+    assert.equal(result.state.phase,'completed');
+    const card=f.snapshot.characters[0];
+    card.description=card.data.description='A violin maker on the island.';
+    for(const input of ['Check the card.','Check the model.']){
+        f.snapshot.input=input;
+        if(input==='Check the model.')f.snapshot.chatCompletionSettings.openai_model='room-test-model';
+        result=await (await f.start(result.rows)).finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack);
+        const payload=f.calls.filter(c=>c.path==='/api/backends/chat-completions/generate').at(-1).body;
+        assert.ok(JSON.stringify(payload.messages).includes(card.description));
+        assert.equal(payload.model,f.snapshot.chatCompletionSettings.openai_model);
+    }
+});
+
 test('native main-output emotions are stripped from the reply and committed with the original person identity',options,async t=>{
     const f=await fixture(t);await storePerson(f);
     f.setJev(body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
@@ -560,4 +630,40 @@ for(const type of ['regenerate','swipe','continue'])test('legacy interceptor pre
     assert.equal(result.state.phase,'completed',JSON.stringify({error:result.error?.stack}));
     assert.equal(result.rows.at(-1).mes,type==='continue'?'Old answer. Dana waves hello.':'Dana waves hello.');
     if(type==='swipe')assert.deepEqual(result.rows.at(-1).swipes,['Old answer.','Dana waves hello.']);
+});
+
+test('later turns keep the same reply and avoid recounting unchanged history',options,async t=>{
+    const f=await fixture(t);
+    const rows=[{chat_metadata:{integrity:'fixture'}}];
+    for(let i=0;i<61;i++)rows.push({name:i%2?'Dana':'User',is_user:i%2===0,mes:'Library message '+i,send_date:String(i)});
+    const first=await (await f.start(rows)).finish();
+    assert.equal(first.state.phase,'completed',first.error?.stack);
+    const counts=calls=>calls.filter(call=>call.path==='/api/tokenizers/openai/count').length;
+    const firstCounts=counts(f.calls),boundary=f.calls.length;
+    const next=[...first.rows,{name:'User',is_user:true,mes:'Another question',send_date:'next'}];
+    const second=await (await f.start(next)).finish();
+    assert.equal(second.state.phase,'completed',second.error?.stack);
+    assert.equal(second.rows.at(-1).mes,first.rows.at(-1).mes);
+    assert.ok(firstCounts>=50);
+    assert.ok(counts(f.calls.slice(boundary))<firstCounts/2);
+});
+
+test('room storage reuse observes UI edits and ignores its own saves',()=>{
+    const store=roomStorage,child=new EventEmitter();
+    const room=store.track('account',child);
+    let middleware;store.observe({use:(_path,fn)=>{middleware=fn;}},req=>req.root);
+    function call(path,token,root='account'){
+        const res=new EventEmitter();middleware({path,root,method:'POST',get:()=>token},res,()=>{});return res;
+    }
+    assert.equal(store.needsRefresh(room),true);
+    call('/bootstrap');
+    assert.equal(store.needsRefresh(room),false);
+    call('/settings',room.token).emit('finish');
+    call('/settings',undefined,'other').emit('finish');
+    assert.equal(store.needsRefresh(room),false);
+    const write=call('/settings');
+    assert.equal(store.needsRefresh(room),true);
+    write.emit('finish');assert.equal(store.needsRefresh(room),true);
+    assert.equal(store.needsRefresh(room),false);
+    child.emit('exit');
 });

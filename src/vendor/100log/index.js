@@ -2825,13 +2825,14 @@ export async function main(getSceneConnectionSettings) {
 }
 
 
-export async function settleServerTurn() {
+export async function settleServerTurn(signal) {
     while (busy || extracting || normalGenerating || memoryRun || memoryTimer !== null || sourceMutationTimer !== null || sourceMutationRuns.size || translating) {
+        if(signal?.aborted)return;
         if(sourceMutationRuns.size) await Promise.all([...sourceMutationRuns]);
         else if(memoryRun) await memoryRun;
         else await new Promise(resolve=>setTimeout(resolve,120));
     }
-    await flushPendingStorage();
+    if(!signal?.aborted)await flushPendingStorage();
 }
 
 export async function flushPendingStorage() {

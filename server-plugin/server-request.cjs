@@ -1,8 +1,12 @@
 const http = require('node:http');
 const https = require('node:https');
+const {createHash}=require('node:crypto');
 const {createModelRequestQueue, isModelRequest} = require('./model-requests.cjs');
 
 const models = createModelRequestQueue();
+// The browser tokenizer remembers message counts across turns. Keep only the
+// hash and integer for this deterministic local endpoint when a worker exits.
+const tokenCounts=new Map();
 const MAX_RESPONSE_BYTES = 100_000_000;
 const googleTranslate = url => url.protocol === 'https:' && url.hostname === 'translate.googleapis.com'
     && url.pathname === '/translate_a/single';
@@ -99,10 +103,26 @@ function createServerRequest(request, {owner, signal, current, send = localReque
         if (session.cookie) headers.set('Cookie',session.cookie);
         if (session.authorization) headers.set('Authorization',session.authorization);
         if (session.csrf) headers.set('X-CSRF-Token',session.csrf);
+        const countKey=url.pathname==='/api/tokenizers/openai/count' && options.method==='POST' && typeof options.body==='string'
+            ? createHash('sha256').update(JSON.stringify([owner,url.href,options.body])).digest('hex') : null;
+        if(countKey && tokenCounts.has(countKey)){
+            const count=tokenCounts.get(countKey);
+            tokenCounts.delete(countKey);
+            tokenCounts.set(countKey,count);
+            return Response.json({token_count:count});
+        }
         const action = async () => {
             guard();
             const response = await send(url, {...options,headers,streamEvents:Boolean(consumeEvents)}, operationSignal);
             guard();
+            if(countKey && response.ok){
+                const result=await response.clone().json().catch(()=>null);
+                guard();
+                if(Number.isSafeInteger(result?.token_count) && result.token_count>=0){
+                    tokenCounts.set(countKey,result.token_count);
+                    if(tokenCounts.size>8192)tokenCounts.delete(tokenCounts.keys().next().value);
+                }
+            }
             if(consumeEvents && response.ok && /^text\/event-stream\b/i.test(response.headers.get('content-type')||'')){
                 await consumeEvents(response);
                 return null;

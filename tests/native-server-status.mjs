@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {sha256Fallback} from '../src/shared/security.js';
+import {sha256Fallback,sha256Hex} from '../src/shared/security.js';
 import {HUB_VERSION} from '../src/version.js';
 import {applyServerChatView,createTurnPreview} from '../src/adapters/server-chat.js';
 import {createServerProgress} from '../src/ui/server-progress.js';
@@ -9,31 +9,35 @@ import {createServerProgress} from '../src/ui/server-progress.js';
 const source=(await readFile(new URL('../src/adapters/server-turn.js',import.meta.url),'utf8'))
     .replace(/^import .*\r?\n/gm,'').replace('export const turnSource','const turnSource')
     .replace('export function createServerTurns','function createServerTurns')
-    .replace("import('/script.js')",'Promise.resolve(hostFrontend)');
-const load=new Function('sha256Fallback','captureServerSnapshot','bindServerInput','fetch','document','hostFrontend','HUB_VERSION','applyServerChatView','createTurnPreview','setTimeout','clearTimeout',source+'\nreturn createServerTurns;');
-function fixture({caps={available:false,protocol:1,engine:'node',reason:'TURN_NODE_22_REQUIRED'},networkError=false,bindingError=false,health,bindingWait,progress=()=>{}}={}) {
+    .replace("import('/script.js')",'Promise.resolve(hostFrontend)')
+    .replace(/import\('\/scripts\/[^']+'\)/g,'Promise.resolve({})');
+const load=new Function('sha256Hex','sha256Fallback','captureServerSnapshot','bindServerInput','fetch','document','hostFrontend','HUB_VERSION','applyServerChatView','createTurnPreview','setTimeout','clearTimeout',source+'\nreturn createServerTurns;');
+function fixture({caps={available:false,protocol:1,engine:'node',reason:'TURN_NODE_22_REQUIRED'},networkError=false,bindingError=false,health,bindingWait,viewWait,progress=()=>{}}={}) {
     const listeners={},notices=[],requests=[],indicator={},stop={addEventListener(){}},events={},timers=new Map(),errors=[];
     let state=null,acceptedState,reloads=0,timerSequence=0;
     const document={getElementById:id=>id==='sr-turn-execution-status'?indicator:id==='sr-turn-stop'?stop:null,
         addEventListener(name,callback){(listeners[name]??=[]).push(callback);},querySelector:()=>null};
-    const context={chatId:'room',characterId:0,characters:[{avatar:'Dana.png'}],chat:[],chatMetadata:{},extensionSettings:{},accountStorage:{getState:()=>({})},
-        shouldSendOnEnter:()=>true,eventTypes:{CHAT_CHANGED:'chat'},eventSource:{on(name,fn){(events[name]??=[]).push(fn);},makeLast(){},async emit(name){for(const fn of events[name]||[])await fn();}},getRequestHeaders:()=>({}),
+    let settingsSaves=0,chatSaves=0,rawSubmit;
+    const context={saveChat:async()=>{chatSaves++;},chatId:'room',characterId:0,characters:[{avatar:'Dana.png'}],chat:[],chatMetadata:{},extensionSettings:{},accountStorage:{getState:()=>({})},
+        shouldSendOnEnter:()=>true,eventTypes:{CHAT_CHANGED:'chat',SETTINGS_UPDATED:'settings'},eventSource:{on(name,fn){(events[name]??=[]).push(fn);},makeLast(){},async emit(name){for(const fn of events[name]||[])await fn();}},getRequestHeaders:()=>({}),
         async reloadCurrentChat(){reloads++;await context.eventSource.emit('chat');}};
     let bound=0;
     const drawn=[],locks=[],judgeStates=[];let judgments=0;
-    const frontend={updateChatMetadata(value){context.chatMetadata=value;},redisplayChat(){drawn.push(context.chat.map(m=>m.mes));},setSendButtonState(value){locks.push(value);},activateSendButtons(){},deactivateSendButtons(){}};
+    const frontend={saveSettings:async()=>{settingsSaves++;await context.eventSource.emit('settings');},updateChatMetadata(value){context.chatMetadata=value;},redisplayChat(){drawn.push(context.chat.map(m=>m.mes));},setSendButtonState(value){locks.push(value);},activateSendButtons(){},deactivateSendButtons(){}};
     const fetch=async(url,options)=>{requests.push({url,options});if(networkError)throw Error('Offline');
         if(url.endsWith('/submit'))state=acceptedState;
+        if(url.endsWith('/view'))await viewWait;
         if(url.endsWith('/view'))return Response.json({jobId:state.jobId,chatRevision:state.chatRevision,metadata:{},messages:[{is_user:true,mes:'Saved input'},...(state.saved?[{is_user:false,mes:'Saved reply'}]:[])]});
         return Response.json(url.endsWith('capabilities')?caps:url.endsWith('/check')?health:state);};
-    const bind=async()=>{bound++;await bindingWait;if(bindingError)throw Error('Host module unavailable');};
-    const create=load(sha256Fallback,async()=>({}),bind,fetch,document,frontend,HUB_VERSION,applyServerChatView,createTurnPreview,
+    const bind=async hooks=>{rawSubmit=hooks.submit;bound++;await bindingWait;if(bindingError)throw Error('Host module unavailable');};
+    const create=load(sha256Hex,sha256Fallback,async()=>({}),bind,fetch,document,frontend,HUB_VERSION,applyServerChatView,createTurnPreview,
         fn=>{const id=++timerSequence;timers.set(id,fn);return id;},id=>timers.delete(id));
     const turns=create({context:()=>context,enabled:()=>true,notice:text=>notices.push(text),progress,judgeBusy:value=>judgeStates.push(value),refreshJudgment:async()=>{judgments++;},reportError:error=>errors.push(error)});
     const send=(selectorMatch='#send_but')=>{const event={target:{closest:selector=>selector.includes(selectorMatch)?{id:selectorMatch.slice(1)}:null},stopped:false,preventDefault(){},stopImmediatePropagation(){this.stopped=true;}};for(const callback of listeners.click||[])callback(event);return event;};
-    return {turns,context,indicator,notices,requests,send,errors,drawn,locks,judgeStates,get judgments(){return judgments;},
+    return {turns,context,indicator,notices,requests,send,sendRaw:()=>rawSubmit(context,'normal',undefined,{rawInput:true}),
+        get settingsSaves(){return settingsSaves;},get chatSaves(){return chatSaves;},errors,drawn,locks,judgeStates,get judgments(){return judgments;},
         set state(value){state=value;},set acceptedState(value){acceptedState=value;},get reloads(){return reloads;},get pending(){return timers.size;},
-        async poll(){const scheduled=[...timers.values()];timers.clear();for(const fn of scheduled)await fn();},get bound(){return bound;}};
+        async poll(){const scheduled=[...timers.values()];timers.clear();for(const fn of scheduled)await fn();await new Promise(resolve=>setImmediate(resolve));},get bound(){return bound;}};
 }
 test('an unavailable native server explains its requirement on the first send instead of remaining silent',async()=>{
     const f=fixture();await f.turns.init();assert.equal(f.turns.enabled,false);assert.equal(f.bound,0);
@@ -137,4 +141,45 @@ test('a progress renderer error is diagnosed and retried without losing the acce
     assert.equal(f.errors.length,1);assert.equal(f.pending,1);
     await f.poll();assert.equal(attempts,2);assert.equal(f.pending,1);
     f.state={jobId:'retry-progress',phase:'cancelled'};await f.poll();assert.equal(f.pending,0);
+});
+
+test('judgment notices advance while the input chat view is still downloading',async()=>{
+    const gate=Promise.withResolvers(),seen=[];
+    const f=fixture({caps:{available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:HUB_VERSION},
+        viewWait:gate.promise,progress:state=>seen.push(state.report?.at(-1)?.text)});
+    await f.turns.init();await new Promise(resolve=>setImmediate(resolve));
+    f.context.chat.push({is_user:true,mes:'Hello'});
+    f.acceptedState={jobId:'delay',phase:'preparing',chatRevision:1,report:[{sequence:1,text:'시작'}]};
+    await f.turns.handoff('normal',()=>{});await new Promise(resolve=>setImmediate(resolve));
+    try{
+        f.state={jobId:'delay',phase:'preparing',chatRevision:1,report:[{sequence:2,text:'판독 완료'}]};
+        await f.poll();
+        assert.ok(seen.includes('판독 완료'));assert.equal(f.drawn.length,0);
+        assert.equal(f.requests.filter(r=>r.url.endsWith('/view')).length,1);
+    }finally{gate.resolve();}
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.drawn.length,1);
+});
+
+test('repeated sends reuse confirmed saves and flush any changed settings or chat metadata',async()=>{
+    const f=fixture({caps:{available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:HUB_VERSION}});
+    await f.turns.init();await new Promise(resolve=>setImmediate(resolve));
+    async function send(jobId){
+        f.acceptedState={jobId,phase:'completed',kind:'normal',saved:true,chatRevision:2};
+        const priorLocks=f.locks.length;
+        assert.equal((await f.sendRaw()).accepted,true,JSON.stringify(f.notices));
+        for(let attempt=0;attempt<100;attempt++){
+            if(f.locks.length>priorLocks && f.locks.at(-1)===false)return;
+            await new Promise(resolve=>setTimeout(resolve,1));
+        }
+        assert.fail('Terminal view did not finish: '+JSON.stringify(f.notices));
+    }
+    await send('first');
+    assert.equal(f.settingsSaves,1);assert.equal(f.chatSaves,1);
+    await send('second');
+    assert.equal(f.settingsSaves,1);assert.equal(f.chatSaves,1);
+    f.context.extensionSettings.variables={global:{counter:2}};
+    f.context.chatMetadata.note='unsaved';
+    await send('third');
+    assert.equal(f.settingsSaves,2);assert.equal(f.chatSaves,2);
 });

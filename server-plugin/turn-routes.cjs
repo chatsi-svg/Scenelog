@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const {createHash}=require('node:crypto');
 const {status,createTurnWorker} = require('./turn-worker.cjs');
-const {createNativeHost}=require('./native-host.cjs');
+const {createNativeHost,prepareNextChild}=require('./native-host.cjs');
 const {serverDirectory,capabilities}=require('./native-config.cjs');
 const {resolveTurnConfiguration}=require('./turn-configuration.cjs');
 const active=new Map();
@@ -36,13 +37,25 @@ function register(router,safeRoot) {
     }
     api('capabilities', req => ({...capabilities(),user:req.user.profile.handle}));
     api('check', (_req,root) => require('./native-health.cjs').checkNativeServer(root));
-    api('status', (req,root) => status(root,locate(req,req.body).room,req.body));
+    api('status', (req,root) => {
+        const {room}=locate(req,req.body);
+        const tz=req.body.warmTimezone;
+        if(typeof tz==='string' && tz.length<=120 && /^[A-Za-z_+\-/0-9]+$/.test(tz) && capabilities().available)
+            prepareNextChild(serverDirectory(),tz);
+        return status(root,room,req.body);
+    });
     api('view',async(req,root)=>{
         const location=locate(req,req.body),state=await status(root,location.room);
         if(!state||state.jobId!==req.body.jobId)throw fail('TURN_ROOM_CHANGED');
         const contents=await fs.promises.readFile(location.file,'utf8');
         const [header,...messages]=contents.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
-        return {jobId:state.jobId,chatRevision:state.chatRevision,metadata:header.chat_metadata||{},messages};
+        const {prefixLength,prefixHash}=req.body;
+        let startIndex=0;
+        if(Number.isSafeInteger(prefixLength) && prefixLength>0 && prefixLength<=messages.length && /^[a-f0-9]{64}$/.test(prefixHash)){
+            const hash=createHash('sha256').update(JSON.stringify(messages.slice(0,prefixLength))).digest('hex');
+            if(hash===prefixHash)startIndex=prefixLength;
+        }
+        return {jobId:state.jobId,chatRevision:state.chatRevision,metadata:header.chat_metadata||{},startIndex,messages:messages.slice(startIndex)};
     });
     api('cancel', (req,root) => {
         const location=locate(req,req.body),key=JSON.stringify([root,location.room]);
@@ -54,6 +67,8 @@ function register(router,safeRoot) {
         const input={...req.body},location=locate(req,input);
         delete input.admission;delete input.following;
         if(!['normal','regenerate','swipe','continue','action'].includes(input.kind))throw fail('TURN_INVALID_KIND',400);
+        if(input.sourceEvents!==undefined && (!Array.isArray(input.sourceEvents)||input.sourceEvents.some(e=>
+            !e||!['MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED'].includes(e.name)||!Number.isSafeInteger(e.index)||e.index<0)))throw fail('TURN_INVALID_ACTION',400);
         if(input.kind==='action' && !['scene.judge','scene.emotion','scene.sourceMutation','scene.embeddings','scene.compileCharacter','scene.saveWorld','backlog.sync','backlog.translate'].includes(input.action?.name))throw fail('TURN_INVALID_ACTION',400);
         if(!input.snapshot || ![1,2].includes(input.snapshot.protocol))throw fail('TURN_CONFIG_REQUIRED',400);
         const {mediaData,...configuration}=input.snapshot;

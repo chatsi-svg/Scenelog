@@ -51,3 +51,20 @@ test('a queued request checks the current source again before it calls the model
     assert.equal(calls,1);
     assert.ok(finished.every(result=>result.status==='rejected' && result.reason.code==='TURN_SOURCE_CHANGED'));
 });
+
+test('local message counts survive a turn and stay scoped to the user, tokenizer and exact message',async()=>{
+    const req={socket:{localPort:18000},headers:{}};
+    let calls=0,current=true;
+    const send=async()=>Response.json({token_count:++calls});
+    const count=async(owner,model,body)=>{
+        const api=createServerRequest(req,{owner,send,current:()=>current});
+        return (await (await api('/api/tokenizers/openai/count?model='+model,{method:'POST',body})).json()).token_count;
+    };
+    assert.equal(await count('A','model','[]'),1);
+    assert.equal(await count('A','model','[]'),1);
+    assert.equal(await count('A','other','[]'),2);
+    assert.equal(await count('A','model','[{}]'),3);
+    assert.equal(await count('B','model','[]'),4);
+    current=false;
+    await assert.rejects(count('A','model','[]'),{code:'TURN_SOURCE_CHANGED'});
+});

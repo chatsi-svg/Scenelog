@@ -11,6 +11,7 @@ function commitUserSettings(directories,changes,{serverRoot=process.cwd()}={}) {
     const root=fs.realpathSync(directories.root),file=path.join(root,'settings.json');
     if(fs.realpathSync(file)!==file)throw failure('TURN_SETTINGS_PATH_INVALID');
     const original=fs.readFileSync(file,'utf8'),settings=JSON.parse(original);
+    let changed=false;
     for(const group of changes) {
         let target;
         if(group.kind==='variables') {
@@ -20,10 +21,12 @@ function commitUserSettings(directories,changes,{serverRoot=process.cwd()}={}) {
         for(const entry of group.entries) {
             if(entry.remove?!Object.hasOwn(target,entry.key):Object.hasOwn(target,entry.key)&&equal(target[entry.key],entry.value))continue;
             if(Object.hasOwn(target,entry.key)!==entry.beforeExists||!equal(target[entry.key],entry.before))throw failure('TURN_SETTINGS_CHANGED');
+            changed=true;
             if(entry.remove)delete target[entry.key];
             else Object.defineProperty(target,entry.key,{value:entry.value,writable:true,enumerable:true,configurable:true});
         }
     }
+    if(!changed)return changes;
     if(fs.readFileSync(file,'utf8')!==original)throw failure('TURN_SETTINGS_CHANGED');
     const require=createRequire(path.join(serverRoot,'package.json'));
     require('write-file-atomic').sync(file,JSON.stringify(settings,null,4),'utf8');

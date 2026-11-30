@@ -44,11 +44,12 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
         SillyTavern:st.host.SillyTavern,fetch:dynamicRequest,localStorage:st.host.localStorage,jQuery:st.host.jQuery});
     const backlog=await import('../runtime/vendor/100log/index.js');
     const app=await import('../runtime/app/bootstrap.js');
+    const backlogHost={context,admission:input.admission,
+        waitForStore:input.following?()=>checkpoint(null,null,{kind:"backlog-ready"}):null,request:dynamicRequest,executeStage:execution.executeStage};
     const scene=await app.createServerRuntime({context,report,executeStage:execution.executeStage,openai:st.runtime.openai,worldInfo:st.runtime['world-info'],backlog,
-        executionState:snapshot.executionState,deferRestore:input.action?.name==='scene.sourceMutation',
+        executionState:snapshot.executionState,deferRestore:input.action?.name==='scene.sourceMutation'||Boolean(input.sourceEvents?.length),
         prepareIntegrations:async()=>{if(snapshot.vaultEnabled){const vault=await import('../vendor/knowledge-vault/index.js');await vault.initializeNativeVault();}},
-        backlogHost:{context,admission:input.admission,
-            waitForStore:input.following?()=>checkpoint(null,null,{kind:'backlog-ready'}):null,request:dynamicRequest,executeStage:execution.executeStage}});
+        backlogHost});
     const emit=(name,...args)=>context.eventSource.emit(context.eventTypes[name],...args);
     if(snapshot.preparedKind&&!['normal','regenerate','swipe','continue'].includes(snapshot.preparedKind))throw new Error('Invalid prepared generation type');
     let kind=snapshot.preparedKind||input.kind||'normal';
@@ -323,14 +324,14 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
             context.chat.at(-1).extra={...context.chat.at(-1).extra,sceneLogTurnId:input.jobId};
             await checkpoint(capture(),userSettingsChanges(),{kind:'output',generationKind:kind,nextKind});
             await emit('GENERATION_ENDED',context.chat.length);
-            await scene.settle();
+            await scene.settleScene();
             kind=nextKind;await prepare();return review(await generate());
         }
         if(members && ++memberIndex<members.length) {
             context.chat.at(-1).extra={...context.chat.at(-1).extra,sceneLogTurnId:input.jobId};
             await checkpoint(capture(),userSettingsChanges(),{kind:'output',generationKind:kind,nextKind:'normal'});
             await emit('GENERATION_ENDED',context.chat.length-1);
-            await scene.settle();
+            await scene.settleScene();
             kind='normal';setMember(members[memberIndex]);
             await prepare();
             return review(await generate());
@@ -347,8 +348,14 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
             if(members)await emit('GROUP_WRAPPER_FINISHED',{selected_group:context.groupId,type:input.kind});
         }
         await scene.settleScene();
-        report({kind:'scene-settled'});
-        await backlog.settleServerTurn();await st.settle();
+        const owner=new AbortController();
+        collecting=owner;
+        await checkpoint(capture(),userSettingsChanges(),{kind:'scene-settled'});
+        await backlog.settleServerTurn(owner.signal);
+        if(owner.signal.aborted)return null;
+        await st.settle();
+        if(owner.signal.aborted)return null;
+        collecting=null;
         report({kind:'diagnostics',...diagnostics()});
         return capture();
     }
@@ -389,5 +396,32 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
             return text;
         }finally{kind=previous.kind;prepared=previous.prepared;st.host.oai_settings.openai_max_tokens=previous.maxTokens;}
     };
-    return {prepare,generate,review,collect,capture,diagnostics,userSettingsChanges,generationKind:()=>kind,executeAction,context,scene,backlog,st};
+    let collecting;
+    async function resume(next){
+        collecting?.abort();
+        input=next.input;
+        rows=next.rows;
+        for(const key of ['input','pendingAttachments','generationOptions','extensionPrompts','executionState','firstDisplayedMessage'])snapshot[key]=input.snapshot[key];
+        for(const key of Object.keys(context.extensionPrompts))delete context.extensionPrompts[key];
+        Object.assign(context.extensionPrompts,structuredClone(snapshot.extensionPrompts||{}));
+        const sceneSettingsChanged=JSON.stringify(snapshot.extensionSettings.sceneReader)!==JSON.stringify(input.snapshot.extensionSettings.sceneReader);
+        if(sceneSettingsChanged){
+            snapshot.extensionSettings.sceneReader=input.snapshot.extensionSettings.sceneReader;
+            context.extensionSettings.sceneReader=structuredClone(snapshot.extensionSettings.sceneReader);
+        }
+        snapshot.accountStorage=input.snapshot.accountStorage||{};
+        context.accountStorage.replace(snapshot.accountStorage);
+        if(context.extensionSettings.variables)context.extensionSettings.variables=structuredClone(input.snapshot.extensionSettings.variables||{});
+        for(const [index,card] of context.characters.entries()){
+            for(const key of ['chat_size','date_last_chat']){
+                if(Object.hasOwn(input.snapshot.characters[index],key))card[key]=input.snapshot.characters[index][key];
+                else delete card[key];
+            }
+        }
+        backlogHost.admission=input.admission;
+        kind='normal';prepared=undefined;members=null;memberIndex=0;outputPrefix=rows.length-1;inputSent=false;
+        st.host.groupGenerationId=Date.now();
+        await scene.resume(snapshot.executionState,next.refreshRoom||sceneSettingsChanged);
+    }
+    return {resume,prepare,generate,review,collect,capture,diagnostics,userSettingsChanges,generationKind:()=>kind,executeAction,context,scene,backlog,st};
 }

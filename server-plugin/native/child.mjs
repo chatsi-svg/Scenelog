@@ -1,11 +1,24 @@
 import {createApplication} from './application.mjs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
+import {readFile} from 'node:fs/promises';
 
 let app,draft,sequence=0;
 const pending=new Map(), streams=new Map();
 const failure=data=>Object.assign(new Error(data?.message||'Native operation failed'),{code:data?.code});
 process.on('disconnect',()=>process.exit(0));
+if(process.argv.includes('--preload')){
+    const root=process.cwd();
+    const requireST=createRequire(path.join(root,'package.json'));
+    for(const name of ['moment','seedrandom','droll','handlebars','lodash','image-size'])requireST(name);
+    const factories=JSON.parse(await readFile(new URL('../vendor/sillytavern/factories.json',import.meta.url),'utf8'));
+    await Promise.all([
+        ...factories.map(spec=>import(new URL('../vendor/sillytavern/'+spec.file,import.meta.url))),
+        import('../runtime/scene/execution.js'),import('../runtime/storage/repository.js'),
+        import('../runtime/ui/controller.js'),import('../runtime/ui/results.js'),import('../runtime/lifecycle/startup.js'),
+        import('../runtime/vendor/100log/index.js'),
+    ]);
+}
 async function request(input,options={}) {
     options.signal?.throwIfAborted();
     const id=++sequence;
@@ -59,7 +72,9 @@ process.on('message',async message=>{
             value={ready:true};
         } else if(method==='admission')value=app?.backlog.turnAdmission();
         else if(method==='prepare') {
-            app=await createApplication({...args,request,checkpoint,report:report=>process.send?.({type:'report',report})});
+            if(app)await app.resume(args);
+            else app=await createApplication({...args,request,checkpoint,report:report=>process.send?.({type:'report',report})});
+            if(args.input.sourceEvents?.length)await app.executeAction({name:'scene.sourceMutation',args:{events:args.input.sourceEvents}});
             value=args.input.kind==='action'?{ready:true}:await app.prepare();
         } else if(method==='generate'){draft=await app.generate();value={ready:true};}
         else if(method==='action')value=await app.executeAction(args);

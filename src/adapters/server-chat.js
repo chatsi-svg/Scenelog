@@ -3,15 +3,17 @@
 export async function applyServerChatView(ctx,frontend,view) {
     if(!Array.isArray(view?.messages)||!view.metadata||typeof view.metadata!=='object')throw new Error('TURN_CHAT_VIEW_INVALID');
     const messages=view.messages;
-    let first=0;
-    while(first<ctx.chat.length&&first<messages.length&&JSON.stringify(ctx.chat[first])===JSON.stringify(messages[first]))first++;
-    const changed=first!==ctx.chat.length||first!==messages.length;
+    const start=view.startIndex??0;
+    if(!Number.isInteger(start)||start<0||start>ctx.chat.length)throw new Error('TURN_CHAT_VIEW_INVALID');
+    let first=start;
+    while(first<ctx.chat.length&&first-start<messages.length&&JSON.stringify(ctx.chat[first])===JSON.stringify(messages[first-start]))first++;
+    const changed=first!==ctx.chat.length||first-start!==messages.length;
     frontend.updateChatMetadata(view.metadata,true);
     if(!changed)return;
     const previous=ctx.chat.splice(first);
-    for(let index=first;index<messages.length;index++)ctx.chat.push(messages[index]);
+    for(let index=first-start;index<messages.length;index++)ctx.chat.push(messages[index]);
     try {
-        await frontend.redisplayChat({startIndex:Math.max(0,Math.min(first,messages.length-1)),fade:false});
+        await frontend.redisplayChat({startIndex:Math.max(0,Math.min(first,ctx.chat.length-1)),fade:false});
     } catch(error) {
         ctx.chat.splice(first);
         for(const message of previous)ctx.chat.push(message);
