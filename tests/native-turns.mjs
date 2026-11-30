@@ -32,7 +32,7 @@ async function fixture(t) {
     let model=async()=>({choices:[{message:{role:'assistant',content:'Dana waves hello.'}}]});
     let tokenCount=()=>1;
     let jev=body=>({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>{
-        const choice=key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary'].find(value=>value in (q.criteria||{}))||Object.keys(q.criteria||{})[0];
+        const choice=key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary','no_conflict'].find(value=>value in (q.criteria||{}))||Object.keys(q.criteria||{})[0];
         return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];
     }))});
     async function request(input,options={}) {
@@ -77,11 +77,11 @@ async function fixture(t) {
             world_info_max_recursion_steps:0},locale:'en-US',timezone:'UTC',
         promptConfiguration:{promptOrder:{strategy:'global',dummyId:100000}}};
     const file=path.join(root,'chat.jsonl');let previousJobId=null,sequence=0;
-    async function start(rows,{kind='normal',group='',action}={}) {
-        await fs.writeFile(file,encode(rows));
-        const input={kind,snapshot,action,source:output.projection(rows.slice(1)),jobId:'fixture-'+(++sequence),room:'fixture',previousJobId};
+    async function start(rows,{kind='normal',group='',action,predecessor}={}) {
+        if(!predecessor)await fs.writeFile(file,encode(rows));
+        const input={kind,snapshot:structuredClone(snapshot),action,admission:await predecessor?.admission(),source:output.projection(rows.slice(1)),jobId:'fixture-'+(++sequence),room:'fixture',previousJobId};
         const req=Object.assign(new EventEmitter(),{user,headers:{},socket:{localAddress:'127.0.0.1',localPort:18738}});
-        const host=nativeHost.createNativeHost(req,{root,location:{file,avatar:group?'':'Dana.png',group},input,serverRoot,
+        const host=nativeHost.createNativeHost(req,{root,location:{file,avatar:group?'':'Dana.png',group},input,serverRoot,following:Boolean(predecessor),
             send:(url,options)=>request(url,options),saveChat:(rows,file)=>fs.writeFile(file,encode(rows))});
         hosts.push(host);const w=worker.createTurnWorker(host);await w.submit(root,input);previousJobId=input.jobId;
         async function finish() {
@@ -120,6 +120,30 @@ test('live normal sends expose the saved input and original assembly activity be
     const visible=(await fs.readFile(job.file,'utf8')).trimEnd().split('\n').map(JSON.parse);
     assert.equal(visible.at(-1).mes,'Dana waves hello.','saved answer is readable before post-processing completes');
     releaseCollection();assert.equal((await job.finish()).state.phase,'completed');
+});
+
+test('a second raw input is accepted during collection, prepares its own scene and keeps both turns',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    const entered=Promise.withResolvers(),release=Promise.withResolvers();
+    const prior=await f.start([{chat_metadata:{integrity:'fixture'}}]);
+    const collect=prior.host.collect;
+    prior.host.collect=async(...args)=>{await collect(...args);entered.resolve();await release.promise;};
+    t.after(()=>release.resolve());
+    await entered.promise;
+    const rows=(await fs.readFile(prior.file,'utf8')).trimEnd().split('\n').map(JSON.parse);
+    f.snapshot.input='Read a second page.';
+    const successor=await f.start(rows,{predecessor:prior.host});
+    try {
+        for(let i=0;i<200;i++){
+            if(successor.host.report().some(r=>r.kind==='activity'))break;
+            await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        assert.ok(successor.host.report().some(r=>r.kind==='activity'),'scene preparations progress before the previous collector releases its store');
+        assert.equal(successor.host.inputSaved(),false);
+    }finally{release.resolve();}
+    const result=await successor.finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack||JSON.stringify(result.state));
+    assert.deepEqual(result.rows.slice(1).map(r=>r.mes),['Hello Dana.','Dana waves hello.','Read a second page.','Dana waves hello.']);
 });
 
 for(const kind of ['normal','regenerate','swipe','continue'])test('detached native '+kind+' preserves source and saves the original lifecycle result',options,async t=>{
@@ -199,6 +223,39 @@ test('100LOG shares the scene key, rewrites a conflict and collects through the 
     assert.ok(f.calls.some(call=>call.path==='/api/backends/chat-completions/generate' && JSON.stringify(call.body.messages).includes('Dana owns a red notebook.')));
 });
 
+test('continuity keeps two results and the final request switches between scene, empty and backlog',options,async t=>{
+    const f=await fixture(t),prompts=[];
+    f.snapshot.extensionSettings.connectionManager={profiles:[{id:'reader',api:'openai',model:'summary',name:'Reader'}]};
+    await f.post('storage/settings',{settings:{global:{enabled:true,continuityEnabled:false,reasonerProfileId:'reader'}}});
+    let turn=0;
+    f.setModel(async body=>{
+        const summary=body.model==='summary';
+        if(!summary)prompts.push(body.messages.map(m=>m.content).join('\n'));
+        const content=summary?JSON.stringify({current_situation:'Scene marker '+turn,remaining_effects:''}):'Dana opens the next book.';
+        return {choices:[{message:{role:'assistant',content}}]};
+    });
+    let rows=initial();
+    for(turn=1;turn<=4;turn++){
+        if(turn>1)rows=[...rows,{name:'User',is_user:true,mes:'Read page '+turn,send_date:'input-'+turn}];
+        if(turn>=3){
+            const doc=await f.post('100log/store/read'),expected=doc.revision;
+            doc.data.autoMemory=true;doc.data.reviewEnabled=false;doc.data.analysisInterval=99;doc.revision='test-memory-'+turn;
+            if(turn===4)Object.values(doc.data.characterStores)[0].facts.push({id:'route',text:'The librarian wears amber glasses.',active:true,kind:'fact',origin:'manual',knowledge:{}});
+            await f.post('100log/store/write',{expected,document:doc});
+        }
+        f.snapshot.input=rows.at(-1).mes;
+        const result=await (await f.start(rows)).finish();
+        assert.equal(result.state.phase,'completed',result.error?.stack);rows=result.rows;
+    }
+    assert.match(prompts[1],/Scene marker 1/);
+    assert.doesNotMatch(prompts[2],/Scene marker|SCENELOG_CONTINUITY_SLOT/);
+    assert.doesNotMatch(prompts[3],/Scene marker|SCENELOG_CONTINUITY_SLOT/);
+    assert.equal(prompts[3].split('The librarian wears amber glasses.').length,2);
+    const saved=await f.post('storage/bootstrap',{chatKey:'character-avatar:Dana.png|chat:room',storageProtocol:2});
+    assert.equal(saved.chat.continuity.context.current_situation,'Scene marker 4');
+    assert.equal(saved.chat.continuity.previousContext.current_situation,'Scene marker 3');
+});
+
 test('native streaming uses the upstream SSE parser and retains reasoning',options,async t=>{
     const f=await fixture(t);f.snapshot.chatCompletionSettings.stream_openai=true;f.snapshot.chatCompletionSettings.show_thoughts=true;
     f.snapshot.chatCompletionSettings.chat_completion_source='deepseek';f.snapshot.chatCompletionSettings.deepseek_model='deepseek-chat';
@@ -211,6 +268,49 @@ test('native streaming uses the upstream SSE parser and retains reasoning',optio
     assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
     assert.equal(result.rows.at(-1).mes,'Dana waves hello.');
     assert.equal(result.rows.at(-1).extra.reasoning,'A careful thought.');
+});
+
+test('a live SSE chunk is visible before the provider finishes and is never written as a draft',options,async t=>{
+    const f=await fixture(t);f.snapshot.chatCompletionSettings.stream_openai=true;
+    let stream;
+    const encode=text=>new TextEncoder().encode(text);
+    f.setModel(async()=>new Response(new ReadableStream({start(controller){
+        stream=controller;
+        controller.enqueue(encode('data: '+JSON.stringify({choices:[{index:0,delta:{content:'First word'}}]})+'\n\n'));
+    }}),{headers:{'content-type':'text/event-stream'}}));
+    const job=await f.start(initial());
+    try{
+        for(let i=0;i<150&&!job.host.preview();i++)await new Promise(resolve=>setTimeout(resolve,30));
+        assert.equal(job.host.preview()?.text,'First word');
+        assert.deepEqual((await fs.readFile(job.file,'utf8')).split('\n').map(JSON.parse),initial());
+    }finally{if(stream){stream.enqueue(encode('data: [DONE]\n\n'));stream.close();}}
+    const result=await job.finish();
+    assert.equal(result.rows.at(-1).mes,'First word');assert.equal(job.host.preview(),undefined);
+});
+
+test('a pending 100LOG review keeps streaming text off the screen and disk until approval',options,async t=>{
+    const f=await fixture(t),first=await (await f.start(initial())).finish();
+    const memory=await f.post('100log/store/read'),expected=memory.revision;
+    Object.values(memory.data.characterStores)[0].facts.push({id:'fact',text:'Dana uses a red notebook.',kind:'state',active:true,origin:'manual',knowledge:{}});
+    Object.assign(memory.data,{autoMemory:true,reviewEnabled:true,analysisInterval:99});
+    memory.revision='masked-stream';await f.post('100log/store/write',{expected,document:memory});
+    f.snapshot.chatCompletionSettings.stream_openai=true;
+    f.snapshot.input='Show the notebook.';
+    const rows=[...first.rows,{name:'User',is_user:true,mes:f.snapshot.input,send_date:'next'}];
+    const started=Promise.withResolvers(),end=new TextEncoder();
+    f.setModel(async body=>body.stream!==true?{choices:[{message:{role:'assistant',content:'Dana uses a red notebook.'}}]}:new Response(new ReadableStream({start(controller){
+        controller.enqueue(end.encode('data: '+JSON.stringify({choices:[{index:0,delta:{content:'Dana uses a red notebook.'}}]})+'\n\n'));
+        started.resolve(controller);
+    }}),{headers:{'content-type':'text/event-stream'}}));
+    const job=await f.start(rows),stream=await started.promise;
+    try {
+        await new Promise(resolve=>setTimeout(resolve,160));
+        assert.equal(job.host.preview(),undefined);
+        assert.deepEqual((await fs.readFile(job.file,'utf8')).split('\n').map(JSON.parse),rows);
+    }finally{stream.enqueue(end.encode('data: [DONE]\n\n'));stream.close();}
+    const result=await job.finish();
+    assert.equal(result.state.phase,'completed',result.error?.stack);
+    assert.equal(result.rows.at(-1).mes,'Dana uses a red notebook.');
 });
 
 test('original connection profiles finish continuity and Vault auditing before the detached job completes',options,async t=>{
@@ -271,6 +371,8 @@ test('manual judgment is accepted as a detached server action without adding a r
     const result=await (await f.start(rows,{kind:'action',action:{name:'scene.judge',args:{force:true,pendingUserText:''}}})).finish();
     assert.equal(result.state.phase,'completed',JSON.stringify({state:result.state,error:result.error?.stack}));
     assert.deepEqual(result.rows.slice(1),rows.slice(1));
+    assert.equal(result.state.actionName,'scene.judge');
+    assert.ok(!f.calls.some(call=>call.path.includes('/execute/scene-')));
     assert.equal(f.calls.filter(call=>call.path==='/api/backends/chat-completions/generate').length,0);
 });
 

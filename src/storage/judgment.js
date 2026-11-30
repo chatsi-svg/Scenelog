@@ -4,12 +4,14 @@ import {opportunityFailureMessage} from '../ui/opportunity-copy.js';
 export function createJudgmentCommit(deps) {
 async function commitJudgment(run,frame) {
 run.assert();
+        deps.updateActivity('주입문 조립 완료 · 판독 결과를 저장하고 있습니다…');
         if (deps.storageVersion >= 2) await deps.queueWrite('session:'+run.identity, () => {run.assert(); return deps.storagePost('transaction',{chatKey:run.identity,chat:structuredClone(frame.rec),history:run.history.slice(-deps.STATE_HISTORY_LIMIT)});});
         else { await deps.persistChat(run.identity,frame.rec); await deps.saveStateHistory(run.history,run.identity); }
         run.assert();
         frame.rec=deps.emotionStorage?.strip(frame.rec,run.identity)||frame.rec;
         deps.chatRecords.set(run.identity,frame.rec);
         deps.stateHistoryCache.set(run.identity,run.history.slice(-deps.STATE_HISTORY_LIMIT));
+        deps.updateActivity('저장 완료 · 주입문 적용과 저장값을 확인하고 있습니다…');
         (frame.receipt = await deps.applyStoredInjection({validate:frame.assertCurrentSnapshot}));
         frame.assertCurrentSnapshot();
         if(!frame.receipt?.applied || frame.receipt.inputKey!==frame.inputKey || frame.receipt.sourceKey!==frame.sourceKey)throw new deps.StaleRunError();

@@ -36,7 +36,7 @@ function register(router,safeRoot) {
     }
     api('capabilities', req => ({...capabilities(),user:req.user.profile.handle}));
     api('check', (_req,root) => require('./native-health.cjs').checkNativeServer(root));
-    api('status', (req,root) => status(root,locate(req,req.body).room));
+    api('status', (req,root) => status(root,locate(req,req.body).room,req.body));
     api('view',async(req,root)=>{
         const location=locate(req,req.body),state=await status(root,location.room);
         if(!state||state.jobId!==req.body.jobId)throw fail('TURN_ROOM_CHANGED');
@@ -52,6 +52,7 @@ function register(router,safeRoot) {
     });
     api('submit', async (req,root) => {
         const input={...req.body},location=locate(req,input);
+        delete input.admission;delete input.following;
         if(!['normal','regenerate','swipe','continue','action'].includes(input.kind))throw fail('TURN_INVALID_KIND',400);
         if(input.kind==='action' && !['scene.judge','scene.emotion','scene.sourceMutation','scene.embeddings','scene.compileCharacter','scene.saveWorld','backlog.sync','backlog.translate'].includes(input.action?.name))throw fail('TURN_INVALID_ACTION',400);
         if(!input.snapshot || ![1,2].includes(input.snapshot.protocol))throw fail('TURN_CONFIG_REQUIRED',400);
@@ -61,11 +62,13 @@ function register(router,safeRoot) {
         if(exceeded.length)throw Object.assign(fail('TURN_INPUT_TOO_LARGE',413),{sizes,exceeded});
         if(!['openai','textgenerationwebui','kobold','koboldhorde','novel'].includes(input.snapshot.context?.mainApi))throw fail('TURN_API_NOT_SUPPORTED',400);
         const key=JSON.stringify([root,location.room]),prior=active.get(key);
-        if(prior) {
-            if(prior.input.jobId!==input.jobId || prior.input.source!==input.source)throw fail('TURN_ROOM_CHANGED');
+        if(prior?.input.jobId===input.jobId){
+            if(prior.input.source!==input.source)throw fail('TURN_ROOM_CHANGED');
             if(!prior.host)throw fail('TURN_CONFIG_LOADING');
             return status(root,location.room);
         }
+        if(prior && !(input.kind==='normal' && input.snapshot.rawInput && prior.host?.outputSaved() && input.previousJobId===prior.input.jobId))
+            throw fail('TURN_ROOM_CHANGED');
         const caps=capabilities();if(!caps.available)throw fail(caps.reason,503);
         const reservation={input,host:null};
         active.set(key,reservation);
@@ -74,7 +77,8 @@ function register(router,safeRoot) {
                 try {input.snapshot=await resolveTurnConfiguration(req,root,location,input.snapshot);}
                 catch(error) {if(error.code?.startsWith('TURN_'))throw error;throw fail('TURN_CONFIG_READ_FAILED',422);}
             }
-            const host=createNativeHost(req,{root,location,input,serverRoot:serverDirectory()});
+            if(prior)input.admission=await prior.host.admission();
+            const host=createNativeHost(req,{root,location,input,serverRoot:serverDirectory(),following:Boolean(prior)});
             reservation.host=host;
             const close=host.close;
             host.close=async()=>{await close();if(active.get(key)===reservation)active.delete(key);};
@@ -85,6 +89,7 @@ function register(router,safeRoot) {
             }catch(error){await host.close();throw error;}
         } finally {
             if(!reservation.host && active.get(key)===reservation)active.delete(key);
+            if(prior && !active.has(key) && !prior.host.closed)active.set(key,prior);
         }
     });
 }

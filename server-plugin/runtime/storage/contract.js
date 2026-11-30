@@ -29,7 +29,7 @@ export const DEFAULTS = {
     characterMacroEnabled: false,
     characterBehaviorMode: 'glm',
     seasonalDateFormats: {},
-    continuityEnabled: false,
+    continuityEnabled: true,
     reasonerProfileId: '',
     jevConnection: 'typesafe',
     jevNanoModel: 'typesafe/jev-1.14',

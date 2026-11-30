@@ -15,7 +15,7 @@ export async function checkRecordProtection(page, store, requests, setReview) {
     store.settings.global.jevProvider='typesafe';
     setReview((key,q)=>/^character_\d+_record_/.test(key) ? (q.instructions.includes('Uses established habit') ? (Number(key.split('_').at(-1))<2?0.9:0.1) : 0.9) : 0.9);
     try {
-        await page.reload();await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);await page.locator('#sr-extension-open').click();
+        await page.reload();if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();await page.locator('#sr-extension-open').click();
         await page.evaluate(()=>{mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Rowan enter hallway.'});document.getElementById('send_textarea').value='';});
         await page.locator('[data-sr-tab="characters"]').click();
         const before=requests.filter(r=>r.url.endsWith('/systemone')).length;

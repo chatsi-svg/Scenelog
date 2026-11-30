@@ -10,22 +10,32 @@ function fileFor(root, room) {
     return path.join(root, 'storage-v2', 'turns', id(room) + '.json');
 }
 function publicState(state) {
-    return state && {jobId:state.jobId, kind:state.kind, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,chatRevision:state.chatRevision,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
+    return state && {jobId:state.jobId, kind:state.kind, actionName:state.actionName, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,chatRevision:state.chatRevision,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
 }
 
-async function status(root, room) {
+async function status(root, room, {after,jobId}={}) {
     const file = fileFor(root, room);
-    const state = await read(file);
+    let entry=running.get(file);
+    if(entry && entry.state.jobId===jobId && entry.revision===after && !terminal.has(entry.state.phase)){
+        await new Promise(resolve=>{
+            const done=()=>{clearTimeout(timer);entry.waiters.delete(done);resolve();};
+            const timer=setTimeout(done,15000);
+            entry.waiters.add(done);
+        });
+        entry=running.get(file);
+    }
+    const state = entry?.state || await read(file);
     if (state && !terminal.has(state.phase) && !running.has(file))
         return {...publicState(state), phase:'interrupted'};
-    const live=running.get(file)?.host;
-    return publicState(live?{...state,
+    const live=entry?.host;
+    if(!live)return publicState(state);
+    return {...publicState({...state,
         ...(live.report?{report:live.report()}:{}),
         ...(live.inputSaved?{inputSaved:live.inputSaved()}:{}),
         ...(live.outputSaved?{saved:live.outputSaved()}:{}),
         ...(live.chatRevision?{chatRevision:live.chatRevision()}:{}),
         ...(live.settingsChanges?{settingsChanges:live.settingsChanges()}:{}),
-    }:state);
+    }),revision:entry.revision,...(live.preview?.()?{preview:live.preview()}: {})};
 }
 
 // The host must perform an atomic source check inside saveReply and make both
@@ -42,14 +52,26 @@ function createTurnWorker(host) {
                 if (prior.source !== source) throw conflict('TURN_INPUT_CHANGED');
                 return status(root, room);
             }
-            if ((prior?.jobId ?? null) !== previousJobId || running.has(file))
+            const previous=running.get(file);
+            const following=previous?.state.phase==='collecting' && previous.host.outputSaved?.()
+                && input.kind==='normal' && input.snapshot?.rawInput;
+            if ((prior?.jobId ?? null) !== previousJobId || (previous && !following))
                 throw conflict('TURN_ROOM_CHANGED');
             // An interrupted process has no live owner. The matching previousJobId
             // is the explicit retry boundary; a live job remains protected above.
             if (!await host.sourceIsCurrent(input)) throw conflict('TURN_SOURCE_CHANGED');
-            const state = {jobId, kind:input.kind, source, phase:'accepted', saved:false};
-            const persist = () => atomic(root, file, JSON.stringify(state));
-            await persist();
+            const state = {jobId, kind:input.kind, actionName:input.action?.name, source, phase:'accepted', saved:false};
+            const persist = () => atomic(root,file,JSON.stringify(terminal.has(state.phase)?state:{
+                jobId,source,kind:state.kind,actionName:state.actionName,phase:state.phase,saved:state.saved,inputSaved:state.inputSaved,chatRevision:state.chatRevision,
+            }));
+            const entry={state:{...state},host,revision:0,waiters:new Set()};
+            const changed=()=>{entry.revision++;for(const wake of entry.waiters)wake();};
+            host.onChange=changed;
+            running.set(file,entry);
+            try{await persist();}catch(error){
+                if(previous)running.set(file,previous);else running.delete(file);
+                throw error;
+            }
             const accepted = publicState(state);
             const task = Promise.resolve().then(async () => {
                 async function phase(name) {
@@ -59,12 +81,26 @@ function createTurnWorker(host) {
                     if(host.outputSaved)state.saved=host.outputSaved();
                     if(host.chatRevision)state.chatRevision=host.chatRevision();
                     if(host.settingsChanges)state.settingsChanges=host.settingsChanges();
-                    await persist();
+                    await writer(root,()=>running.get(file)===entry?persist():undefined);
+                    if(!terminal.has(name)){entry.state={...state};changed();}
                 }
                 async function guard() {
                     if (!await host.sourceIsCurrent(input)) throw conflict('TURN_SOURCE_CHANGED');
                 }
                 try {
+                    if(following){
+                        // The previous collector still owns the room's write transaction.
+                        // The next input is already accepted and survives the client leaving.
+                        const signal=host.signal;
+                        signal?.throwIfAborted();
+                        const {promise, reject}=Promise.withResolvers();
+                        const stop=()=>reject(signal.reason);
+                        signal?.addEventListener('abort',stop,{once:true});
+                        try{await Promise.race([previous.host.sceneSettled||previous.task,promise]);}
+                        finally{signal?.removeEventListener('abort',stop);}
+                    }
+                    await host.rebaseAfterCollection?.(following?previous.task:null);
+                    await guard();
                     await phase('preparing');
                     const prompt = await host.prepare(input);
                     await guard();
@@ -89,9 +125,10 @@ function createTurnWorker(host) {
                     await phase(state.error === 'TURN_SOURCE_CHANGED' ? 'stale' : state.error==='TURN_CANCELLED'?'cancelled':'failed');
                 } finally {
                     await host.close?.();
+                    if(following)await previous.task;
                 }
-            }).finally(() => running.delete(file));
-            running.set(file, {task,host});
+            }).finally(() => {if(running.get(file)===entry)running.delete(file);changed();});
+            entry.task=task;
             // If storage itself fails, the last checkpoint stays interrupted.
             void task.catch(() => {});
             return accepted;

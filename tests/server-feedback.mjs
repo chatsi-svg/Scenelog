@@ -38,6 +38,32 @@ test('original server toasts retain their appearance options, run once and do no
     progress({...state,jobId:'two',phase:'completed',silent:true});assert.equal(calls.length,1);
     progress({...state,jobId:'two'});assert.equal(calls.length,1);
 });
+test('reopening an active room shows only its current activity and follows new reports',()=>{
+    const rendered=[],progress=createServerProgress({status(){},activity:text=>rendered.push(text),toast:()=>rendered.push('toast')});
+    const state={jobId:'return',phase:'collecting',report:[
+        {kind:'toast',sequence:1,message:'old'},{kind:'activity',owner:'scene',sequence:2,text:'판독',done:true},
+        {kind:'activity',owner:'backlog',sequence:3,text:'수집 시작'},{kind:'activity',owner:'backlog',sequence:4,text:'수집 중'},
+    ]};
+    progress({...state,restoring:true});assert.deepEqual(rendered,['수집 중']);
+    state.report.push({kind:'activity',owner:'backlog',sequence:5,text:'수집 완료',done:true});
+    progress({...state,phase:'completed'});assert.deepEqual(rendered,['수집 중','수집 완료']);
+});
+
+test('finished scene and backlog toasts use the original dismissal timer exactly once',()=>{
+    const activityToasts=new Map(),timers=new Map(),removed=[];
+    const ui=createActivity({activityToasts,window:{},noteDiagnostic(){},clearTimeout:id=>timers.delete(id),
+        setTimeout(fn,ms){const id=Symbol();timers.set(id,{fn,ms});return id;},
+        notifySceneReaderToast(_window,_level,message){return {remove:()=>removed.push(message)};},updateSceneReaderToast(){}});
+    const progress=createServerProgress({status(){},activity:ui.updateActivity,startActivity:ui.showActivity,toast(){}});
+    const report=['scene','backlog'].map((owner,i)=>({kind:'activity',owner,text:owner,sequence:i+1,reset:true}));
+    progress({jobId:'turn',phase:'preparing',report});
+    report.push({kind:'activity',owner:'scene',text:'판독 완료',sequence:3,done:true});
+    const done={jobId:'turn',phase:'completed',report};progress(done);progress(done);
+    assert.equal(activityToasts.size,2);assert.deepEqual([...timers.values()].map(t=>t.ms),[4000,4000]);
+    for(const {fn} of timers.values())fn();
+    progress(done);assert.equal(activityToasts.size,0);assert.deepEqual(removed,['scene','backlog']);
+});
+
 test('connection button is between the existing status and embedding buttons, outside shared settings',async()=>{
     const template=await readFile(new URL('../src/ui/dialog-template.js',import.meta.url),'utf8');
     const status=template.indexOf('id="sr-current-status"'),check=template.indexOf('id="sr-server-check"'),embedding=template.indexOf('id="sr-embedding-rebuild"');

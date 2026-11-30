@@ -28,6 +28,10 @@ function localRequest(url, options, signal) {
             // Only the authenticated server's fixed local origin uses this transport.
             rejectUnauthorized:false,
         }, response => {
+            if(options.streamEvents && /^text\/event-stream\b/i.test(response.headers['content-type']||'')){
+                resolve(new Response(require('node:stream').Readable.toWeb(response),{status:response.statusCode,headers:{'content-type':'text/event-stream'}}));
+                return;
+            }
             const chunks = [];
             let size = 0;
             response.on('data', chunk => {
@@ -68,7 +72,7 @@ function createServerRequest(request, {owner, signal, current, send = localReque
         authorization:request.headers.authorization,
         csrf:request.headers['x-csrf-token'],
     };
-    return async function sendRequest(input, options = {}) {
+    return async function sendRequest(input, options = {}, consumeEvents) {
         const url = new URL(String(input), origin);
         const operationSignal = options.signal && signal
             ? AbortSignal.any([signal,options.signal]) : options.signal || signal;
@@ -97,8 +101,12 @@ function createServerRequest(request, {owner, signal, current, send = localReque
         if (session.csrf) headers.set('X-CSRF-Token',session.csrf);
         const action = async () => {
             guard();
-            const response = await send(url, {...options,headers}, operationSignal);
+            const response = await send(url, {...options,headers,streamEvents:Boolean(consumeEvents)}, operationSignal);
             guard();
+            if(consumeEvents && response.ok && /^text\/event-stream\b/i.test(response.headers.get('content-type')||'')){
+                await consumeEvents(response);
+                return null;
+            }
             return response;
         };
         return isModelRequest(url.pathname)

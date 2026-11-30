@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import path from 'node:path';
 
 let app,draft,sequence=0;
-const pending=new Map();
+const pending=new Map(), streams=new Map();
 const failure=data=>Object.assign(new Error(data?.message||'Native operation failed'),{code:data?.code});
 process.on('disconnect',()=>process.exit(0));
 async function request(input,options={}) {
@@ -27,6 +27,23 @@ async function checkpoint(captured,settingsChanges,details={}) {
     try{return await promise;}finally{pending.delete(id);}
 }
 process.on('message',async message=>{
+    if(message.type==='stream-start'){
+        const entry=pending.get(message.id);if(!entry)return;
+        const body=new ReadableStream({
+            start(controller){streams.set(message.id,controller);},
+            cancel(){streams.delete(message.id);process.send?.({type:'request-cancel',id:message.id});},
+        });
+        entry.resolve({body,status:message.status,headers:message.headers});return;
+    }
+    const stream=streams.get(message.id);
+    if(stream){
+        if(message.type==='stream-chunk'){stream.enqueue(message.chunk);return;}
+        if(message.type==='stream-end'||message.error){
+            streams.delete(message.id);
+            if(message.error)stream.error(failure(message.error));else stream.close();
+            return;
+        }
+    }
     if(message.type==='response') {
         const entry=pending.get(message.id);if(!entry)return;
         message.error?entry.reject(failure(message.error)):entry.resolve(message.value);
@@ -40,7 +57,8 @@ process.on('message',async message=>{
             const requireST=createRequire(path.join(args.serverRoot,'package.json'));
             for(const dependency of ['moment','seedrandom','droll','handlebars','lodash','image-size','write-file-atomic'])requireST(dependency);
             value={ready:true};
-        } else if(method==='prepare') {
+        } else if(method==='admission')value=app?.backlog.turnAdmission();
+        else if(method==='prepare') {
             app=await createApplication({...args,request,checkpoint,report:report=>process.send?.({type:'report',report})});
             value=args.input.kind==='action'?{ready:true}:await app.prepare();
         } else if(method==='generate'){draft=await app.generate();value={ready:true};}

@@ -107,7 +107,7 @@ function bindForm() {
     });
     deps.document.getElementById('sr-run')?.addEventListener('click', () => {
         const pendingUserText = String(deps.document.getElementById('send_textarea')?.value || '').trim();
-        void deps.runJudge({ force: true, pendingUserText }).catch(() => {});
+        void deps.runJudge({ force: true, trigger: 'manual', pendingUserText }).catch(() => {});
     });
     deps.document.getElementById('sr-development-style')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('developmentStyle', event.target.value)));
     deps.document.getElementById('sr-world-direction')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('worldDirection', event.target.value)));
@@ -206,12 +206,6 @@ function bindForm() {
     deps.document.getElementById('sr-recent-turns')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('recentTurns', Math.max(1, Math.min(5, Number(event.target.value) || 3)))));
     deps.document.getElementById('sr-confidence')?.addEventListener('change', (event) => { deps.runUiTask(deps.saveGlobal('showConfidence', event.target.checked).then(deps.renderJudgment)); });
     bindJevSettings(deps);
-    deps.document.getElementById('sr-continuity-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
-        const enabled=event.target.checked;
-        await deps.saveGlobal('continuityEnabled', enabled);
-        if (enabled && !deps.settings.reasonerProfileId) notifySceneReaderToast(deps.window, 'warning', '연속성 추론에 사용할 연결 프로필을 선택하세요.', '씬판독기');
-        deps.renderAll();
-    })(), '연속성 추론 설정을 바꾸지 못했습니다.'));
     deps.document.getElementById('sr-reasoner-profile')?.addEventListener('change', (event) => deps.runUiTask(
         changeAnalysisProfile(deps, event.target.value), '확장 연결 프로필 설정 처리 중 오류가 발생했습니다.'));
     deps.document.getElementById('sr-reasoner-refresh')?.addEventListener('click', () => deps.runUiTask((async () => {

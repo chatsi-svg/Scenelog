@@ -2,7 +2,7 @@ import {createServerTurns} from '../adapters/server-turn.js';
 import {createServerProgress} from '../ui/server-progress.js';
 import {compileStoredCharacter} from '../character/compile-entry.js';
 import {saveWorldOnServer} from '../world/save.js';
-import {backlogTurnEnabled,registerBacklogRuntime,settleBundledBacklog,refreshBundledBacklog} from '../ui/bundled-backlog.js';
+import {backlogTurnEnabled,registerBacklogRuntime,settleBundledBacklog,flushBacklogStorage,refreshBundledBacklog} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -92,6 +92,13 @@ import {StaleRunError} from "../lifecycle/jobs.js";
 import {messageSnapshot, firstChangedMessage, attachSelectedOutput} from "../context/message-identity.js";
 
 let nativeHost = null;
+async function runSceneStage(stage,input,signal) {
+    if(!nativeHost?.executeStage)return runPluginStage(stage,input,getRequestHeaders(),signal);
+    signal?.throwIfAborted();
+    const result=await nativeHost.executeStage(stage,input);
+    signal?.throwIfAborted();
+    return result;
+}
 const runtime = createRuntimeState(() => stateChatKey());
 let analysis;
 let visibility;
@@ -394,17 +401,25 @@ const seasonalDate=createSeasonalDate({
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
 const applyServerSettings=createServerSettingsSync();
+async function refreshSceneResults(applyJudgment=false){
+    const key=stateChatKey();
+    if(!await hydrateServerState()){if(key===stateChatKey())throw new Error('판독 결과를 읽지 못했어요.');return;}
+    if(key!==stateChatKey())return;
+    if(applyJudgment && record()?.lastJudgment)await applyStoredInjection({exactSnapshot:true});
+    if(key===stateChatKey())renderAll();
+}
 const serverTurns=createServerTurns({context:getContext,enabled:()=>!nativeHost&&Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
     executionState:()=>({debugInjectionArmed:runtime.debugInjectionArmed}),
     accepted:kind=>{if(kind!=='action')runtime.debugInjectionArmed=false;},
+    judgeBusy:value=>setBusy(value),
+    refreshJudgment:()=>refreshSceneResults(true),
+    syncSettings:state=>applyServerSettings(getContext(),state),
     progress:createServerProgress({status:text=>updateStatus(text),activity:(text,options)=>updateActivity(text,options),startActivity:(text,options)=>showActivity(text,options),
+        clearActivity:owner=>{const item=runtime.activityToasts.get(owner);if(item){clearTimeout(item.timer);item.toast?.remove?.();runtime.activityToasts.delete(owner);}},
         toast:(level,message,title,options)=>notifySceneReaderToast(window,level,message,title,options)}),
     reportError:error=>noteDiagnostic('server_progress',{module:'src/adapters/server-turn.js',status:'failed',errorKind:error.code||error.name||'SERVER_PROGRESS_FAILED',message:String(error.message).slice(0,240)}),
-    flush:async()=>{await settleBundledBacklog();await runtime.queueWrite.settle();},
-    refresh:async state=>{
-        applyServerSettings(getContext(),state);
-        await refreshBundledBacklog();
-    },
+    flush:async()=>{await flushBacklogStorage();await runtime.queueWrite.settle();},
+    refresh:()=>Promise.all([refreshSceneResults(),refreshBundledBacklog()]),
     notice:text=>notifySceneReaderToast(window,'info',text,'씬로그')});
 const collectCurrentEmotionLocally=collectCurrentEmotion;
 collectCurrentEmotion=(...args)=>!nativeHost&&serverTurns.enabled?serverTurns.action('scene.emotion'):collectCurrentEmotionLocally(...args);
@@ -576,7 +591,7 @@ let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults,
     stableFingerprint,
     isStateCapturePending: requestId => runtime.pendingProfileStateRequests.has(requestId),
     isStateCaptureSaving: requestId => Boolean(runtime.pendingProfileStateRequests.get(requestId)?.saving),
-    readState: () => ({settings: runtime.settings, characterStore: runtime.characterStore, backupList: runtime.backupList, reasonerProfiles: runtime.reasonerProfiles, reasonerProfileError: runtime.reasonerProfileError, characterAnalysisSelection: runtime.characterAnalysisSelection, activeInjectionPayload: runtime.activeInjectionPayload}),
+    readState: () => ({settings: runtime.settings, backlogEnabled:backlogTurnEnabled(), characterStore: runtime.characterStore, backupList: runtime.backupList, reasonerProfiles: runtime.reasonerProfiles, reasonerProfileError: runtime.reasonerProfileError, characterAnalysisSelection: runtime.characterAnalysisSelection, activeInjectionPayload: runtime.activeInjectionPayload}),
     selectCharacter: value => {runtime.characterAnalysisSelection = value;},
 });
 
@@ -755,7 +770,7 @@ let {onCharacterMessageReceived, onUserMessageSent, rollbackChangedOutput, onAss
 });
 
 let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutput, registerSceneOpportunity, commitPriorVerification, runJudge, executeJudge} = createSceneExecution({
-    classifyAnswers: (input, signal) => runPluginStage('scene-decisions', input, getRequestHeaders(), signal),
+    classifyAnswers: (input, signal) => runSceneStage('scene-decisions',input,signal),
     get emotionStorage(){return emotionStorage;},
     seasonalDate,
     checkVisibility:()=>visibility?.check(),
@@ -786,11 +801,11 @@ let {judgmentFailureState, sourceRevisionKey, stagedRecord, sourceUserRpForOutpu
     get resolveLiveCharacterPlan() { return resolveLiveCharacterPlan; },
     get buildContinuityInjection() { return buildContinuityInjection; },
     async buildInjection({delivery,...input}, signal) {
-        const assembled = await runPluginStage('scene-injection', input, getRequestHeaders(), signal);
+        const assembled = await runSceneStage('scene-injection',input,signal);
         Object.assign(delivery, assembled.delivery);
         return assembled.payload;
     },
-    buildPausedInjection: (input, signal) => runPluginStage('scene-paused-injection', input, getRequestHeaders(), signal),
+    buildPausedInjection: (input, signal) => runSceneStage('scene-paused-injection',input,signal),
     get buildQuestions() { return buildQuestions; },
     get buildVerificationQuestions() { return buildVerificationQuestions; },
     get callJev() { return callJev; },
@@ -1023,9 +1038,12 @@ hub.commands.register('judge',options=>{
     presetRequest.preview.clear();return runJudge(options);
 });
 const traceView=createTraceView({hub,document,clearDiagnostics,notify:message=>notifySceneReaderToast(window,'info',message,'씬판독기'),judgmentFailureState,getSettings:()=>runtime.settings,isDeveloperMode:()=>ownerUnlocked(),copyText:value=>copyText(value)});
-const currentStatusView=createCurrentStatusView({hub,document,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled && runtime.settings?.continuityEnabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
+const currentStatusView=createCurrentStatusView({hub,document,backlogEnabled:backlogTurnEnabled,getContinuityEnabled:()=>Boolean(runtime.settings?.enabled),getScope:()=>JSON.stringify([stateChatKey(),runtime.settings?.retrievalProvider,runtime.settings?.reasonerProfileId,Boolean(runtime.settings?.continuityEnabled),Boolean(runtime.settings?.enabled)])});
 let startupPromise;
-installGenerationInterceptor({window,prepareFallback,serverTurns,ready:()=>startupPromise||Promise.resolve()});
+if(document.addEventListener)document.addEventListener('scenelog-backlog-toggle',()=>{renderContinuity();currentStatusView.render();});
+installGenerationInterceptor({window,prepareFallback,serverTurns,
+    integrateBacklog:()=>runtime.settings?.enabled&&backlogTurnEnabled()?backlogText=>applyStoredInjection({backlogText}):null,
+    ready:()=>startupPromise||Promise.resolve()});
 const vaultNotice=message=>notifySceneReaderToast(window,'info',message,'씬판독기',{timeOut:1800});
 const vaultLauncher=createVaultLauncher({document,window,notify:vaultNotice});
 const sharedStorageUi=createSharedStorageUi({document,service:sharedStorage,getContext,record,chatKey:stateChatKey,
@@ -1077,6 +1095,12 @@ export async function createServerRuntime(host) {
     if(!host.deferRestore)await analysis?.restore?.();
     await host.backlog.initializeNative(host.backlogHost,getSceneConnectionSettings);
     registerBacklogRuntime(host.backlog);
+    async function settleScene(){
+        await waitForOutputChanges();
+        await Promise.all([...runtime.pendingProfileStateRequests.values()]);
+        await analysis?.completion;
+        await runtime.queueWrite.settle();
+    }
     return {
         beforeGenerate:(...args) => window.SceneReaderHubBeforeGenerate(...args),
         executeAction:(name,args)=>{
@@ -1105,12 +1129,7 @@ export async function createServerRuntime(host) {
         get characterStore(){return runtime.characterStore;},
         get companionStorage(){return companionStorage;},
         get diagnostics(){return diagnosticSnapshot();},
-        async settle() {
-            await waitForOutputChanges();
-            await Promise.all([...runtime.pendingProfileStateRequests.values()]);
-            await analysis?.completion;
-            await settleBundledBacklog();
-            await runtime.queueWrite.settle();
-        },
+        settleScene,
+        async settle(){await settleScene();await settleBundledBacklog();await runtime.queueWrite.settle();},
     };
 }

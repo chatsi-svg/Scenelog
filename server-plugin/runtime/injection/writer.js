@@ -13,7 +13,7 @@ function queueInjectionWrite(task) {
     return result;
 }
 
-async function applyStoredInjection({ exactSnapshot = false, validate = null } = {}) {
+async function applyStoredInjection({ exactSnapshot = false, validate = null, backlogText } = {}) {
     return queueInjectionWrite(async () => {
     let wrotePrompt = false;
     try {
@@ -24,7 +24,21 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null } =
     const world = deps.selectedWorld(rec);
     const visibility=visibilityKey(deps.getContext().chat||[]);
     const sourceCurrent=judgmentVisibilityCurrent(judgment,deps.getContext().chat||[])&&(!judgment?.sourceKey || judgment.sourceKey===deps.sourceRevisionKey(rec,world));
-    const payload = deps.settings.enabled && sourceCurrent && judgment?.payload ? judgment.payload : '';
+    const useJudgment=deps.settings.enabled && sourceCurrent && judgment?.payload
+        && (backlogText===undefined || deps.activeGenerationCycle?.injection?.payload===judgment.payload);
+    let payload=useJudgment?judgment.payload:'';
+    let characterDelivery=useJudgment?judgment.characterDelivery:null;
+    if(backlogText!==undefined){
+        const replace=(text,key)=>{
+            const offset=characterDelivery?.continuitySlot?.[key];
+            if(Number.isInteger(offset))return text.slice(0,offset)+(backlogText?backlogText+'\n\n':'')+text.slice(offset+characterDelivery.continuityLength);
+            // Previously saved judgments predate slot offsets.
+            const old=/<CONTINUITY_CONTEXT>[\s\S]*?<\/CONTINUITY_CONTEXT>/;
+            return old.test(text)?text.replace(old,()=>backlogText):[text,backlogText].filter(Boolean).join('\n\n');
+        };
+        payload=replace(payload,'payload');
+        if(characterDelivery?.scenePayload)characterDelivery={...characterDelivery,scenePayload:replace(characterDelivery.scenePayload,'scenePayload')};
+    }
     const judgmentPayload = judgment?.payload;
     const assertOwner=()=>{validate?.();if(visibility!==visibilityKey(deps.getContext().chat||[]) || chatKey!==deps.stateChatKey() || rec!==deps.record() || judgment!==deps.record()?.lastJudgment || judgment?.payload!==judgmentPayload)throw new StaleRunError();};
     const worldPayload = deps.settings.enabled
@@ -36,9 +50,10 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null } =
     const worldPreset = placement?placement.world!=='depth':['preset','macro'].includes(rec?.preferences?.worldInjectionMode);
     const sceneSuppressed=sceneNative&&placement.preset.prompts.some(p=>p.identifier===PRESET_ENTRIES.scene.identifier&&!p.enabled);
     const independent=Boolean(placement),characterMode=placement?.character||'depth';
-    const parts=deliveryParts({payload,characterDelivery:payload?judgment?.characterDelivery:null,worldPayload,scenePreset,worldPreset,characterMode});
-    const roster = deps.settings.enabled && sourceCurrent ? deps.stateRoster(deps.characterStore, rec?.preferences, rec?.lastJudgment,{recheckOutput:deps.STATE_COLLECTOR_MODE==='profile-output'}) : [];
-    const stateCollectionPaused = rec?.lastJudgment?.sceneIntimacy?.route === 'paused';
+    const parts=deliveryParts({payload,characterDelivery,worldPayload,scenePreset,worldPreset,characterMode});
+    const appliedJudgment = backlogText===undefined || useJudgment ? judgment : null;
+    const roster = deps.settings.enabled && sourceCurrent && (backlogText===undefined || useJudgment) ? deps.stateRoster(deps.characterStore, rec?.preferences, appliedJudgment,{recheckOutput:deps.STATE_COLLECTOR_MODE==='profile-output'}) : [];
+    const stateCollectionPaused = appliedJudgment?.sceneIntimacy?.route === 'paused';
     const context = deps.getContext();
     const multipleOutputs = context.mainApi === 'openai' && Number(context.chatCompletionSettings?.n) > 1;
     const mainCapture = !stateCollectionPaused && deps.STATE_COLLECTOR_MODE === 'main-output' && !deps.isStreamingEnabled() && !multipleOutputs;
@@ -62,14 +77,15 @@ async function applyStoredInjection({ exactSnapshot = false, validate = null } =
     deps.activeMacroPayload = '';
     deps.activeWorldMacroPayload = '';
     const routing=independent?{independentDelivery:true,captureStandalone:true,basePayload,baseWithoutCharacter:parts.withoutCharacter,deliveryPayload:!scenePreset&&characterMode!=='entry'?payload:parts.scene,independentScene:parts.scene,independentCharacter:parts.character,characterMode,characterNative:characterMode==='entry',characterPreset:characterMode==='entry'}:{};
-    deps.activeGenerationCycle = { ...deps.activeGenerationCycle, injection:{chatKey,visibilityKeyV1:visibility,payload,characterDelivery:payload?judgment?.characterDelivery:null,worldPayload,capturePayload,activity:payload?judgment?.activity||{}:{},additionBlocks:payload?judgment?.additionBlocks||[]:[],scenePreset,worldPreset,sceneNative,worldNative,sceneSuppressed,presetKey:placement?.key||'',sceneSlot:normalizePresetSlot(placement?.sceneSlot||rec?.preferences?.scenePresetSlot),worldSlot:normalizePresetSlot(placement?.worldSlot||rec?.preferences?.worldPresetSlot),registrationVerified:Boolean(slots),judgmentWarning:Boolean(judgment?.sceneIntimacy?.error||[judgment?.opportunityPlan?.event,judgment?.opportunityPlan?.person].some(item=>item?.reasonCode==='invalid_selection')||(judgment?.jevDiagnostics?.valid<judgment?.jevDiagnostics?.requested))}, stateRoster: roster, stateCollectorMode: deps.STATE_COLLECTOR_MODE, stateCollectionPaused, stateCaptureEnabled: !scenePreset && mainCapture && roster.length > 0 };
+    deps.activeGenerationCycle = { ...deps.activeGenerationCycle, injection:{chatKey,visibilityKeyV1:visibility,payload,characterDelivery,worldPayload,capturePayload,activity:payload?appliedJudgment?.activity||{}:{},additionBlocks:payload?appliedJudgment?.additionBlocks||[]:[],scenePreset,worldPreset,sceneNative,worldNative,sceneSuppressed,presetKey:placement?.key||'',sceneSlot:normalizePresetSlot(placement?.sceneSlot||rec?.preferences?.scenePresetSlot),worldSlot:normalizePresetSlot(placement?.worldSlot||rec?.preferences?.worldPresetSlot),registrationVerified:Boolean(slots),judgmentWarning:Boolean(appliedJudgment?.sceneIntimacy?.error||[appliedJudgment?.opportunityPlan?.event,appliedJudgment?.opportunityPlan?.person].some(item=>item?.reasonCode==='invalid_selection')||(appliedJudgment?.jevDiagnostics?.valid<appliedJudgment?.jevDiagnostics?.requested))}, stateRoster: roster, stateCollectorMode: deps.STATE_COLLECTOR_MODE, stateCollectionPaused, stateCaptureEnabled: !scenePreset && mainCapture && roster.length > 0 };
     Object.assign(deps.activeGenerationCycle.injection,routing);
+    if(backlogText!==undefined)deps.activeGenerationCycle.injection.judgmentPayload=useJudgment?judgment.payload:null;
     if(independent)deps.activeGenerationCycle.stateCaptureEnabled=mainCapture&&roster.length>0;
-    deps.activeGenerationCycle.injection.statePayload=payload?judgment?.statePayload||'':'';
+    deps.activeGenerationCycle.injection.statePayload=payload?appliedJudgment?.statePayload||'':'';
     const preview = deps.document.getElementById('sr-prompt-preview');
     if (preview) preview.textContent = payload || '현재 주입문 없음';
     deps.hub?.report('injection.register','PROMPT_REGISTERED',{payloadChars:payload.length,worldChars:worldPayload.length,scenePreset,worldPreset,inputKey:rec?.lastJudgment?.inputKey||''});
-    if(payload&&judgment?.sceneIntimacy?.route==='paused')deps.hub?.report('scene_delivery','SCENE_DELIVERY',{module:'src/injection/writer.js',route:'paused',reasonCode:'NSFW_SCENE_PAUSED',referenceCount:judgment.sceneDelivery?.referenceCount??null,characterAnalysisSkipped:true,characterMacroSkipped:true,fixedGuidancePrepared:true});
+    if(payload&&appliedJudgment?.sceneIntimacy?.route==='paused')deps.hub?.report('scene_delivery','SCENE_DELIVERY',{module:'src/injection/writer.js',route:'paused',reasonCode:'NSFW_SCENE_PAUSED',referenceCount:appliedJudgment.sceneDelivery?.referenceCount??null,characterAnalysisSkipped:true,characterMacroSkipped:true,fixedGuidancePrepared:true});
     return { applied: true, chatKey, inputKey: rec?.lastJudgment?.inputKey || '', sourceKey: rec?.lastJudgment?.sourceKey || '', sourceCurrent, payloadChars: payload.length, worldChars: worldPayload.length,scenePreset,worldPreset };
     } catch (error) {
         // This still owns the serialized prompt write. Clear a partial apply

@@ -40,21 +40,41 @@ export function compactInjection(context){
 const uniqueRefs=refs=>[...new Map(refs.map(ref=>[JSON.stringify([ref.originChatRef,ref.messageIndex,ref.swipeId,ref.contentHash]),ref])).values()];
 export function applyCompactContext(record,review,{refs,key,outputIndex,coveredKeys=[key],turnRefs=refs},previous=null) {
     const context={...previous,contract:COMPACT_CONTRACT,...compactValues(previous),...review.values,fieldSources:{...previous?.fieldSources},fieldStatus:{...previous?.fieldStatus},inputRefs:structuredClone(refs),turnRefs:structuredClone(turnRefs),sourceKey:key,outputIndex,updatedAt:new Date().toISOString()};
-    const dependencies=uniqueRefs([...(previous?.sourceRefs||[]),...refs]);
+    const prior=previous?.outputIndex===outputIndex?record.continuity?.previousContext:previous;
+    const dependencies=uniqueRefs([...(prior?.turnRefs||[]),...refs]);
     for(const field of CONTEXT_FIELDS){
         if(Object.hasOwn(review.values,field)){context.fieldSources[field]=context[field]?structuredClone(dependencies):[];context.fieldStatus[field]='collected';}
         else context.fieldStatus[field] ||= previous?'collected':'uncollected';
     }
     context.sourceRefs=uniqueRefs(Object.values(context.fieldSources).flat());
-    context.processedKeys=[...new Set([...(previous?.processedKeys||[]),...(!review.partial?coveredKeys:[])])].slice(-64);
-    record.continuity={...record.continuity,context,revision:(Number(record.continuity?.revision)||0)+1};
+    const processed=new Set(previous?.processedKeys||[]);
+    if(!review.partial){
+        for(const covered of coveredKeys)processed.add(covered);
+        processed.delete(key);
+        processed.add(key);
+    }
+    context.processedKeys=[...processed].slice(-2);
+    record.continuity={...record.continuity,previousContext:prior||null,context,revision:(Number(record.continuity?.revision)||0)+1};
     return context;
 }
 export function commitCompactContext(record,history,review,source,previous) {
     const context=applyCompactContext(record,review,source,previous);
+    const retained=new Set([context.sourceKey,record.continuity.previousContext?.sourceKey]);
+    const trim=snapshot=>{
+        const continuity=snapshot?.continuity;
+        if(!continuity)return;
+        if(continuity.context&&!retained.has(continuity.context.sourceKey))delete continuity.context;
+        delete continuity.previousContext;
+    };
     const patch=snapshot=>{if(snapshot)snapshot.continuity={...snapshot.continuity,context:structuredClone(context),revision:record.continuity.revision};};
-    for(const entry of history){if(entry.assistantIndex>source.outputIndex)patch(entry.before);if(entry.assistantIndex>=source.outputIndex)patch(entry.after);}
+    for(const entry of history){
+        trim(entry.before);
+        trim(entry.after);
+        if(entry.assistantIndex>source.outputIndex)patch(entry.before);
+        if(entry.assistantIndex>=source.outputIndex)patch(entry.after);
+    }
     for(const snapshot of [record.pendingPlan?.stateSnapshot,record.pendingPlan?.preparedStateSnapshot]){
+        trim(snapshot);
         const end=record.pendingPlan?.outputIndex??record.pendingPlan?.chatCount;
         if(Number.isInteger(end)&&end>source.outputIndex)patch(snapshot);
     }

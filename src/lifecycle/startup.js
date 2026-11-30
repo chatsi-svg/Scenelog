@@ -10,7 +10,8 @@ async function init() {
     delete deps.settings.continuityInterval;delete deps.settings.collectPersonaChanges;
     delete deps.settings.characterReviewPrompt;
     delete deps.settings.pauseOnOoc;
-    for (const key of ['enabled', 'autoJudge', 'showConfidence', 'ownerUnlocked', 'characterMacroEnabled', 'continuityEnabled']) if (typeof deps.settings[key] !== 'boolean') deps.settings[key] = deps.DEFAULTS[key];
+    for (const key of ['enabled', 'autoJudge', 'showConfidence', 'ownerUnlocked', 'characterMacroEnabled']) if (typeof deps.settings[key] !== 'boolean') deps.settings[key] = deps.DEFAULTS[key];
+    deps.settings.continuityEnabled = true;
     deps.settings.recentTurns = recentTurnCount(deps.settings);
     deps.extension_settings[deps.MODULE] = deps.settings;
     deps.saveSettingsDebounced();

@@ -16,7 +16,11 @@ export async function checkRecordFiles(page,store,setViewportSize){
    await page.reload();await page.locator('#scene-reader-quick-button').click();await page.locator('[data-sr-tab="characters"]').click();
    assert.equal(await page.locator('#sr-replacement-tools, #sr-replacement-open, .sr-replacement-dialog').count(),0,'removed audit has no ordinary or developer entry point');
    assert.equal(await page.evaluate(()=>mock.profileRequestCount||0),0,'opening character tools does not call a model');
-   assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),unlocked,'other developer features still follow the lock');
+   assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),false,'diagnostics belong in settings');
+   await page.locator('#sr-settings-button').click();
+   await page.locator('#sr-settings-tab-shared').click();
+   await page.locator('.sr-developer-lock').evaluate(node=>{node.open=true;});
+   assert.equal(await page.locator('#sr-hub-trace-panel').isVisible(),unlocked,'diagnostics in shared settings follow the developer lock');
   }
   store.settings.global.ownerUnlocked=false;
   if(store.settings.owner)store.settings.owner.unlocked=false;

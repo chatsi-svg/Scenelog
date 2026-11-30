@@ -44,10 +44,11 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
         SillyTavern:st.host.SillyTavern,fetch:dynamicRequest,localStorage:st.host.localStorage,jQuery:st.host.jQuery});
     const backlog=await import('../runtime/vendor/100log/index.js');
     const app=await import('../runtime/app/bootstrap.js');
-    const scene=await app.createServerRuntime({context,report,openai:st.runtime.openai,worldInfo:st.runtime['world-info'],backlog,
+    const scene=await app.createServerRuntime({context,report,executeStage:execution.executeStage,openai:st.runtime.openai,worldInfo:st.runtime['world-info'],backlog,
         executionState:snapshot.executionState,deferRestore:input.action?.name==='scene.sourceMutation',
         prepareIntegrations:async()=>{if(snapshot.vaultEnabled){const vault=await import('../vendor/knowledge-vault/index.js');await vault.initializeNativeVault();}},
-        backlogHost:{context,request:dynamicRequest,executeStage:execution.executeStage}});
+        backlogHost:{context,admission:input.admission,
+            waitForStore:input.following?()=>checkpoint(null,null,{kind:'backlog-ready'}):null,request:dynamicRequest,executeStage:execution.executeStage}});
     const emit=(name,...args)=>context.eventSource.emit(context.eventTypes[name],...args);
     if(snapshot.preparedKind&&!['normal','regenerate','swipe','continue'].includes(snapshot.preparedKind))throw new Error('Invalid prepared generation type');
     let kind=snapshot.preparedKind||input.kind||'normal';
@@ -289,7 +290,16 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
         }
         if(typeof data==='function') {
             let last;
-            for await(const update of data())last=update;
+            let lastShown=0;
+            for await(const update of data()){
+                last=update;
+                if(!backlog.reviewPending() && kind!=='quiet' && update.text && Date.now()-lastShown>=80){
+                    lastShown=Date.now();
+                    const index=['continue','swipe'].includes(kind)?context.chat.length-1:context.chat.length;
+                    const text=(kind==='continue'?(prepared.continuePrefix??context.chat.at(-1)?.mes??''):'')+update.text;
+                    report({kind:'stream',index,name:context.name2,text});
+                }
+            }
             if(!last)throw new Error('Empty model response');
             return {text:last.text,reasoning:last.state?.reasoning,imageUrls:last.state?.images,reasoningSignature:last.state?.signature,swipes:last.swipes};
         }
@@ -336,7 +346,9 @@ export async function createApplication({input,rows,request,report,serverRoot,ch
             await emit('GENERATION_ENDED',context.chat.length-1);
             if(members)await emit('GROUP_WRAPPER_FINISHED',{selected_group:context.groupId,type:input.kind});
         }
-        await scene.settle();await st.settle();
+        await scene.settleScene();
+        report({kind:'scene-settled'});
+        await backlog.settleServerTurn();await st.settle();
         report({kind:'diagnostics',...diagnostics()});
         return capture();
     }

@@ -99,3 +99,24 @@ test('room commit keeps prior replies intact and rejects edits made during gener
         await assert.rejects(output.saveTurnOutput(args,save), {code:'TURN_SOURCE_CHANGED'});
     }
 });
+
+test('the next input is accepted while a saved answer is collecting and runs once after the shared write',async t=>{
+    const root=await mkdtemp(path.join(tmpdir(),'scenelog-next-input-'));
+    const prior=Promise.withResolvers(),entered=Promise.withResolvers(),finished=Promise.withResolvers();
+    t.after(()=>rm(root,{recursive:true,force:true}));
+    const steps=[];
+    const engine={sourceIsCurrent:async()=>true,prepare:async()=>{},generate:async()=>{},review:async()=>{},saveReply:async()=>{},outputSaved:()=>true};
+    const first=worker.createTurnWorker({...engine,collect:async()=>{entered.resolve();await prior.promise;steps.push('prior saved');}});
+    const second=worker.createTurnWorker({...engine,prepare:async()=>steps.push('next prepared'),collect:async()=>{},close:async()=>finished.resolve()});
+    const base={room:'room',kind:'normal',snapshot:{rawInput:true}};
+    await first.submit(root,{...base,source:'one',jobId:'first'});
+    await entered.promise;
+    const input={...base,source:'two',jobId:'next',previousJobId:'first'};
+    try{
+        assert.equal((await second.submit(root,input)).phase,'accepted');
+        assert.equal((await second.submit(root,input)).jobId,'next');
+    }finally{prior.resolve();}
+    await finished.promise;
+    assert.deepEqual(steps,['prior saved','next prepared']);
+    assert.equal((await second.status(root,'room')).jobId,'next');
+});

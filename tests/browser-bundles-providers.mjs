@@ -57,6 +57,7 @@ export async function checkBundlesAndProviders(page, store, requests, root, setV
         await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({answers:{connection:{choice:'yes'}}})});
     });
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-shared').click();
     await page.locator('#sr-jev-key').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
     assert.equal(await page.locator('#sr-jev-provider').count(),0);
     const hostCalls=requests.filter(r=>r.url.endsWith('/systemone')).length;

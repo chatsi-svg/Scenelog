@@ -2411,7 +2411,7 @@ async function runReceivedReview(job, message) {
     }
 }
 
-export async function beforeGenerate (_promptChat, _size, abort, type) {
+export async function beforeGenerate (_promptChat, _size, abort, type, integrated=false) {
     try {
         await initializeFileStorage();
         if (!busy && !extracting && !translating) await fileStorage.refresh();
@@ -2420,7 +2420,10 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
     const ctx = context(), config = settings();
     const mode = type === 'swipe' ? 'swipe' : ['regenerate', 'regen', 'retry'].includes(type) ? 'regenerate' : [undefined, 'normal'].includes(type) ? 'normal' : null;
     diagnostic('generation', { mode: mode ?? type, busy, extracting, translating, enabled: Boolean(config.autoMemory) });
-    if (!mode) return; // Quiet utility/rewrite calls never start a new reply review.
+    if (!mode) {
+        if(integrated)await clearLegacyPrompt();
+        return;
+    }
     if (memoryScopeChanging) { abort(true); status('기억 설정을 적용 중이에요. 잠시 후 다시 전송해 주세요.'); return; }
     if (nativeReview?.current()?.receiving) { abort(true); status('받은 답변을 검수 중이에요. 중단한 뒤 새로 전송해 주세요.'); return; }
     stopReviewJob();
@@ -2432,11 +2435,13 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
     if (!config.autoMemory) return;
     const sourceState=chatState(owner,ctx,false);
     if(sourceState && reconcileMemory(owner,sourceState,ctx.chat,sourceChatId(ctx),pendingDeletion?.key===chatKey(ctx)?pendingDeletion:null)) scheduleStorageSave();
-    const confirmed = owner?.facts.filter(fact => fact.active && isCurrent(fact)) ?? [];
+    const admission=nativeHost?.admission;
+    if(nativeHost)nativeHost.admission=null;
+    const confirmed = admission?.facts ?? owner?.facts.filter(fact => fact.active && isCurrent(fact)) ?? [];
     if (!confirmed.length) return;
     if (config.reviewEnabled) await refreshSceneConnections();
     const useReview = Boolean(config.reviewEnabled && nativeReview && apiKey());
-    if (useReview && ((extracting && !activeCollectionJob?.backgroundSafe) || (translating && !translationBackgroundSafe))) {
+    if (useReview && (admission?.busy || (extracting && !activeCollectionJob?.backgroundSafe) || (translating && !translationBackgroundSafe))) {
         const state = chatState(owner);
         if (state) state.lastReview = { at: Date.now(), mode, status: 'background_skipped', stage: '수집·번역 중', checked: 0, issues: [] };
         scheduleStorageSave(); renderReviewReport(); return;
@@ -2462,7 +2467,7 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
         if (typeof ctx.setExtensionPrompt !== 'function') throw new Error('실리태번의 사실 주입 기능을 찾지 못했어요.');
         // IN_CHAT=1, depth=0, SYSTEM=0. Native prompt assembly still includes
         // the user's preset, lorebooks and other extension injections normally.
-        await ctx.setExtensionPrompt('100log-context', job.activeContext, 1, 0, false, 0);
+        if(!integrated)await ctx.setExtensionPrompt('100log-context', job.activeContext, 1, 0, false, 0);
         checkReviewJob(job);
         if (chatKey(context()) !== job.key) throw reviewCancelledError();
         const injectionRecord = chatState(owner);
@@ -2484,6 +2489,7 @@ export async function beforeGenerate (_promptChat, _size, abort, type) {
             busy = false;
             status(config.reviewEnabled ? '기억을 주입했어요. JEV 키·연결이 없어 답변 검수는 생략해요.' : '기억을 주입했어요. JEV 답변 검수는 꺼져 있어요.');
         }
+        return job.activeContext;
     } catch (error) {
         const cancelled = job.controller.signal.aborted || error?.hundredlogCancelled || chatKey(context()) !== job.key;
         diagnosticError('생성 준비', error);
@@ -2712,6 +2718,7 @@ export async function main(getSceneConnectionSettings) {
         if (!settings().autoMemory) { stopCollection(); stopReviewJob(); }
         scheduleStorageSave();
         await clearLegacyPrompt(); render();
+        document.dispatchEvent(new Event('scenelog-backlog-toggle'));
         status(settings().autoMemory ? `기억 수집·주입을 시작해요. JEV 답변 검수는 ${settings().reviewEnabled ? '켜져' : '꺼져'} 있어요.` : '100LOG를 껐어요. 저장된 규칙은 유지돼요.');
         if (settings().autoMemory) scheduleMemory();
     });
@@ -2824,11 +2831,22 @@ export async function settleServerTurn() {
         else if(memoryRun) await memoryRun;
         else await new Promise(resolve=>setTimeout(resolve,120));
     }
+    await flushPendingStorage();
+}
+
+export async function flushPendingStorage() {
     if(storageTimer) { clearTimeout(storageTimer); storageTimer=null; }
     if(fileStorage.ready) await fileStorage.save();
 }
 
 export function serverTurnEnabled() { return Boolean(fileStorage.ready && fileStorage.value.autoMemory); }
+export function turnAdmission(){
+    const owner=data(false);
+    return {facts:(owner?.facts||[]).filter(fact=>fact.active&&isCurrent(fact)),
+        busy:Boolean((extracting&&!activeCollectionJob?.backgroundSafe)||(translating&&!translationBackgroundSafe))};
+}
+
+export function reviewPending(){return Boolean(nativeReview?.current());}
 export function nativeDiagnostics(){return diagnosticReport(diagnosticSnapshot());}
 export async function refreshAfterServerTurn() {
     if(!fileStorage.ready)return;
@@ -2845,13 +2863,20 @@ export async function initializeNative(host, getSceneConnectionSettings) {
     nativeHost = host;
     sceneSettings = getSceneConnectionSettings;
     const ctx = context();
-    await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
+    async function load(){
+        await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
+        const initial=data();
+        collectionEvents.loaded(ctx);
+        const state=chatState(initial,ctx,false);
+        if(state)initializeAuto(state,ctx.chat);
+        await clearLegacyPrompt();await fileStorage.save();
+    }
+    // Scene judgment may run while the previous 100LOG collector finishes.
+    // Join its store before the first 100LOG generation hook reads or writes it.
+    if(host.waitForStore)ctx.eventSource.once(ctx.eventTypes.GENERATION_AFTER_COMMANDS,async()=>{
+        await host.waitForStore();await load();
+    });
+    else await load();
     installMemoryHooks(ctx);
     installStorageHooks(ctx);
-    const initial = data();
-    collectionEvents.loaded(ctx);
-    const initialState = chatState(initial, ctx, false);
-    if (initialState) initializeAuto(initialState, ctx.chat);
-    await clearLegacyPrompt();
-    await fileStorage.save();
 }

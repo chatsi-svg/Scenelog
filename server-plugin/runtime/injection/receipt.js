@@ -35,6 +35,7 @@ export function createPromptObserver({getExpected:readExpected,getContext,getCha
     function start(type,data={},dryRun=false) {enabled=!dryRun&&type!=='quiet'&&!data?.quiet_prompt;pending=null;reported.clear();}
     function inspect(data,dryRun,phase,expected) {
         if(!enabled||dryRun||!expected||(!expected.payload&&!expected.worldPayload))return null;
+        const judgmentPayload=Object.hasOwn(expected,'judgmentPayload')?expected.judgmentPayload:expected.payload;
         const characterSuppressed=expected.independentDelivery?expected.characterSuppressed:expected.sceneSuppressed;
         const receipt={...observePromptReceipt(data,{...expected,payload:expected.sceneSuppressed?'':expected.deliveryPayload??expected.payload,worldPayload:expected.worldSuppressed?'':expected.worldPayload,characterPayload:characterSuppressed?'':expected.characterPayload,activity:expected.sceneSuppressed?{}:expected.activity,additionBlocks:expected.sceneSuppressed?[]:expected.additionBlocks,...getNames(),cycleId:getCycleId(),dryRun}),phase,sceneSuppressed:Boolean(expected.sceneSuppressed),worldSuppressed:Boolean(expected.worldSuppressed),characterSuppressed:Boolean(characterSuppressed)};
         if(expected.slotResults)receipt.slots=expected.slotResults.map(item=>`${item.kind}:${item.status}${item.reason?':'+item.reason:''}`);
@@ -45,18 +46,18 @@ export function createPromptObserver({getExpected:readExpected,getContext,getCha
             if(receipt.state!=='not_expected')report('injection.consume','CHARACTER_STATE_RECEIPT',{module:'src/injection/receipt.js',resultStatus:receipt.state,stateChars:receipt.stateChars,status:receipt.state==='unconfirmed'?'degraded':'info'});
             if(expected.characterRoute)report('injection.consume','CHARACTER_MACRO_RECEIPT',{module:'src/injection/receipt.js',resultStatus:receipt.character,reasonCode:expected.characterRoute,status:receipt.character==='unconfirmed'?'degraded':'info',characterChars:receipt.characterChars});
             const rec=getRecord();
-            if(rec?.lastJudgment?.payload===expected.payload && rec.lastJudgment.storyDirection){
+            if(rec?.lastJudgment?.payload===judgmentPayload && rec.lastJudgment.storyDirection){
                 const delivery=receipt.scene==='confirmed'?'request_included':'unconfirmed';
-                if(rec.pendingPlan?.judgment?.payload===expected.payload && rec.pendingPlan.storyDirection)rec.pendingPlan.storyDirection.delivery=delivery;
+                if(rec.pendingPlan?.judgment?.payload===judgmentPayload && rec.pendingPlan.storyDirection)rec.pendingPlan.storyDirection.delivery=delivery;
                 const marker=`${receipt.cycleId}:direction:${delivery}`;
                 if(!reported.has(marker)){
                     reported.add(marker);
                     report('injection.consume','STORY_DIRECTION_INCLUDED',{module:'src/injection/receipt.js',reasonCode:delivery,status:'info'});
                 }
             }
-            if(rec?.lastJudgment?.payload===expected.payload && rec.lastJudgment.cast?.length) {
+            if(rec?.lastJudgment?.payload===judgmentPayload && rec.lastJudgment.cast?.length) {
                 const delivery=receipt.scene==='confirmed'?'request_included':receipt.scene==='unconfirmed'?'request_missing':'request_unobservable';
-                if(rec.pendingPlan?.judgment?.payload===expected.payload)for(const actor of rec.pendingPlan.cast||[])actor.delivery=delivery;
+                if(rec.pendingPlan?.judgment?.payload===judgmentPayload)for(const actor of rec.pendingPlan.cast||[])actor.delivery=delivery;
                 const marker=`${receipt.cycleId}:cast:${delivery}`;
                 if(!reported.has(marker)) {
                     reported.add(marker);
@@ -77,7 +78,7 @@ export function createPromptObserver({getExpected:readExpected,getContext,getCha
             reported.add(marker);if(reported.size>32)reported.delete(reported.values().next().value);
             report('injection.consume','ADDITION_RECEIPT',{module:'src/injection/receipt.js',feature:item.feature,templateId:item.templateId,reasonCode,status:reasonCode==='request_missing'?'degraded':'info'});
             const rec=getRecord();
-            if(rec?.lastJudgment?.payload===expected.payload) {
+            if(rec?.lastJudgment?.payload===judgmentPayload) {
                 const entry=rec.lastJudgment.opportunityPlan?.additions?.find(x=>x.id===item.id);
                 if(entry)entry.delivery=reasonCode;
                 rememberOpportunity(rec,item,reasonCode);

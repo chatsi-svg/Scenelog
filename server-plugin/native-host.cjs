@@ -8,11 +8,14 @@ const {commitUserSettings}=require('./user-settings.cjs');
 const children=new Set();
 const fail=code=>Object.assign(new Error(code),{code});
 
-function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=process.cwd()}) {
+function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=process.cwd(),following=false}) {
     let expected=fs.readFileSync(location.file,'utf8'),child,sequence=0,closed=false,committing=false;
-    const rows=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
+    let rows=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
     const controller=new AbortController(),pending=new Map(),requests=new Map(),reports=[];
     let lastError,actionResult,settingsChanges,inputSaved=false,outputSaved=false,reportSequence=0,chatRevision=0;
+    let preview;
+    const sceneDone=Promise.withResolvers();
+    let backlogBarrier=Promise.resolve();
     const appliedSettings=new Map();
     let prefix=input.kind==='normal'||input.kind==='action'?rows.length-1:rows.length-2;
     if(location.group && input.kind==='regenerate') {
@@ -28,7 +31,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
     function abort(code){if(!controller.signal.aborted)controller.abort(fail(code));for(const item of pending.values())item.reject(controller.signal.reason);}
     const watcher=fs.watch(path.dirname(location.file),(_event,file)=>{
         if(file && String(file)!==path.basename(location.file))return;
-        if(!current())abort('TURN_SOURCE_CHANGED');
+        if(!following&&!current())abort('TURN_SOURCE_CHANGED');
     });
     function launch() {
         const tz=input.snapshot?.timezone;
@@ -48,6 +51,15 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                 else item.resolve(message.value);
             } else if(message.type==='checkpoint') {
                 try {
+                    if(message.kind==='backlog-ready'){
+                        await backlogBarrier;
+                        controller.signal.throwIfAborted();
+                        // A changed conversation invalidates this preparation.
+                        if(!current())throw fail('TURN_SOURCE_CHANGED');
+                        following=false;
+                        if(child.connected)child.send({type:'response',id:message.id,value:{ready:true}});
+                        return;
+                    }
                     const captured=message.captured,original=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
                     if(message.kind==='output') {
                         const write=await writer();controller.signal.throwIfAborted();
@@ -57,7 +69,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                             expected=await saveTurnOutput({file:location.file,expectedFile:expected,captured,kind:message.generationKind,group:location.group,
                                 prefix,jobId:input.jobId,user:req.user.profile.handle,character:location.avatar||location.group,
                                 backups:req.user.directories.backups,signal:controller.signal},write);
-                            outputSaved=true;chatRevision++;prefix=captured.length-1-(['continue','swipe'].includes(message.nextKind)?1:0);
+                            outputSaved=true;preview=undefined;chatRevision++;host.onChange?.();prefix=captured.length-1-(['continue','swipe'].includes(message.nextKind)?1:0);
                             applySettings(message.settingsChanges);
                         }finally{committing=false;}
                         if(child.connected)child.send({type:'response',id:message.id,value:{saved:true}});
@@ -72,21 +84,37 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                     committing=true;
                     try {
                         await write(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
-                        expected=fs.readFileSync(location.file,'utf8');prefix=captured.length-1;inputSaved=true;chatRevision++;
+                        expected=fs.readFileSync(location.file,'utf8');prefix=captured.length-1;inputSaved=true;chatRevision++;host.onChange?.();
                         applySettings(message.settingsChanges);
                     }finally{committing=false;}
                     if(child.connected)child.send({type:'response',id:message.id,value:{inputSaved:true}});
                 }catch(error){lastError=error;if(child.connected)child.send({type:'response',id:message.id,error:{code:error.code,message:error.message}});}
             } else if(message.type==='report') {
                 // Only the same authenticated user can read their room's latest report.
+                if(message.report.kind==='scene-settled'){sceneDone.resolve();return;}
+                if(message.report.kind==='stream'){
+                    preview={text:message.report.text,name:message.report.name,index:message.report.index};
+                    host.onChange?.();return;
+                }
                 const value=JSON.parse(JSON.stringify(message.report));
                 value.sequence=++reportSequence;
-                if(JSON.stringify(value).length<(value.kind==='diagnostics'?250000:12000)){reports.push(value);if(reports.length>40)reports.shift();}
+                if(JSON.stringify(value).length<(value.kind==='diagnostics'?250000:12000)){reports.push(value);if(reports.length>40)reports.shift();host.onChange?.();}
             } else if(message.type==='request-cancel')requests.get(message.id)?.abort();
             else if(message.type==='request') {
                 const operation=new AbortController();requests.set(message.id,operation);
                 try {
-                    const response=await request(message.input,{...message.options,signal:operation.signal});
+                    const response=await request(message.input,{...message.options,signal:operation.signal},async events=>{
+                        const sendPart=part=>new Promise((resolve,reject)=>child.send({id:message.id,...part},error=>error?reject(error):resolve()));
+                        await sendPart({type:'stream-start',status:events.status,headers:[...events.headers]});
+                        let bytes=0;
+                        for await(const chunk of events.body){
+                            bytes+=chunk.byteLength;
+                            if(bytes>100_000_000)throw fail('TURN_RESPONSE_TOO_LARGE');
+                            await sendPart({type:'stream-chunk',chunk});
+                        }
+                        await sendPart({type:'stream-end'});
+                    });
+                    if(!response)return;
                     const body=Buffer.from(await response.arrayBuffer());
                     if(child.connected)child.send({type:'response',id:message.id,value:{status:response.status,headers:[...response.headers],body}});
                 }catch(error) {
@@ -119,8 +147,21 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
         }
         settingsChanges=['variables','accountStorage'].map(kind=>({kind,entries:[...appliedSettings].filter(([key])=>key.startsWith(kind+':')).map(([,entry])=>entry)}));
     }
-    return {
-        sourceIsCurrent:async()=>current(),
+    const host = {
+        signal:controller.signal,
+        get closed(){return closed;},
+        admission:()=>closed?null:command('admission',{}).catch(()=>null),
+        sceneSettled:sceneDone.promise,
+        rebaseAfterCollection(previousTask){
+            input.following=Boolean(previousTask);
+            backlogBarrier=previousTask||Promise.resolve();
+            if(!following)return;
+            controller.signal.throwIfAborted();
+            const contents=fs.readFileSync(location.file,'utf8'),latest=contents.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
+            if(projection(latest.slice(1))!==input.source)throw fail('TURN_SOURCE_CHANGED');
+            rows=latest;expected=contents;following=Boolean(previousTask);
+        },
+        sourceIsCurrent:async()=>!controller.signal.aborted && current(),
         prepare:()=>command('prepare',{input,rows,serverRoot}),
         generate:()=>input.kind==='action'?command('action',input.action):command('generate'),
         review:(_input,draft)=>{
@@ -134,15 +175,20 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
             try {
                 if(input.kind==='action') {
                     if(projection(captured.slice(1))!==input.source || fs.readFileSync(location.file,'utf8')!==expected)throw fail('TURN_SOURCE_CHANGED');
-                    await (await writer())(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
-                    expected=fs.readFileSync(location.file,'utf8');
-                    outputSaved=true;chatRevision++;
+                    const before=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
+                    if(JSON.stringify(captured)!==JSON.stringify(before)){
+                        const write=await writer();controller.signal.throwIfAborted();
+                        if(fs.readFileSync(location.file,'utf8')!==expected)throw fail('TURN_SOURCE_CHANGED');
+                        await write(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
+                        expected=fs.readFileSync(location.file,'utf8');chatRevision++;host.onChange?.();
+                    }
+                    outputSaved=true;
                     return {saved:true};
                 }
                 expected=await saveTurnOutput({file:location.file,expectedFile:expected,captured,kind,group:location.group,prefix,
                     jobId:input.jobId,user:req.user.profile.handle,character:location.avatar||location.group,
                     backups:req.user.directories.backups,signal:controller.signal,stale:!current()},await writer());
-                outputSaved=true;chatRevision++;
+                outputSaved=true;preview=undefined;chatRevision++;host.onChange?.();
             }finally{committing=false;}
             if(!current())throw fail('TURN_SOURCE_CHANGED');
             return {saved:true};
@@ -153,14 +199,17 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
             const savedRows=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
             if(captured[0].chat_metadata?.integrity!==savedRows[0].chat_metadata?.integrity
                 || projection(captured.slice(1))!==projection(savedRows.slice(1)))throw fail('TURN_SOURCE_CHANGED');
+            if(JSON.stringify(savedRows)===JSON.stringify(captured)){applySettings(result.settingsChanges);return;}
+            const write=await writer();controller.signal.throwIfAborted();
             committing=true;
             try {
                 if(fs.readFileSync(location.file,'utf8')!==expected)throw fail('TURN_SOURCE_CHANGED');
-                await (await writer())(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
-                expected=fs.readFileSync(location.file,'utf8');chatRevision++;
+                await write(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
+                expected=fs.readFileSync(location.file,'utf8');chatRevision++;host.onChange?.();
                 applySettings(result.settingsChanges);
             }finally{committing=false;}
         },
+        preview:()=>preview,
         report:()=>reports,
         result:()=>actionResult,
         settingsChanges:()=>settingsChanges,
@@ -169,9 +218,18 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
         chatRevision:()=>chatRevision,
         resolveError:error=>controller.signal.aborted?controller.signal.reason:error,
         cancel:()=>abort('TURN_CANCELLED'),
-        async close(){closed=true;watcher.close();for(const item of requests.values())item.abort();if(child){children.delete(child);child.kill();}},
+        async close(){
+            closed=true;
+            for(const item of pending.values())item.reject(fail('TURN_NATIVE_CLOSED'));
+            pending.clear();
+            sceneDone.resolve();
+            watcher.close();
+            for(const item of requests.values())item.abort();
+            if(child){children.delete(child);child.kill();}
+        },
         get error(){return lastError;},
     };
+    return host;
 }
 function closeAll(){for(const child of children)child.kill();children.clear();}
 module.exports={createNativeHost,closeAll};

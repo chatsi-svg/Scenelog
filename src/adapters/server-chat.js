@@ -19,3 +19,34 @@ export async function applyServerChatView(ctx,frontend,view) {
     }
     frontend.scrollChatToBottom?.();
 }
+
+// A draft displayed before commit must never enter ctx.chat or trigger collection.
+export function createTurnPreview(document){
+    let node,body,name,covered,wasHidden;
+    function clear(){
+        node?.remove();node=undefined;
+        if(covered)covered.hidden=wasHidden;
+        covered=undefined;
+    }
+    function show(value){
+        const chat=document.getElementById('chat');
+        if(!chat||!value?.text){clear();return;}
+        if(!node?.isConnected){
+            clear();
+            node=document.createElement('div');node.className='mes';
+            node.setAttribute('is_user',String(Boolean(value.user)));
+            name=document.createElement('strong');name.className='name_text';
+            body=document.createElement('div');body.className='mes_text';
+            const block=document.createElement('div');block.className='mes_block';
+            block.append(name,body);node.append(block);chat.append(node);
+            if(Number.isInteger(value.index)){
+                covered=chat.querySelector('.mes[mesid="'+value.index+'"]');
+                if(covered){wasHidden=covered.hidden;covered.hidden=true;}
+            }
+        }
+        const following=chat.scrollHeight-chat.scrollTop-chat.clientHeight<100 || !body.textContent;
+        name.textContent=value.name;body.textContent=value.text;
+        if(following)chat.scrollTop=chat.scrollHeight;
+    }
+    return {show,clear};
+}

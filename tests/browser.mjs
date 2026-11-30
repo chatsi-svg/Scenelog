@@ -161,6 +161,12 @@ try{
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
+    // This fixture drives the original browser lifecycle. The native HTTP suite drives server ownership.
+    const useBrowserHooks=()=>{Object.assign(window.SceneLogServerExecution,{handles:()=>false,handoff:async()=>false});};
+    await page.evaluate(useBrowserHooks);
+    await page.addInitScript(()=>{let owner;Object.defineProperty(window,'SceneLogServerExecution',{
+        configurable:true,get:()=>owner,set:value=>{owner=value;Object.assign(owner,{handles:()=>false,handoff:async()=>false});},
+    });});
     if(process.env.SR_BROWSER_CASE==='ui-spacing'){
         await checkUiSpacing(page,setViewportSize,root);
         assert.deepEqual(errors,[]);
@@ -299,7 +305,7 @@ try{
     }else if(process.env.SR_BROWSER_CASE==='final-routing'){
         await checkFinalRouting(page,requests);assert.deepEqual(errors,[]);
     }else
-    if(process.env.SR_BROWSER_CASE==='continuity'){await checkCompactContinuity(page,store,setViewportSize,root);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='current-status'){await page.locator('#scene-reader-quick-button').click();await checkCurrentStatus(page,requests,setViewportSize,root);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='seasonal'){await checkSeasonal(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='behavior'){await page.locator('#scene-reader-quick-button').click();await checkBehaviorToggle(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='storage'){await page.locator('#scene-reader-quick-button').click();await checkRoomBackups(page,setViewportSize);assert.deepEqual(errors,[]);console.log('Storage-only browser checks passed.');}else if(process.env.SR_BROWSER_CASE==='character-macro'){await checkRecordProtection(page,store,requests,review=>{recordReview=review;});await checkCharacterMacro(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='record-files'){await checkRecordFiles(page,store,setViewportSize);assert.deepEqual(errors,[]);console.log('Record-file browser checks passed.');}else if(process.env.SR_BROWSER_CASE==='opportunity'){await page.locator('#scene-reader-quick-button').click();await checkOpportunitySettings(page,store,requests,setViewportSize,root);assert.deepEqual(errors,[]);console.log('Opportunity-only browser checks passed.');}else{
+    if(process.env.SR_BROWSER_CASE==='continuity'){await checkCompactContinuity(page,store,setViewportSize,root);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='current-status'){await page.locator('#scene-reader-quick-button').click();await checkCurrentStatus(page,requests,setViewportSize,root);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='seasonal'){await checkSeasonal(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='behavior'){await page.locator('#scene-reader-quick-button').click();await checkBehaviorToggle(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='storage'){await page.locator('#scene-reader-quick-button').click();await checkRoomBackups(page,setViewportSize);assert.deepEqual(errors,[]);console.log('Storage-only browser checks passed.');}else if(process.env.SR_BROWSER_CASE==='character-macro'){await checkRecordProtection(page,store,requests,review=>{recordReview=review;});await checkCharacterMacro(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='character-deletion'){await checkCharacterDeletion(page,store,requests,setViewportSize);assert.deepEqual(errors,[]);}else if(process.env.SR_BROWSER_CASE==='record-files'){await checkRecordFiles(page,store,setViewportSize);assert.deepEqual(errors,[]);console.log('Record-file browser checks passed.');}else if(process.env.SR_BROWSER_CASE==='opportunity'){await page.locator('#scene-reader-quick-button').click();await checkOpportunitySettings(page,store,requests,setViewportSize,root);assert.deepEqual(errors,[]);console.log('Opportunity-only browser checks passed.');}else{
     const inferenceRequests=()=>requests.filter(item=>/systemone|\/api\/vector\/|\/retrieval\/vector\/|chat-completions\/generate/.test(item.url)).length;
     assert.equal(inferenceRequests(),0,'startup performs no inference or embedding');
     assert.equal(await page.evaluate(()=>mock.profileRequestCount||0),0);
@@ -617,12 +623,11 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-settings-button').click();assert.equal(await page.locator('#sr-memory-charm').isDisabled(),true);assert.equal(await page.locator('#sr-memory-lorebook').isDisabled(),true);assert.equal(await page.locator('#sr-memory-reserved').isHidden(),true);assert.equal(await page.locator('.sr-developer-lock > summary').textContent(),'개발자 모드');
     assert.equal(await page.locator('#sr-scene-model-settings').evaluate(element=>element.tagName),'SECTION','all key settings stay visible');
     await page.locator('#sr-reasoner-profile').selectOption('test-profile');
-    await page.locator('#sr-continuity-enabled').check();
-    await page.locator('[data-sr-tab="flow"]').click();
+    assert.equal(await page.locator('#sr-continuity-enabled').count(),0);
+    await page.locator('[data-sr-tab="results"]').click();
     await page.waitForFunction(()=>document.getElementById('sr-continuity-results')?.textContent.includes('테스트 연결'));
     assert.match(await page.locator('#sr-continuity-results').textContent(),/선택한 연결 프로필.*테스트 연결/s,'the selected profile is shown before the first continuity run');
     await page.locator('#sr-settings-button').click();
-    await page.locator('#sr-continuity-enabled').uncheck();
     await page.locator('[data-sr-tab="characters"]').click();
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').check()]);
     assert.equal(store.chat.preferences.profileEmotionJudgment,true,'background collection setting saves for this chat');
@@ -673,13 +678,14 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(store.chat.characterStateEvents?.[0]?.states?.[0]?.values?.a,38,'state stored outside the chat message');
     assert.equal(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open),false,'person results start collapsed');
     await page.locator('[data-sr-tab="characters"]').click();
+    await page.locator('[data-sr-tab="results"]').click();
     if (!(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open))) await page.locator('.sr-character-turn-card > summary').first().click();
     await page.locator('.sr-character-card-tabs [data-character-card-view="emotion"]').first().click();
     assert.match(await page.locator('.sr-character-card-body:visible').first().textContent(),/충동\s*38%/,'current output emotion is visible without another Jev judgment');
     await page.locator('.sr-character-turn-card').first().screenshot({path:path.join(root,'artifacts','character-emotion-mobile.png')});
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-router']), '');
-    await page.locator('#sr-settings-button').click();await page.locator('#sr-injection-mode').evaluate(element=>element.closest('details').open=true);await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-injection-mode').selectOption('entry');await page.locator('[data-sr-kind="scene"][data-sr-gap="0"]').click();await page.waitForFunction(()=>document.getElementById('sr-injection-mode').value==='entry'&&!document.getElementById('sr-injection-mode').disabled);
+    await page.locator('#sr-settings-button').click();await page.locator('#sr-settings-tab-scene').click();await page.locator('#sr-injection-mode').evaluate(element=>element.closest('details').open=true);await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-injection-mode').selectOption('entry');await page.locator('[data-sr-kind="scene"][data-sr-gap="0"]').click();await page.waitForFunction(()=>document.getElementById('sr-injection-mode').value==='entry'&&!document.getElementById('sr-injection-mode').disabled);
     const beforeMacro=requests.filter(r=>r.url.endsWith('/systemone')).length;
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Open the door again.'});await mock.emit('MESSAGE_SENT',3);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
     assert.ok(requests.some(r=>r.body.questions?.sexual_0_restraint),'physical self-control becomes an independent next-turn Jev question');
@@ -872,7 +878,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(store.chat.preferences.characterVolume,'basic','NPC limit does not alter character/persona volume');
     await page.locator('#sr-close').click();
     await page.reload();
-    await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
+    if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();await page.locator('[data-sr-tab="characters"]').click();
     assert.equal(store.characters.characters.find(e=>e.name==='Hunter').appliedRecordVersion,firstVersion);
     page.once('dialog',dialog=>dialog.accept());
@@ -896,7 +902,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-close').click();
     store.settings.global.ownerUnlocked=false;
     await page.reload();
-    await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
+    if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);
@@ -941,7 +947,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.screenshot({path:path.join(root,'artifacts','world-editor-desktop.png')});
     await page.locator('#sr-world-advanced-cancel').click();
     await page.reload();
-    await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
+    if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption(advancedWorld.id);
@@ -997,11 +1003,13 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('.sr-seasonal-options').scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(root,'artifacts','world-seasonal-mobile.png')});
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     await page.locator('#sr-world-injection-mode').evaluate(element=>element.closest('details').open=true);
     await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-world-injection-mode').selectOption('depth');await page.waitForFunction(()=>document.getElementById('sr-world-injection-mode').value==='depth'&&!document.getElementById('sr-world-injection-mode').disabled);
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Current date: 2026-10-31. They continue across campus.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
     assert.match(await page.evaluate(()=>JSON.stringify(mock.prompts)),/Halloween/,'seasonal world reaches depth injection');
     assert.equal(await page.evaluate(()=>mock.macros['scene-reader-world']()),'','depth mode leaves no duplicate world macro');
+    await page.locator('#sr-settings-tab-shared').click();
     assert.equal(await page.locator('#sr-retrieval-provider').isVisible(),true);
     assert.equal(await page.locator('#sr-retrieval-vertex-region').count(),0,'region is fixed, not editable');
     await Promise.all([
@@ -1046,6 +1054,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.screenshot({path:path.join(root,'artifacts','retrieval-settings-mobile.png')});
     await page.locator('[data-sr-tab="characters"]').click();
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter pauses.\n[[SR_STATE]]C0|a38[[/SR_STATE]]\n<Scene_Info>Time: 14:09</Scene_Info>'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
+    await page.locator('[data-sr-tab="results"]').click();
     if (!(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open))) await page.locator('.sr-character-turn-card > summary').first().click();
     await page.locator('.sr-character-card-tabs [data-character-card-view="emotion"]').first().click();
     assert.match(await page.locator('.sr-character-card-body:visible').first().textContent(),/충동\s*38%/,'one missing field cannot erase a valid main-output value');
@@ -1096,12 +1105,14 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),2,'all saved means no further model request');
     const neutralNpc=manualRequest.people.find(person=>!person.trackArousal);
     assert.ok(neutralNpc,'browser scenario includes a moods-only NPC');
+    await page.locator('[data-sr-tab="results"]').click();
     const neutralCard=page.locator('.sr-character-turn-card').filter({has:page.locator('summary', {hasText:neutralNpc.name})}).first();
     if(!(await neutralCard.evaluate(card=>card.open)))await neutralCard.locator(':scope > summary').click();
     await neutralCard.locator('[data-character-card-view=emotion]').click();
     assert.equal(await neutralCard.locator('.sr-emotion-row').count(),6,'neutral NPC displays all six evaluated zero mood bars');
     assert.ok((await neutralCard.locator('.sr-emotion-row strong').allTextContents()).every(text=>text==='0%'));
     await neutralCard.locator(':scope > summary').click();
+    await page.locator('[data-sr-tab="characters"]').click();
     await page.locator('.sr-emotion-controls').screenshot({path:path.join(root,'artifacts','emotion-manual-mobile.png')});
     assert.equal(store.chat.preferences.profileEmotionJudgment,false,'manual recovery preserves the automatic mode');
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').check()]);
@@ -1115,6 +1126,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter returns to the room.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),4);
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     const statesBeforeReset=structuredClone(store.chat.characterStateEvents);
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/transaction')),page.locator('#sr-reset-current-npc').click()]);
     await page.evaluate(()=>mock.profileStateRequests[3].resolve({content:JSON.stringify({states:[{code:'C0',a:20,c:80,anger:90}]})}));
@@ -1142,13 +1154,14 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{mock.streamingEnabled=false;await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
     assert.match(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),/\[\[SR_STATE\]\]/,'turning profile collection off restores main-model collection in the independent metadata slot');
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-shared').click();
     await page.locator('#sr-enabled').uncheck();
     await page.waitForFunction(()=>!JSON.stringify(mock.prompts).includes('Halloween'));
     assert.equal(await page.evaluate(async()=>await mock.slotText('world')),'','disabled extension removes world macro');
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),'','disabled extension also removes state collection');
     store.settings.global.ownerUnlocked=true;
     await page.reload();
-    await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
+    if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.locator('#sr-owner-diagnostic-panel').count(),0,'duplicate feature diagnostics UI removed');

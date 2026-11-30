@@ -2,19 +2,20 @@ import {sha256Fallback} from '../shared/security.js';
 import {captureServerSnapshot} from './server-snapshot.js';
 import {bindServerInput} from './server-input.js';
 import {HUB_VERSION} from '../version.js';
-import {applyServerChatView} from './server-chat.js';
+import {applyServerChatView,createTurnPreview} from './server-chat.js';
 
 const base = '/api/plugins/scene-reader-jev/turn/';
 const project = chat => chat.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
 export const turnSource = chat => sha256Fallback(JSON.stringify(project(chat)));
 
-export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},reportError=()=>{},executionState=()=>({}),accepted=()=>{}}) {
+export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},judgeBusy=()=>{},refreshJudgment=async()=>{},syncSettings=()=>{},reportError=()=>{},executionState=()=>({}),accepted=()=>{}}) {
     let available = false, active = '', timer, busy = false, watching;
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
     let mutationTimer,mutationRoom='',mutations=[];
     let macroSeed,savedSettingsStamp;
+    const preview=createTurnPreview(typeof document==='undefined'?null:document);
+    let finishAction;
     let inputBound=false,initializing,lastCheck,unavailableReason='서버 플러그인 연결을 확인하지 못했어요.',fallbackNoticeBound=false;
-    let refreshingRoom='';
     const terminal=new Set(['completed','failed','stale','cancelled','interrupted']);
     function settingsStamp() {
         const ctx=context();
@@ -26,7 +27,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
             extensions.regex,extensions.disabledExtensions,extensions.connectionManager,
         ]));
     }
-    function lock(value){if(!frontend)return;frontend.setSendButtonState(value);value?frontend.deactivateSendButtons():frontend.activateSendButtons();}
+    let sendLocked=false;
+    function lock(value){if(!frontend||sendLocked===value)return;sendLocked=value;frontend.setSendButtonState(value);value?frontend.deactivateSendButtons():frontend.activateSendButtons();}
     const room = ctx => ({avatar:ctx.groupId ? '' : ctx.characters[ctx.characterId]?.avatar || '',
         group:String(ctx.groupId || ''), chat:String(ctx.chatId || '')});
     async function post(route,body) {
@@ -40,8 +42,10 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         }
         return response.json();
     }
-    function showStop(target,jobId) {
-        watching=target?{...target,jobId}:null;
+    function showStop(target,jobId,judging=false) {
+        if(Boolean(watching?.judging)!==judging)judgeBusy(judging);
+        if(!target){preview.clear();finishAction?.();finishAction=undefined;}
+        watching=target?{...target,jobId,judging}:null;
         const button=document.getElementById('sr-turn-stop');
         if(button)button.hidden=!watching;
     }
@@ -50,7 +54,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         const token = JSON.stringify(target);
         const observer=Symbol();
         active=observer;
-        let displayedRevision=0,displayError='';
+        let displayedRevision=0,displayError='',after;
         const current=()=>active===observer&&JSON.stringify(room(context()))===token;
         async function syncChat(state,final=false){
             if(!final){
@@ -58,43 +62,48 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                 const view=await post('view',{...target,jobId:state.jobId});
                 if(!current())return;
                 if(turnSource(context().chat)!==source)throw new Error('TURN_LOCAL_CHAT_CHANGED');
+                preview.clear();
                 await applyServerChatView(context(),frontend,view);
-                if(current())await refresh(state);
                 return view.chatRevision;
             }
-            await refresh(state);if(!current())return;
-            refreshingRoom=token;
-            try{await context().reloadCurrentChat();}
-            finally{if(refreshingRoom===token)refreshingRoom='';}
+            if(Number(state.chatRevision)>displayedRevision)displayedRevision=await syncChat(state);
+            if(current())await refresh(state);
         }
         const poll = async () => {
             if (!current()) return;
             let state;
-            try{state=await post('status',target);}
+            try{state=await post('status',{...target,jobId:jobId||watching?.jobId,after});}
             catch{if(current())timer=setTimeout(poll,1500);return;}
             if(!current())return;
             try {
                 if (!state || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
+                syncSettings(state);
+                const judging=state.actionName==='scene.judge';
                 const nextProgress=JSON.stringify([state.jobId,state.phase,state.report?.at(-1)]);
-                if(progressKey!==nextProgress){progress({...state,silent:restoring&&terminal.has(state.phase)});progressKey=nextProgress;}
+                if(progressKey!==nextProgress){progress({...state,restoring,silent:restoring&&terminal.has(state.phase)});progressKey=nextProgress;}
                 if (terminal.has(state.phase)) {
-                    // CHAT_CHANGED also fires during reloadCurrentChat. A restored
-                    // terminal job is already on disk and must never reload itself.
+                    // Reopening a completed room already restored its saved chat.
                     if(!restoring){
-                        if (state.saved || state.inputSaved || state.phase === 'completed') await syncChat(state,true);
+                        if(judging){if(state.saved)await refreshJudgment();}
+                        else if (state.saved || state.inputSaved || state.phase === 'completed') await syncChat(state,true);
                         if(!current())return;
-                        notice(state.phase === 'completed' ? state.kind==='action'?'서버 작업을 완료했어요.':'서버 답변과 후처리를 완료했어요.' : '서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
+                        if(state.phase!=='completed')notice('서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
                     }
                     if(!current())return;
+                    finishAction?.(state);
                     active='';showStop(null);lock(false);
                     return;
                 }
-                showStop(target,state.jobId);lock(true);
-                if(Number(state.chatRevision)>displayedRevision){
+                showStop(target,state.jobId,judging);
+                if(!judging&&Number(state.chatRevision)>displayedRevision){
                     const revision=await syncChat(state);
                     if(!current())return;
                     displayedRevision=revision;
                 }
+                watching.collecting=state.phase==='collecting'&&state.saved&&state.kind!=='action';
+                if(!judging)lock(!watching.collecting);
+                after=state.revision;
+                if(state.preview)preview.show(state.preview);
                 restoring=false;
                 displayError='';
             } catch(error) {
@@ -105,7 +114,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
                     notice('서버 진행 표시를 갱신하지 못했어요. 서버 작업은 계속 실행 중이에요.');
                 }
             }
-            if (current()) timer=setTimeout(poll,1500);
+            if (current()) timer=setTimeout(poll,Number.isInteger(after)&&!displayError?0:1500);
         };
         await poll();
     }
@@ -133,7 +142,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         try{
         const ctx=context();
         if(ctx.eventTypes.GROUP_WRAPPER_FINISHED)ctx.eventSource.on(ctx.eventTypes.GROUP_WRAPPER_FINISHED,()=>{groupDelegated=false;});
-        const restore=()=>{const target=room(context());if(refreshingRoom===JSON.stringify(target))return;
+        const restore=()=>{const target=room(context());
+            if(watching)progress({silent:true});
             clearTimeout(timer);active='';showStop(null);lock(false);if(target.chat)void follow(target,null,true);};
         ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,restore);
         document.getElementById('sr-turn-stop')?.addEventListener('click',()=>{
@@ -154,7 +164,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         if(ctx.eventTypes.MESSAGE_SENT){ctx.eventSource.on(ctx.eventTypes.MESSAGE_SENT,seed);ctx.eventSource.makeLast?.(ctx.eventTypes.MESSAGE_SENT,seed);}
         await bindServerInput({context,enabled:()=>available&&enabled(),submit,
             cancel:async()=>{if(watching)await post('cancel',watching).catch(error=>notice(error.message));},
-            watching:()=>Boolean(watching),lock,notice});
+            watching:()=>Boolean(watching&&!watching.collecting),lock,notice});
         restore();
         document.addEventListener('click',event=>{
             if(!available || !enabled() || native.is_send_press || !context().chatId ||
@@ -190,6 +200,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         return submit(ctx,type==='swipe'||type==='continue'?type:'normal',undefined,{macroSeed,preparedKind:type||'normal'});
     }
     async function submit(ctx,kind,action,boundary={}) {
+        const following=watching?.collecting && kind==='normal' && boundary.rawInput;
+        if(watching&&!following){if(action)throw new Error('현재 서버 작업이 끝난 뒤 실행해 주세요.');return {accepted:false};}
         if (busy) {if(action)throw new Error('서버 전송을 준비 중이에요.');return {accepted:false};}
         busy=true;
         if(kind!=='action'){clearTimeout(mutationTimer);mutations=[];}
@@ -198,7 +210,7 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         let jobId;
         try {
             await flush();
-            await ctx.saveChat?.();
+            if(!following)await ctx.saveChat?.();
             if (frontend?.saveSettings && settingsStamp()!==savedSettingsStamp) await frontend.saveSettings();
             if(JSON.stringify(room(context()))!==JSON.stringify(target))throw new Error('TURN_ROOM_CHANGED');
             const snapshot=await captureServerSnapshot(ctx,{input:action?document.getElementById('send_textarea')?.value||'':kind==='normal'?input:'',generationOptions,...boundary});
@@ -207,21 +219,18 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
             const previous=await post('status',target);
             if(previous?.source===source && ['failed','stale','cancelled','interrupted'].includes(previous.phase))jobId=sha256Fallback(jobId+previous.jobId);
             const state=await post('submit',{...target,kind,action,source,jobId,snapshot,previousJobId:previous?.jobId ?? null});
-            notice(action?'서버가 작업을 접수했어요.':'서버가 전송을 접수했어요.');
-            showStop(target,state.jobId);lock(true);accepted(kind);
+            const judging=action?.name==='scene.judge';
+            if(!judging)notice(action?'서버가 작업을 접수했어요.':'서버가 전송을 접수했어요.');
+            showStop(target,state.jobId,judging);if(!judging)lock(true);accepted(kind);
+            if(!action && boundary.rawInput && snapshot.input)preview.show({text:snapshot.input,name:ctx.name1,user:true});
+            const finished=action?new Promise(resolve=>{finishAction=resolve;}):null;
             void follow(target,state.jobId);
             if(!action)return {accepted:true};
-            if(action) {
-                busy=false;
-                while(JSON.stringify(room(context()))===JSON.stringify(target)) {
-                    const result=await post('status',target);
-                    if(result?.jobId!==state.jobId)throw new Error('서버 작업이 변경됐어요.');
-                    if(result.phase==='completed')return result.result;
-                    if(['failed','stale','cancelled','interrupted'].includes(result.phase))throw new Error(result.error||result.phase);
-                    await new Promise(resolve=>setTimeout(resolve,1000));
-                }
-                return {accepted:true};
-            }
+            busy=false;
+            const result=await finished;
+            if(!result)return {accepted:true};
+            if(result.phase==='completed')return result.result;
+            throw new Error(result.error||result.phase);
         } catch (error) {
             notice('서버 전송을 확인하지 못했어요 · '+error.message);
             if(jobId)void follow(target,jobId,true);else lock(false);
@@ -260,7 +269,9 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         return lastCheck;
     }
     function sourceChanged(name,index) {
-        if(!available||!enabled()||frontend?.is_send_press||!Number.isInteger(Number(index)))return;
+        if(!available||!enabled()||!Number.isInteger(Number(index)))return;
+        if(watching?.judging)void post('cancel',watching).catch(error=>notice(error.message));
+        else if(frontend?.is_send_press)return;
         const key=JSON.stringify(room(context()));
         if(mutationRoom!==key){mutations=[];mutationRoom=key;}
         mutations.push({name,index:Number(index)});clearTimeout(mutationTimer);

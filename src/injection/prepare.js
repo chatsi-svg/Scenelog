@@ -93,7 +93,8 @@ frame.details.world_direction = deps.fixedDecision(frame.prefs.worldDirection);
             ? frame.npcTargets[Number(frame.decisions.npc_target.slice(6))] || null : null);
         (frame.correctionSelection = selectExecutionCorrectionKeys(frame.decisions, frame.details));
         frame.characterDelivery={};
-        (frame.payload = await deps.buildInjection({ delivery:frame.characterDelivery, settings: frame.prefs, decisions: frame.decisions, villainProfile: frame.staged.villainProfile, npcProfile: frame.selectedSheetNpc ? null : frame.staged.npcProfile, sheetNpcTarget: frame.selectedSheetNpc?.name || '', sheetNpcId: frame.selectedSheetNpc?.id || '', presentSheetNpcNames:frame.resolvedCharacters.filter(person=>person.kind==='npc'&&person.presence==='active'&&person.participationEvidence!=='continuing').map(person=>person.name), antagonistActors:selectActingAntagonists(frame.resolvedCharacters,{socialEnabled:frame.prefs.socialEnabled,selectedTargetId:frame.selectedSheetNpc?.id}), eventActors:frame.castBindings||[], storyDirection:frame.storyDirection, eventProfile: frame.staged.eventProfile, privatePrompt: frame.prefs.privatePromptEnabled ? deps.ownerPrompt() : '', characterBlock: frame.characterBlock, characterContextBlock: frame.characterContextBlock, sexualBlock:frame.sexualExecution.text, continuityBlock: frame.continuityBlock, sheetCastNames: frame.sheetCastNames, activeWorldName:frame.world?.name||'', correctionDetails:frame.details, hasAdditions:Boolean(frame.additions?.length) },run.controller.signal));
+        const continuitySlot = '<SCENELOG_CONTINUITY_SLOT/>';
+        (frame.payload = await deps.buildInjection({ delivery:frame.characterDelivery, settings: frame.prefs, decisions: frame.decisions, villainProfile: frame.staged.villainProfile, npcProfile: frame.selectedSheetNpc ? null : frame.staged.npcProfile, sheetNpcTarget: frame.selectedSheetNpc?.name || '', sheetNpcId: frame.selectedSheetNpc?.id || '', presentSheetNpcNames:frame.resolvedCharacters.filter(person=>person.kind==='npc'&&person.presence==='active'&&person.participationEvidence!=='continuing').map(person=>person.name), antagonistActors:selectActingAntagonists(frame.resolvedCharacters,{socialEnabled:frame.prefs.socialEnabled,selectedTargetId:frame.selectedSheetNpc?.id}), eventActors:frame.castBindings||[], storyDirection:frame.storyDirection, eventProfile: frame.staged.eventProfile, privatePrompt: frame.prefs.privatePromptEnabled ? deps.ownerPrompt() : '', characterBlock: frame.characterBlock, characterContextBlock: frame.characterContextBlock, sexualBlock:frame.sexualExecution.text, continuityBlock: continuitySlot, sheetCastNames: frame.sheetCastNames, activeWorldName:frame.world?.name||'', correctionDetails:frame.details, hasAdditions:Boolean(frame.additions?.length) },run.controller.signal));
         run.assert();
         const activity=worldAgencyParts(frame.prefs,frame.decisions);
         frame.activitySummary={ids:activity.ids,progressBoost:frame.decisions.progress_boost==='yes',stalledTurns:frame.rec.progressionState?.turnsSinceMeaningfulProgress||0};
@@ -116,6 +117,17 @@ frame.details.world_direction = deps.fixedDecision(frame.prefs.worldDirection);
                 frame.characterDelivery.text=[carriedParts.text,frame.characterDelivery.text].filter(Boolean).join('\n\n');
             }
         }
+        // Record the slot after additions and carried-story prefixes have been applied.
+        for(const [key,target] of [['payload',frame],['scenePayload',frame.characterDelivery]]){
+            const text=target[key];
+            const token=continuitySlot+'\n\n';
+            const offset=text?.indexOf(token)??-1;
+            if(offset<0)continue;
+            frame.characterDelivery.continuitySlot ||= {};
+            frame.characterDelivery.continuitySlot[key]=offset;
+            target[key]=text.slice(0,offset)+(frame.continuityBlock?frame.continuityBlock+'\n\n':'')+text.slice(offset+token.length);
+        }
+        frame.characterDelivery.continuityLength=frame.continuityBlock?frame.continuityBlock.length+2:0;
         deps.noteDiagnostic?.('character_delivery_prepared', {module:'src/injection/prepare.js',status:'prepared',
             appliedCount:frame.characterTrace.reduce((n,p)=>n+(p.injectedRuleIds?.length||0),0),candidateCount:frame.characterTrace.reduce((n,p)=>n+(p.candidateCount||0),0),storedCount:frame.characterTrace.reduce((n,p)=>n+(p.storedRecordCount||0),0),
             characterChars:frame.characterDelivery.text?.length || 0,

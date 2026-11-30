@@ -25,8 +25,10 @@ export function startBacklog(getSceneConnectionSettings) {
 }
 export async function runBundledBacklog(...args) {
     const module = await engine;
-    if (module) await module.beforeGenerate(...args);
+    if (module) return module.beforeGenerate(...args);
 }
+
+export async function flushBacklogStorage(){await (await engine)?.flushPendingStorage?.();}
 
 export async function settleBundledBacklog() {
     const module=await engine;

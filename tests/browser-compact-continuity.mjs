@@ -4,7 +4,7 @@ export async function checkCompactContinuity(page,store,setViewportSize,root){
  await page.locator('#sr-settings-button').click();
  await page.locator('#sr-reasoner-profile').selectOption('test-profile');
  await page.locator('#sr-settings-tab-scene').click();
- await page.locator('#sr-continuity-enabled').check();
+ assert.equal(await page.locator('#sr-continuity-enabled').count(),0);
  await page.locator('[data-sr-tab="results"]').click();
  await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'What does the note say?'});await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);mock.chat.push({is_user:false,mes:'Hunter reads the note.'});await mock.emit('MESSAGE_RECEIVED',1);await mock.emit('GENERATION_ENDED');});
  await page.waitForFunction(()=>document.querySelector('#sr-continuity-results')?.textContent.includes('Hunter is reading the note.'));

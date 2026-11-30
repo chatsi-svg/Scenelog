@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 export async function checkRecoverySettings(page,store,requests,setViewportSize) {
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-shared').click();
     await page.locator('.sr-scene-toast').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
     assert.equal(await page.locator('.sr-connection-card > .sr-connection-grid > .sr-connection-pane').count(),3);
     assert.equal(await page.locator('.sr-connection-card details').count(),0,'keys stay open');

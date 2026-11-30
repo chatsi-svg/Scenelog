@@ -60,7 +60,6 @@ function setFormValues() {
     const emotionNow=deps.document.getElementById('sr-emotion-now');
     if(emotionNow) emotionNow.hidden=false;
     for (const [id,key] of [['sr-memory-charm','charmMemory'],['sr-memory-lorebook','lorebookMemory']]) { setChecked(id, MEMORY_REFERENCE_ENABLED && prefs[key]); const input = deps.document.getElementById(id); if (input) input.disabled = !MEMORY_REFERENCE_ENABLED; }
-    setChecked('sr-continuity-enabled', deps.settings.continuityEnabled);
     deps.renderReasonerProfiles();
     renderRecentTurns(deps.document, deps.settings);
     setChecked('sr-confidence', deps.settings.showConfidence);
@@ -110,7 +109,7 @@ async function saveGlobal(key, value) {
         deps.noteDiagnostic?.('character_behavior_changed',{module:'src/ui/forms/settings.js',status:'saved',mode:target.characterBehaviorMode});
         setFormValues();
     });
-    if (['recentTurns', 'continuityEnabled'].includes(key)) return deps.queueWrite('context-settings', async () => {
+    if (key==='recentTurns') return deps.queueWrite('context-settings', async () => {
         const target=deps.settings, chatKey=deps.stateChatKey();
         const previous={recentTurns:target.recentTurns,continuityEnabled:target.continuityEnabled};
         deps.invalidateReasonerJobs();
@@ -123,7 +122,6 @@ async function saveGlobal(key, value) {
         rec.repetitionGuard=null;
         rec.lastReasonerSource=null;
         rec.lastJudgment=null;
-        if(!target.continuityEnabled)rec.pendingContinuityCandidates=[];
         if(!rec.pendingPlan?.outputText)rec.pendingPlan=null;
         await deps.clearInjection({chatKey});
         await deps.persistChat(chatKey,rec);

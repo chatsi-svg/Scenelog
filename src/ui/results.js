@@ -109,7 +109,6 @@ function renderAll() {
     renderCharacterTurnResults();
     renderBackups();
     renderReasonerProfiles();
-    renderContinuity();
     const preview = document.getElementById('sr-prompt-preview');
     if (preview) preview.textContent = activeInjectionPayload || '현재 주입문 없음';
 }

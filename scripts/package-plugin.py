@@ -3,6 +3,9 @@ from pathlib import Path
 import hashlib
 import json
 import zipfile
+import sys
+
+verify_runtime = "--check-runtime" in sys.argv
 
 root = Path(__file__).resolve().parents[1]
 plugin = root / 'server-plugin'
@@ -11,7 +14,7 @@ package = json.loads((plugin / 'package.json').read_text(encoding='utf-8'))
 import re
 runtime = plugin / 'runtime'
 runtime.mkdir(exist_ok=True)
-(runtime / 'package.json').write_text('{"type":"module"}\n', encoding='utf-8')
+if not verify_runtime: (runtime / 'package.json').write_text('{"type":"module"}\n', encoding='utf-8')
 src = root / 'src'
 pending = [src / 'app/bootstrap.js', src / 'native/environment.js', src / 'vendor/100log/index.js', src / 'decision/classify.js', src / 'injection/paused.js', src / 'vendor/100log/memory-engine.js',
            src / 'vendor/100log/review-prompt.js']
@@ -43,7 +46,14 @@ while pending:
             relative = './' + relative
         return match.group(1) + relative + (separator + query if separator else '') + match.group(3)
     code = re.sub(r"((?:from\s+|import\s*)['\"])(\.[^'\"]+)(['\"])", rewrite_import, code)
-    target.write_text(code, encoding='utf-8')
+    if verify_runtime:
+        assert target.read_text(encoding='utf-8') == code, target
+        continue
+    target.write_text(code, newline='\n', encoding='utf-8')
+if verify_runtime:
+    assert set(runtime.rglob('*.js')) == {target_for(source) for source in copied}
+    sys.exit(0)
+
 provenance_path = root / 'scripts/provenance.json'
 provenance = json.loads(provenance_path.read_text(encoding='utf-8'))
 # Retire only files recorded as generated in the previous plugin manifest.

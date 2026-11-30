@@ -69,7 +69,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.2'});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.4'});
     const health=await post('turn/check');
     assert.equal(health.available,true);assert.deepEqual(health.checks,{server:true,runtime:true,storage:true});assert.equal(providerCalls,0);
     await post('storage/key',{key:'isolated-http-fixture'});
@@ -112,7 +112,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         await new Promise(resolve=>setTimeout(resolve,100));
     }
     assert.equal(state.phase,'completed',JSON.stringify(state)+' '+log.slice(-5000));
-    assert.equal(liveInputChecked,true);assert.ok(state.chatRevision>=3);
+    assert.equal(liveInputChecked,true);assert.ok(state.chatRevision>=2);
     const saved=(await fs.readFile(file,'utf8')).trimEnd().split('\n').map(JSON.parse);
     assert.equal(saved.at(-2).mes,'HTTP accepted input');assert.equal(saved.at(-1).mes,'Completed after the originating connection closed.');
     assert.equal(saved.at(-1).extra.sceneLogTurnId,jobId);assert.equal(providerCalls,1);

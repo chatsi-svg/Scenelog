@@ -45,16 +45,15 @@ export async function checkCharacterDeletion(page,store,requests,setViewportSize
     await page.waitForFunction(()=>document.getElementById('sr-character-versions').textContent.includes('저장된 인물이 없습니다'));
 
     await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     const count=page.locator('#sr-recent-turns'),continuity=page.locator('#sr-continuity-enabled');
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),count.selectOption('1')]);
     assert.equal(store.settings.global.recentTurns,1);
-    await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),continuity.check()]);
+    assert.equal(await continuity.count(),0);
     assert.equal(store.settings.global.continuityEnabled,true);assert.equal(store.settings.global.recentTurns,1);
     assert.equal(await count.locator('option[value="1"]').count(),1);
-    await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),continuity.uncheck()]);
     assert.equal(await count.inputValue(),'1','collection does not change foreground context settings');
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),count.selectOption('5')]);
-    await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),continuity.check()]);
     assert.equal(await count.inputValue(),'5');
     await open();await page.locator('#sr-settings-button').click();assert.equal(await count.inputValue(),'5');
     assert.equal(await count.locator('option[value="1"]').count(),1);

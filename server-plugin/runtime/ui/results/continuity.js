@@ -3,6 +3,7 @@ import {analysisFailureTitle,analysisFailureReason} from '../../continuity/failu
 export function createContinuityView(deps) {
 function renderReasonerProfiles() {
     const {settings, characterStore, backupList, reasonerProfiles, reasonerProfileError, characterAnalysisSelection, activeInjectionPayload} = deps.readState();
+    renderContinuity();
     const select = deps.document.getElementById('sr-reasoner-profile');
     if (!select) return;
     select.innerHTML = `<option value="">연결 프로필 선택</option>${reasonerProfiles.map((item) => `<option value="${deps.escapeHtml(item.id)}">${deps.escapeHtml(item.name)} · ${deps.escapeHtml(item.model)}</option>`).join('')}`;
@@ -15,8 +16,9 @@ function renderReasonerProfiles() {
 }
 
 function renderContinuity() {
-    const {settings,reasonerProfiles}=deps.readState();
+    const {settings,reasonerProfiles,backlogEnabled}=deps.readState();
     const root=deps.document.getElementById('sr-continuity-results');if(!root)return;
+    if(backlogEnabled){root.textContent='백로그 주입';return;}
     if(!settings.continuityEnabled){root.innerHTML='<p class="sr-help">연속성 추론이 꺼져 있습니다.</p>';return;}
     const rec=deps.record(),trace=rec?.lastContinuityTrace?.contract===COMPACT_CONTRACT?rec.lastContinuityTrace:{};
     const context=compactContext(rec,{record:rec,chatRef:deps.stateChatKey?.(),chat:deps.getContext().chat||[],fingerprint:deps.stableFingerprint,inherited:Boolean(rec?.sharedReference||rec?.legacyCarryReferenceV1)});

@@ -916,6 +916,9 @@
 #scene-reader-dialog .sr-backlog-collection-card .hundredlog-toggle { min-height: 32px; }
 #scene-reader-dialog .sr-backlog-collection-card .hundredlog-actions:empty { display: none; }
 #scene-reader-dialog .sr-backlog-cleanup-field { gap: 4px; flex-wrap: nowrap; }
+@media (max-width: 380px) {
+    #scene-reader-dialog .sr-backlog-collection-card .hundredlog-setting-grid > label:has(.sr-backlog-cleanup-field) { grid-template-columns: minmax(0, 1fr) max-content; }
+}
 #scene-reader-dialog .sr-backlog-collection-card .hundredlog-number-field input { width: 42px; flex: 0 0 42px; padding-inline: 4px; }
 #scene-reader-dialog .sr-backlog-cleanup-field .menu_button { margin-inline-start: 8px; padding-inline: 5px; white-space: nowrap; }
 #scene-reader-dialog #sr-translation-profile-slot > div { display: grid; gap: 4px; min-width: 0; }

@@ -9,7 +9,7 @@ function resultLabel(row) {
     return STATES[row.state];
 }
 
-export function createCurrentStatusView({hub,document,getScope=()=>'',getContinuityEnabled=()=>true}) {
+export function createCurrentStatusView({hub,document,getScope=()=>'',backlogEnabled=()=>false,getContinuityEnabled=()=>true}) {
     const model=createCurrentStatusModel({getContinuityEnabled});
     let sequence=0,scope=getScope(),open=false,bound=null,boundDialog=null;
     let activityObserver;
@@ -40,7 +40,7 @@ export function createCurrentStatusView({hub,document,getScope=()=>'',getContinu
         panel.hidden=!open;
         if(!open){activityObserver?.disconnect();return;}
         const title=document.createElement('strong');title.textContent=TITLES[state.tone];
-        const note=document.createElement('p');note.className='sr-status-note';note.textContent='실제 주입은 전송 요청에서, 연속성 추론은 분석 실행 결과로 확인합니다. 자세한 분석 내용은 아래 연속성 추론에서 확인하세요.';
+        const note=document.createElement('p');note.className='sr-status-note';note.textContent=backlogEnabled()?'백로그 주입':'실제 주입은 전송 요청에서, 연속성 추론은 분석 실행 결과로 확인합니다. 자세한 분석 내용은 아래 연속성 추론에서 확인하세요.';
         const rows=document.createElement('div');rows.className='sr-status-rows';
         const order={delivery:0,continuity:1};
         for(const row of state.rows.filter(row=>row.id in order||row.state==='failed').sort((a,b)=>(order[a.id]??2)-(order[b.id]??2))){

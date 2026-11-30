@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 export async function checkCommonPreferences(page,store,requests){
     await page.evaluate(()=>mock.emit('GENERATION_ENDED'));
     await page.locator('#sr-injection-mode').evaluate(e=>e.closest('details').open=true);
-    if(!await page.locator('#sr-injection-mode').isVisible())await page.locator('#sr-settings-button').click();
+    if(!await page.locator('#sr-settings-tab-scene').isVisible())await page.locator('#sr-settings-button').click();
+    await page.locator('#sr-settings-tab-scene').click();
     await page.locator('#sr-injection-mode').selectOption('entry');await page.locator('[data-sr-kind="scene"][data-sr-gap="0"]').click();
     await page.waitForFunction(()=>!document.getElementById('sr-injection-mode').disabled&&document.getElementById('sr-injection-mode').value==='entry');
     const original=structuredClone(store.chat),room=await page.evaluate(()=>ctx.chatId),before=requests.filter(r=>r.url.endsWith('/systemone')).length;

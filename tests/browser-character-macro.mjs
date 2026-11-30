@@ -6,7 +6,7 @@ export async function checkCharacterMacro(page,store,requests,setViewportSize) {
     if(store.settings.global.injectionPlacementsV1)for(const profile of Object.values(store.settings.global.injectionPlacementsV1.profiles)){profile.characterMacroEnabled=false;profile.character='depth';}
     await page.evaluate(()=>localStorage.removeItem('scene-reader-owner-unlocked-v1'));
     await page.reload();
-    await page.locator('#sr-extension-open').evaluate(e=>e.closest('details').open=true);
+    if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('#sr-settings-button').click();
     await page.locator('#sr-settings-tab-scene').click();

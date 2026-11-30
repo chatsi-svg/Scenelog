@@ -14,7 +14,7 @@ await deps.waitForOutputChanges?.();
     if (deps.judgeInFlight) await deps.judgeCompletionPromise;
     run.assert();
     if (!deps.settings.enabled) throw new Error('씬판독기가 꺼져 있습니다.');
-    deps.showActivity('입력 확인 중…');
+    deps.showActivity(frame.trigger==='manual'?'현재 장면을 판독하고 있습니다…':'입력 확인 중…');
     (frame.context = undefined);
     try { frame.context = deps.recentContext(frame.pendingUserText); }
     catch (error) { deps.updateActivity(error.message, { error: true }); throw error; }
