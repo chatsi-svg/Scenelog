@@ -3,26 +3,37 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {sha256Fallback} from '../src/shared/security.js';
 import {HUB_VERSION} from '../src/version.js';
+import {applyServerChatView} from '../src/adapters/server-chat.js';
+import {createServerProgress} from '../src/ui/server-progress.js';
 
 const source=(await readFile(new URL('../src/adapters/server-turn.js',import.meta.url),'utf8'))
     .replace(/^import .*\r?\n/gm,'').replace('export const turnSource','const turnSource')
     .replace('export function createServerTurns','function createServerTurns')
-    .replace("import('/script.js')",'Promise.resolve(frontend)');
-const load=new Function('sha256Fallback','captureServerSnapshot','bindServerInput','fetch','document','frontend','HUB_VERSION',source+'\nreturn createServerTurns;');
-function fixture({caps={available:false,protocol:1,engine:'node',reason:'TURN_NODE_22_REQUIRED'},networkError=false,bindingError=false,health,bindingWait}={}) {
-    const listeners={},notices=[],requests=[],indicator={},stop={addEventListener(){}};
+    .replace("import('/script.js')",'Promise.resolve(hostFrontend)');
+const load=new Function('sha256Fallback','captureServerSnapshot','bindServerInput','fetch','document','hostFrontend','HUB_VERSION','applyServerChatView','setTimeout','clearTimeout',source+'\nreturn createServerTurns;');
+function fixture({caps={available:false,protocol:1,engine:'node',reason:'TURN_NODE_22_REQUIRED'},networkError=false,bindingError=false,health,bindingWait,progress=()=>{}}={}) {
+    const listeners={},notices=[],requests=[],indicator={},stop={addEventListener(){}},events={},timers=new Map(),errors=[];
+    let state=null,acceptedState,reloads=0,timerSequence=0;
     const document={getElementById:id=>id==='sr-turn-execution-status'?indicator:id==='sr-turn-stop'?stop:null,
         addEventListener(name,callback){(listeners[name]??=[]).push(callback);},querySelector:()=>null};
     const context={chatId:'room',characterId:0,characters:[{avatar:'Dana.png'}],chat:[],chatMetadata:{},extensionSettings:{},accountStorage:{getState:()=>({})},
-        shouldSendOnEnter:()=>true,eventTypes:{CHAT_CHANGED:'chat'},eventSource:{on(){},makeLast(){}},getRequestHeaders:()=>({})};
+        shouldSendOnEnter:()=>true,eventTypes:{CHAT_CHANGED:'chat'},eventSource:{on(name,fn){(events[name]??=[]).push(fn);},makeLast(){},async emit(name){for(const fn of events[name]||[])await fn();}},getRequestHeaders:()=>({}),
+        async reloadCurrentChat(){reloads++;await context.eventSource.emit('chat');}};
     let bound=0;
-    const frontend={setSendButtonState(){},activateSendButtons(){},deactivateSendButtons(){}};
-    const fetch=async(url,options)=>{requests.push({url,options});if(networkError)throw Error('Offline');return Response.json(url.endsWith('capabilities')?caps:url.endsWith('/check')?health:null);};
+    const drawn=[];
+    const frontend={updateChatMetadata(value){context.chatMetadata=value;},redisplayChat(){drawn.push(context.chat.map(m=>m.mes));},setSendButtonState(){},activateSendButtons(){},deactivateSendButtons(){}};
+    const fetch=async(url,options)=>{requests.push({url,options});if(networkError)throw Error('Offline');
+        if(url.endsWith('/submit'))state=acceptedState;
+        if(url.endsWith('/view'))return Response.json({jobId:state.jobId,chatRevision:state.chatRevision,metadata:{},messages:[{is_user:true,mes:'Saved input'},...(state.saved?[{is_user:false,mes:'Saved reply'}]:[])]});
+        return Response.json(url.endsWith('capabilities')?caps:url.endsWith('/check')?health:state);};
     const bind=async()=>{bound++;await bindingWait;if(bindingError)throw Error('Host module unavailable');};
-    const create=load(sha256Fallback,async()=>({}),bind,fetch,document,frontend,HUB_VERSION);
-    const turns=create({context:()=>context,enabled:()=>true,notice:text=>notices.push(text)});
+    const create=load(sha256Fallback,async()=>({}),bind,fetch,document,frontend,HUB_VERSION,applyServerChatView,
+        fn=>{const id=++timerSequence;timers.set(id,fn);return id;},id=>timers.delete(id));
+    const turns=create({context:()=>context,enabled:()=>true,notice:text=>notices.push(text),progress,reportError:error=>errors.push(error)});
     const send=(selectorMatch='#send_but')=>{const event={target:{closest:selector=>selector.includes(selectorMatch)?{id:selectorMatch.slice(1)}:null},stopped:false,preventDefault(){},stopImmediatePropagation(){this.stopped=true;}};for(const callback of listeners.click||[])callback(event);return event;};
-    return {turns,context,indicator,notices,requests,send,get bound(){return bound;}};
+    return {turns,context,indicator,notices,requests,send,errors,drawn,
+        set state(value){state=value;},set acceptedState(value){acceptedState=value;},get reloads(){return reloads;},get pending(){return timers.size;},
+        async poll(){const scheduled=[...timers.values()];timers.clear();for(const fn of scheduled)await fn();},get bound(){return bound;}};
 }
 test('an unavailable native server explains its requirement on the first send instead of remaining silent',async()=>{
     const f=fixture();await f.turns.init();assert.equal(f.turns.enabled,false);assert.equal(f.bound,0);
@@ -78,4 +89,52 @@ test('an unavailable server still permits browsing stored swipes while blocking 
     f.context.chat.push({is_user:false,mes:'Old reply',swipes:['Old reply','Stored alternative'],swipe_id:0});
     let aborted=false;assert.equal(await f.turns.handoff('swipe',()=>{aborted=true;}),true);assert.equal(aborted,true);
     assert.ok(f.requests.every(request=>!request.url.endsWith('/submit')));
+});
+
+test('accepted input and assembly progress render while the server works, and reload never repeats a completion',async()=>{
+    const rendered=[],progress=createServerProgress({status:()=>{},activity:(text)=>rendered.push(text),toast:()=>{}});
+    const caps={available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:HUB_VERSION};
+    const f=fixture({caps,progress});await f.turns.init();await new Promise(resolve=>setImmediate(resolve));
+    f.context.chat.push({name:'User',is_user:true,mes:'Hello'});
+    f.acceptedState={jobId:'live',kind:'normal',source:sha256Fallback(JSON.stringify(f.context.chat.map(m=>[m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]))),phase:'preparing',chatRevision:0,
+        report:[{kind:'activity',sequence:1,text:'입력 확인 중…',reset:true}]};
+    await f.turns.handoff('normal',()=>{});await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(rendered.includes('입력 확인 중…'));
+    const working={jobId:'live',kind:'normal',phase:'preparing',inputSaved:true,chatRevision:1,report:[{kind:'activity',sequence:2,text:'판독 완료 · 필요한 주입문을 조립하고 있습니다…'}]};
+    f.state=working;await f.poll();assert.deepEqual(f.drawn,[['Saved input']]);assert.equal(f.reloads,0);assert.equal(f.pending,1);
+    assert.ok(rendered.some(text=>text.includes('주입문')));assert.equal(f.notices.length,1);
+    f.state={...working,phase:'collecting',saved:true,chatRevision:2};await f.poll();
+    assert.deepEqual(f.drawn.at(-1),['Saved input','Saved reply']);assert.equal(f.reloads,0);assert.equal(f.pending,1);
+    assert.equal(f.notices.filter(text=>text.includes('완료')).length,0);
+    f.state={...working,phase:'completed',saved:true,chatRevision:3};await f.poll();
+    assert.equal(f.reloads,1);assert.equal(f.pending,0);assert.equal(f.notices.filter(text=>text.includes('완료')).length,1);
+    for(let i=0;i<5;i++)await f.context.eventSource.emit('chat');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.reloads,1);assert.equal(f.notices.filter(text=>text.includes('완료')).length,1);assert.equal(f.pending,0);
+});
+
+test('manual judgment completes once even when its unchanged chat emits CHAT_CHANGED during the reload',async()=>{
+    const f=fixture({caps:{available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:HUB_VERSION}});
+    await f.turns.init();await new Promise(resolve=>setImmediate(resolve));
+    f.context.chat.push({is_user:true,mes:'Read this turn'});
+    const source=sha256Fallback(JSON.stringify(f.context.chat.map(m=>[m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId])));
+    f.acceptedState={jobId:'manual',kind:'action',source,phase:'preparing',report:[]};
+    const action=f.turns.action('scene.judge',{});await new Promise(resolve=>setImmediate(resolve));
+    f.state={jobId:'manual',kind:'action',source,phase:'completed',saved:true,chatRevision:2,result:{judged:true}};
+    await f.poll();assert.deepEqual(await action,{judged:true});await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.reloads,1);assert.equal(f.pending,0);assert.equal(f.notices.filter(text=>text.includes('완료')).length,1);
+    await f.context.eventSource.emit('chat');await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.reloads,1);assert.equal(f.notices.filter(text=>text.includes('완료')).length,1);
+});
+
+test('a progress renderer error is diagnosed and retried without losing the accepted server job',async()=>{
+    let attempts=0;
+    const f=fixture({caps:{available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:HUB_VERSION},
+        progress:()=>{if(++attempts===1)throw new Error('Display failed');}});
+    await f.turns.init();await new Promise(resolve=>setImmediate(resolve));f.context.chat.push({is_user:true,mes:'Hi'});
+    f.acceptedState={jobId:'retry-progress',phase:'generating',report:[]};
+    await f.turns.handoff('normal',()=>{});await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(f.errors.length,1);assert.equal(f.pending,1);
+    await f.poll();assert.equal(attempts,2);assert.equal(f.pending,1);
+    f.state={jobId:'retry-progress',phase:'cancelled'};await f.poll();assert.equal(f.pending,0);
 });

@@ -12,7 +12,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
     let expected=fs.readFileSync(location.file,'utf8'),child,sequence=0,closed=false,committing=false;
     const rows=expected.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
     const controller=new AbortController(),pending=new Map(),requests=new Map(),reports=[];
-    let lastError,actionResult,settingsChanges,inputSaved=false,outputSaved=false,reportSequence=0;
+    let lastError,actionResult,settingsChanges,inputSaved=false,outputSaved=false,reportSequence=0,chatRevision=0;
     const appliedSettings=new Map();
     let prefix=input.kind==='normal'||input.kind==='action'?rows.length-1:rows.length-2;
     if(location.group && input.kind==='regenerate') {
@@ -57,7 +57,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                             expected=await saveTurnOutput({file:location.file,expectedFile:expected,captured,kind:message.generationKind,group:location.group,
                                 prefix,jobId:input.jobId,user:req.user.profile.handle,character:location.avatar||location.group,
                                 backups:req.user.directories.backups,signal:controller.signal},write);
-                            outputSaved=true;prefix=captured.length-1-(['continue','swipe'].includes(message.nextKind)?1:0);
+                            outputSaved=true;chatRevision++;prefix=captured.length-1-(['continue','swipe'].includes(message.nextKind)?1:0);
                             applySettings(message.settingsChanges);
                         }finally{committing=false;}
                         if(child.connected)child.send({type:'response',id:message.id,value:{saved:true}});
@@ -72,7 +72,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                     committing=true;
                     try {
                         await write(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
-                        expected=fs.readFileSync(location.file,'utf8');prefix=captured.length-1;inputSaved=true;
+                        expected=fs.readFileSync(location.file,'utf8');prefix=captured.length-1;inputSaved=true;chatRevision++;
                         applySettings(message.settingsChanges);
                     }finally{committing=false;}
                     if(child.connected)child.send({type:'response',id:message.id,value:{inputSaved:true}});
@@ -136,13 +136,13 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
                     if(projection(captured.slice(1))!==input.source || fs.readFileSync(location.file,'utf8')!==expected)throw fail('TURN_SOURCE_CHANGED');
                     await (await writer())(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
                     expected=fs.readFileSync(location.file,'utf8');
-                    outputSaved=true;
+                    outputSaved=true;chatRevision++;
                     return {saved:true};
                 }
                 expected=await saveTurnOutput({file:location.file,expectedFile:expected,captured,kind,group:location.group,prefix,
                     jobId:input.jobId,user:req.user.profile.handle,character:location.avatar||location.group,
                     backups:req.user.directories.backups,signal:controller.signal,stale:!current()},await writer());
-                outputSaved=true;
+                outputSaved=true;chatRevision++;
             }finally{committing=false;}
             if(!current())throw fail('TURN_SOURCE_CHANGED');
             return {saved:true};
@@ -157,7 +157,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
             try {
                 if(fs.readFileSync(location.file,'utf8')!==expected)throw fail('TURN_SOURCE_CHANGED');
                 await (await writer())(captured,location.file,true,req.user.profile.handle,location.avatar||location.group,req.user.directories.backups);
-                expected=fs.readFileSync(location.file,'utf8');
+                expected=fs.readFileSync(location.file,'utf8');chatRevision++;
                 applySettings(result.settingsChanges);
             }finally{committing=false;}
         },
@@ -166,6 +166,7 @@ function createNativeHost(req,{root,location,input,saveChat,send,serverRoot=proc
         settingsChanges:()=>settingsChanges,
         inputSaved:()=>inputSaved,
         outputSaved:()=>outputSaved,
+        chatRevision:()=>chatRevision,
         resolveError:error=>controller.signal.aborted?controller.signal.reason:error,
         cancel:()=>abort('TURN_CANCELLED'),
         async close(){closed=true;watcher.close();for(const item of requests.values())item.abort();if(child){children.delete(child);child.kill();}},

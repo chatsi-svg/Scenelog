@@ -10,7 +10,7 @@ function fileFor(root, room) {
     return path.join(root, 'storage-v2', 'turns', id(room) + '.json');
 }
 function publicState(state) {
-    return state && {jobId:state.jobId, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
+    return state && {jobId:state.jobId, kind:state.kind, source:state.source, phase:state.phase, saved:state.saved, inputSaved:state.inputSaved,chatRevision:state.chatRevision,failedPhase:state.failedPhase,error:state.error,report:state.report,result:state.result,settingsChanges:state.settingsChanges};
 }
 
 async function status(root, room) {
@@ -19,7 +19,13 @@ async function status(root, room) {
     if (state && !terminal.has(state.phase) && !running.has(file))
         return {...publicState(state), phase:'interrupted'};
     const live=running.get(file)?.host;
-    return publicState(live?.report?{...state,report:live.report()}:state);
+    return publicState(live?{...state,
+        ...(live.report?{report:live.report()}:{}),
+        ...(live.inputSaved?{inputSaved:live.inputSaved()}:{}),
+        ...(live.outputSaved?{saved:live.outputSaved()}:{}),
+        ...(live.chatRevision?{chatRevision:live.chatRevision()}:{}),
+        ...(live.settingsChanges?{settingsChanges:live.settingsChanges()}:{}),
+    }:state);
 }
 
 // The host must perform an atomic source check inside saveReply and make both
@@ -41,7 +47,7 @@ function createTurnWorker(host) {
             // An interrupted process has no live owner. The matching previousJobId
             // is the explicit retry boundary; a live job remains protected above.
             if (!await host.sourceIsCurrent(input)) throw conflict('TURN_SOURCE_CHANGED');
-            const state = {jobId, source, phase:'accepted', saved:false};
+            const state = {jobId, kind:input.kind, source, phase:'accepted', saved:false};
             const persist = () => atomic(root, file, JSON.stringify(state));
             await persist();
             const accepted = publicState(state);
@@ -51,6 +57,7 @@ function createTurnWorker(host) {
                     if(host.report)state.report=host.report();
                     if(host.inputSaved)state.inputSaved=host.inputSaved();
                     if(host.outputSaved)state.saved=host.outputSaved();
+                    if(host.chatRevision)state.chatRevision=host.chatRevision();
                     if(host.settingsChanges)state.settingsChanges=host.settingsChanges();
                     await persist();
                 }

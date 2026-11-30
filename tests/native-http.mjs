@@ -36,12 +36,14 @@ jev.request=async({payload})=>{const body=JSON.parse(payload);return Response.js
 const choice=key==='scene_status'?'ordinary':['none','no','hold','normal','ordinary'].find(value=>value in(q.criteria||{}))||Object.keys(q.criteria||{})[0];
 return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',choice,confidence:1}];}))});};
 `);
-    let providerCalls=0;
+    let providerCalls=0,releaseProvider;
+    const providerWaiting=new Promise(resolve=>releaseProvider=resolve);
+    t.after(()=>releaseProvider());
     const provider=http.createServer(async(req,res)=>{
         let body='';for await(const data of req)body+=data;
         const input=JSON.parse(body);assert.ok(JSON.stringify(input.messages).includes('HTTP accepted input'));
         assert.ok(JSON.stringify(input.messages).includes('A careful librarian.'));
-        providerCalls++;await new Promise(resolve=>setTimeout(resolve,300));
+        providerCalls++;await providerWaiting;
         res.writeHead(200,{'Content-Type':'application/json'});
         res.end(JSON.stringify({choices:[{message:{role:'assistant',content:'Completed after the originating connection closed.'}}]}));
     });
@@ -67,7 +69,7 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
         const result=await response.json();assert.equal(response.status,200,route+' '+JSON.stringify(result));return result;
     }
     assert.deepEqual(Object.fromEntries(Object.entries(await post('turn/capabilities')).filter(([key])=>key!=='user')),
-        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.1'});
+        {available:true,protocol:1,engine:'node',compactSnapshot:2,pluginVersion:'1.1.2'});
     const health=await post('turn/check');
     assert.equal(health.available,true);assert.deepEqual(health.checks,{server:true,runtime:true,storage:true});assert.equal(providerCalls,0);
     await post('storage/key',{key:'isolated-http-fixture'});
@@ -94,13 +96,23 @@ return [key,q.type==='noul'?{type:'noul',noul:0,confidence:1}:{type:'choice',cho
     const target={avatar:'Dana.png',chat:'room',group:''},jobId='http-'+Date.now();
     const accepted=await post('turn/submit',{...target,jobId,source:output.projection(rows.slice(1)),kind:'normal',snapshot});
     assert.equal(accepted.phase,'accepted');
-    let state;
+    let state,liveInputChecked=false;
     for(let i=0;i<300;i++){
         state=await post('turn/status',target);
+        if(providerCalls&&!liveInputChecked){
+            assert.equal(state.inputSaved,true);assert.ok(state.chatRevision>=1);
+            assert.ok(state.report.some(item=>item.kind==='activity'&&/판독|주입/.test(item.text)),JSON.stringify(state.report));
+            const live=(await fs.readFile(file,'utf8')).trimEnd().split('\n').map(JSON.parse);
+            assert.equal(live.at(-1).mes,'HTTP accepted input');assert.equal(live.at(-1).is_user,true);
+            const view=await post('turn/view',{...target,jobId});
+            assert.equal(view.messages.at(-1).mes,'HTTP accepted input');assert.equal(view.metadata.integrity,'http-test');
+            liveInputChecked=true;releaseProvider();
+        }
         if(['completed','failed','stale','cancelled'].includes(state.phase))break;
         await new Promise(resolve=>setTimeout(resolve,100));
     }
     assert.equal(state.phase,'completed',JSON.stringify(state)+' '+log.slice(-5000));
+    assert.equal(liveInputChecked,true);assert.ok(state.chatRevision>=3);
     const saved=(await fs.readFile(file,'utf8')).trimEnd().split('\n').map(JSON.parse);
     assert.equal(saved.at(-2).mes,'HTTP accepted input');assert.equal(saved.at(-1).mes,'Completed after the originating connection closed.');
     assert.equal(saved.at(-1).extra.sceneLogTurnId,jobId);assert.equal(providerCalls,1);

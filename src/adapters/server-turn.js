@@ -2,17 +2,20 @@ import {sha256Fallback} from '../shared/security.js';
 import {captureServerSnapshot} from './server-snapshot.js';
 import {bindServerInput} from './server-input.js';
 import {HUB_VERSION} from '../version.js';
+import {applyServerChatView} from './server-chat.js';
 
 const base = '/api/plugins/scene-reader-jev/turn/';
 const project = chat => chat.map(m => [m.name,m.is_user,m.is_system,m.send_date,m.swipe_id,m.mes,m.is_hidden,m.extra?.isHidden,m.extra?.sceneLogTurnId]);
 export const turnSource = chat => sha256Fallback(JSON.stringify(project(chat)));
 
-export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},executionState=()=>({}),accepted=()=>{}}) {
+export function createServerTurns({context,enabled,notice,flush=async()=>{},refresh=async()=>{},progress=()=>{},reportError=()=>{},executionState=()=>({}),accepted=()=>{}}) {
     let available = false, active = '', timer, busy = false, watching;
     let input='',generationOptions={},groupDelegated=false,frontend,progressKey='';
     let mutationTimer,mutationRoom='',mutations=[];
     let macroSeed,savedSettingsStamp;
     let inputBound=false,initializing,lastCheck,unavailableReason='서버 플러그인 연결을 확인하지 못했어요.',fallbackNoticeBound=false;
+    let refreshingRoom='';
+    const terminal=new Set(['completed','failed','stale','cancelled','interrupted']);
     function settingsStamp() {
         const ctx=context();
         const extensions=ctx.extensionSettings;
@@ -47,26 +50,62 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         const token = JSON.stringify(target);
         const observer=Symbol();
         active=observer;
+        let displayedRevision=0,displayError='';
+        const current=()=>active===observer&&JSON.stringify(room(context()))===token;
+        async function syncChat(state,final=false){
+            if(!final){
+                const source=turnSource(context().chat);
+                const view=await post('view',{...target,jobId:state.jobId});
+                if(!current())return;
+                if(turnSource(context().chat)!==source)throw new Error('TURN_LOCAL_CHAT_CHANGED');
+                await applyServerChatView(context(),frontend,view);
+                if(current())await refresh(state);
+                return view.chatRevision;
+            }
+            await refresh(state);if(!current())return;
+            refreshingRoom=token;
+            try{await context().reloadCurrentChat();}
+            finally{if(refreshingRoom===token)refreshingRoom='';}
+        }
         const poll = async () => {
-            if (active !== observer || JSON.stringify(room(context())) !== token) return;
+            if (!current()) return;
+            let state;
+            try{state=await post('status',target);}
+            catch{if(current())timer=setTimeout(poll,1500);return;}
+            if(!current())return;
             try {
-                const state = await post('status',target);
-                if (active !== observer || JSON.stringify(room(context())) !== token) return;
                 if (!state || (jobId && state.jobId !== jobId)) {active='';showStop(null);lock(false);return;}
                 const nextProgress=JSON.stringify([state.jobId,state.phase,state.report?.at(-1)]);
-                if(progressKey!==nextProgress){progressKey=nextProgress;progress({...state,silent:restoring&&['completed','failed','stale','cancelled','interrupted'].includes(state.phase)});}
-                if (['completed','failed','stale','cancelled','interrupted'].includes(state.phase)) {
-                    active='';showStop(null);lock(false);
-                    if (!restoring || turnSource(context().chat) === state.source) {
-                        if (state.saved || state.inputSaved || state.phase === 'completed') {await refresh(state);await context().reloadCurrentChat();}
-                        notice(state.phase === 'completed' ? '서버 답변과 후처리를 완료했어요.' : '서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
+                if(progressKey!==nextProgress){progress({...state,silent:restoring&&terminal.has(state.phase)});progressKey=nextProgress;}
+                if (terminal.has(state.phase)) {
+                    // CHAT_CHANGED also fires during reloadCurrentChat. A restored
+                    // terminal job is already on disk and must never reload itself.
+                    if(!restoring){
+                        if (state.saved || state.inputSaved || state.phase === 'completed') await syncChat(state,true);
+                        if(!current())return;
+                        notice(state.phase === 'completed' ? state.kind==='action'?'서버 작업을 완료했어요.':'서버 답변과 후처리를 완료했어요.' : '서버 작업을 마치지 못했어요 · '+(state.error || state.phase));
                     }
+                    if(!current())return;
+                    active='';showStop(null);lock(false);
                     return;
                 }
                 showStop(target,state.jobId);lock(true);
+                if(Number(state.chatRevision)>displayedRevision){
+                    const revision=await syncChat(state);
+                    if(!current())return;
+                    displayedRevision=revision;
+                }
                 restoring=false;
-            } catch { /* The server owns the accepted turn while the client reconnects. */ }
-            if (active === observer) timer=setTimeout(poll,1500);
+                displayError='';
+            } catch(error) {
+                // A UI exception is not a lost server connection. Keep observing
+                // the server and retry the unrendered update, with one diagnostic.
+                if(displayError!==error.message){
+                    displayError=error.message;reportError(error);
+                    notice('서버 진행 표시를 갱신하지 못했어요. 서버 작업은 계속 실행 중이에요.');
+                }
+            }
+            if (current()) timer=setTimeout(poll,1500);
         };
         await poll();
     }
@@ -94,7 +133,8 @@ export function createServerTurns({context,enabled,notice,flush=async()=>{},refr
         try{
         const ctx=context();
         if(ctx.eventTypes.GROUP_WRAPPER_FINISHED)ctx.eventSource.on(ctx.eventTypes.GROUP_WRAPPER_FINISHED,()=>{groupDelegated=false;});
-        const restore=()=>{clearTimeout(timer);active='';showStop(null);lock(false);const target=room(context());if(target.chat)void follow(target,null,true);};
+        const restore=()=>{const target=room(context());if(refreshingRoom===JSON.stringify(target))return;
+            clearTimeout(timer);active='';showStop(null);lock(false);if(target.chat)void follow(target,null,true);};
         ctx.eventSource.on(ctx.eventTypes.CHAT_CHANGED,restore);
         document.getElementById('sr-turn-stop')?.addEventListener('click',()=>{
             if(watching)void post('cancel',watching).catch(error=>notice(error.message));

@@ -37,6 +37,13 @@ function register(router,safeRoot) {
     api('capabilities', req => ({...capabilities(),user:req.user.profile.handle}));
     api('check', (_req,root) => require('./native-health.cjs').checkNativeServer(root));
     api('status', (req,root) => status(root,locate(req,req.body).room));
+    api('view',async(req,root)=>{
+        const location=locate(req,req.body),state=await status(root,location.room);
+        if(!state||state.jobId!==req.body.jobId)throw fail('TURN_ROOM_CHANGED');
+        const contents=await fs.promises.readFile(location.file,'utf8');
+        const [header,...messages]=contents.trimEnd().split(/\r?\n/).map(line=>JSON.parse(line));
+        return {jobId:state.jobId,chatRevision:state.chatRevision,metadata:header.chat_metadata||{},messages};
+    });
     api('cancel', (req,root) => {
         const location=locate(req,req.body),key=JSON.stringify([root,location.room]);
         const job=active.get(key);

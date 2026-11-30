@@ -3,6 +3,33 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServerProgress} from '../src/ui/server-progress.js';
 import {bindServerCheck,serverCheckMessage} from '../src/ui/server-check.js';
+import {createActivity} from '../src/ui/activity.js';
+import {createServerSettingsSync} from '../src/adapters/server-settings.js';
+
+test('checkpoint settings advance through input, card and preset macros without overwriting local changes',()=>{
+    const sync=createServerSettingsSync(),account={counter:0};
+    const ctx={extensionSettings:{variables:{global:{counter:0}}},accountStorage:{getState:()=>account,setItem:(key,value)=>account[key]=value,removeItem:key=>delete account[key]}};
+    const update=value=>({jobId:'macro',settingsChanges:['variables','accountStorage'].map(kind=>({kind,entries:[{key:'counter',beforeExists:true,before:0,value}]}))});
+    sync(ctx,update(1));assert.equal(ctx.extensionSettings.variables.global.counter,1);assert.equal(account.counter,1);
+    sync(ctx,update(3));assert.equal(ctx.extensionSettings.variables.global.counter,3);assert.equal(account.counter,3);
+    ctx.extensionSettings.variables.global.counter=42;account.counter=42;
+    sync(ctx,update(4));assert.equal(ctx.extensionSettings.variables.global.counter,42);assert.equal(account.counter,42);
+});
+
+test('a new native judgment reopens its original activity toast after the preceding toast was dismissed',()=>{
+    const toasts=[],activityToasts=new Map();
+    const ui=createActivity({activityToasts,noteDiagnostic(){},clearTimeout(){},setTimeout(){},window:{},
+        notifySceneReaderToast(_host,_level,text){const toast={text,closed:false,remove(){this.closed=true;}};toasts.push(toast);return toast;},
+        updateSceneReaderToast(toast,text){if(!toast.closed)toast.text=text;}});
+    const progress=createServerProgress({status(){},activity:ui.updateActivity,startActivity:ui.showActivity,toast(){}});
+    progress({jobId:'first',phase:'preparing',report:[{kind:'activity',sequence:1,text:'입력 확인 중…',reset:true}]});
+    toasts[0].remove();
+    progress({jobId:'second',phase:'preparing',report:[{kind:'activity',sequence:1,text:'입력 확인 중…',reset:true},
+        {kind:'activity',sequence:2,text:'판독 완료 · 필요한 주입문을 조립하고 있습니다…'}]});
+    assert.equal(toasts.length,2);assert.equal(toasts[1].closed,false);assert.match(toasts[1].text,/주입문/);
+    progress({jobId:'second',phase:'generating',report:[{kind:'activity',sequence:3,text:'백로그 검수 중…',owner:'backlog',done:false}]});
+    assert.equal(activityToasts.size,2);assert.equal(toasts[2].closed,false);
+});
 test('original server toasts retain their appearance options, run once and do not replay on completed chat restore',()=>{
     const calls=[],progress=createServerProgress({status(){},activity(){},toast:(...args)=>calls.push(args)});
     const toast={kind:'toast',sequence:1,level:'info',message:'동적 주입을 쉬고 있습니다.',title:'씬판독기',options:{sceneState:'paused',timeOut:6000}};

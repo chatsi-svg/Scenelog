@@ -6,6 +6,22 @@ import path from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
 import worker from '../server-plugin/turn-worker.cjs';
 
+test('input checkpoints are visible while preparation is still awaiting a model',async t=>{
+    const root=await mkdtemp(path.join(tmpdir(),'scenelog-live-checkpoint-'));
+    t.after(()=>rm(root,{recursive:true,force:true}));
+    let release,entered,inputSaved=false,revision=0;
+    const preparing=new Promise(resolve=>entered=resolve),waiting=new Promise(resolve=>release=resolve);
+    t.after(()=>release());
+    const w=worker.createTurnWorker({sourceIsCurrent:async()=>true,inputSaved:()=>inputSaved,chatRevision:()=>revision,
+        prepare:async()=>{entered();await waiting;},generate:async()=>{},review:async()=>{},saveReply:async()=>{},collect:async()=>{}});
+    await w.submit(root,{room:'room',source:'source',jobId:'checkpoint',kind:'normal'});await preparing;
+    inputSaved=true;revision=1;
+    const live=await w.status(root,'room');
+    assert.equal(live.phase,'preparing');assert.equal(live.inputSaved,true);assert.equal(live.chatRevision,1);
+    release();for(let i=0;i<100&&(await w.status(root,'room')).phase!=='completed';i++)await sleep(10);
+    assert.equal((await w.status(root,'room')).chatRevision,1);
+});
+
 test('a detached turn is collected after its client leaves; same-room retries do not generate twice', async t => {
     const root = await mkdtemp(path.join(tmpdir(),'scenelog-turn-'));
     t.after(() => rm(root,{recursive:true,force:true}));

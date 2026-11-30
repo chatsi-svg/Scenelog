@@ -24,6 +24,7 @@ import {createJobControl} from '../lifecycle/job-control.js';
 import {createStorageIdentity} from '../storage/identity.js';
 import {createOwnerStorage} from '../storage/owner.js';
 import {createActivity} from '../ui/activity.js';
+import {createServerSettingsSync} from '../adapters/server-settings.js';
 import {createOwnerUi} from '../ui/owner.js';
 import {createVaultLauncher} from '../ui/vault-launcher.js';
 import {createSharedStorageUi} from '../ui/shared-storage.js';
@@ -394,26 +395,16 @@ const seasonalDate=createSeasonalDate({
     save:formats=>saveGlobal('seasonalDateFormats',formats),report:(...args)=>noteDiagnostic(...args),
     render:seasonalDateUi.render,confirm:seasonalDateUi.confirm,
 });
+const applyServerSettings=createServerSettingsSync();
 const serverTurns=createServerTurns({context:getContext,enabled:()=>!nativeHost&&Boolean(runtime.settings?.enabled || backlogTurnEnabled()),
     executionState:()=>({debugInjectionArmed:runtime.debugInjectionArmed}),
     accepted:kind=>{if(kind!=='action')runtime.debugInjectionArmed=false;},
-    progress:createServerProgress({status:text=>updateStatus(text),activity:(text,options)=>updateActivity(text,options),
+    progress:createServerProgress({status:text=>updateStatus(text),activity:(text,options)=>updateActivity(text,options),startActivity:(text,options)=>showActivity(text,options),
         toast:(level,message,title,options)=>notifySceneReaderToast(window,level,message,title,options)}),
+    reportError:error=>noteDiagnostic('server_progress',{module:'src/adapters/server-turn.js',status:'failed',errorKind:error.code||error.name||'SERVER_PROGRESS_FAILED',message:String(error.message).slice(0,240)}),
     flush:async()=>{await settleBundledBacklog();await runtime.queueWrite.settle();},
     refresh:async state=>{
-        const ctx=getContext();
-        for(const group of state.settingsChanges||[]) {
-            const target=group.kind==='variables'?((ctx.extensionSettings.variables??={}).global??={}):ctx.accountStorage?.getState?.();
-            if(!target)continue;
-            for(const entry of group.entries) {
-                const current=target[entry.key];
-                if(Object.hasOwn(target,entry.key)!==entry.beforeExists||JSON.stringify(current)!==JSON.stringify(entry.before))continue;
-                if(group.kind==='accountStorage'){
-                    if(entry.remove)ctx.accountStorage.removeItem(entry.key);else ctx.accountStorage.setItem(entry.key,entry.value);
-                }else if(entry.remove)delete target[entry.key];
-                else Object.defineProperty(target,entry.key,{value:entry.value,writable:true,enumerable:true,configurable:true});
-            }
-        }
+        applyServerSettings(getContext(),state);
         await refreshBundledBacklog();
     },
     notice:text=>notifySceneReaderToast(window,'info',text,'씬로그')});
@@ -1078,7 +1069,7 @@ export async function createServerRuntime(host) {
     renderContinuity = render;
     setFormValues = render;
     setBusy = render;
-    showActivity = text => host.report({kind:'activity',text});
+    showActivity = (text,{owner='scene'}={}) => host.report({kind:'activity',text,owner,reset:true});
     updateActivity = (text,details) => host.report({kind:'activity',text,...details});
     updateStatus = text => host.report({kind:'status',text});
     await (startupPromise = init());

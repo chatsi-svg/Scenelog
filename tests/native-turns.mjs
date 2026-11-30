@@ -99,6 +99,29 @@ async function fixture(t) {
 }
 const initial=()=>[{chat_metadata:{integrity:'fixture'}},{name:'User',is_user:true,mes:'Hello Dana.',send_date:'fixture'}];
 
+test('live normal sends expose the saved input and original assembly activity before the answer finishes',options,async t=>{
+    const f=await fixture(t);f.snapshot.rawInput=true;
+    let release,entered,releaseCollection,enteredCollection;
+    const generating=new Promise(resolve=>entered=resolve);
+    const waiting=new Promise(resolve=>release=resolve);
+    const collecting=new Promise(resolve=>enteredCollection=resolve),collectionWaiting=new Promise(resolve=>releaseCollection=resolve);
+    t.after(()=>{release();releaseCollection();});
+    f.setModel(async()=>{entered();await waiting;return {choices:[{message:{content:'Dana waves hello.'}}]};});
+    const job=await f.start([{chat_metadata:{integrity:'fixture'}}]);
+    await generating;
+    const collect=job.host.collect;
+    job.host.collect=async(...args)=>{enteredCollection();await collectionWaiting;return collect(...args);};
+    const live=await worker.status(path.dirname(job.file),job.input.room);
+    assert.equal(live.inputSaved,true,'saved user input is visible before generation finishes');
+    assert.ok(live.report.some(item=>item.kind==='activity'&&/입력 확인|판독|주입/.test(item.text)),JSON.stringify(live.report));
+    release();await collecting;
+    const saved=await worker.status(path.dirname(job.file),job.input.room);
+    assert.equal(saved.phase,'collecting');assert.equal(saved.saved,true);assert.ok(saved.chatRevision>=2);
+    const visible=(await fs.readFile(job.file,'utf8')).trimEnd().split('\n').map(JSON.parse);
+    assert.equal(visible.at(-1).mes,'Dana waves hello.','saved answer is readable before post-processing completes');
+    releaseCollection();assert.equal((await job.finish()).state.phase,'completed');
+});
+
 for(const kind of ['normal','regenerate','swipe','continue'])test('detached native '+kind+' preserves source and saves the original lifecycle result',options,async t=>{
     const f=await fixture(t),rows=initial();
     if(kind!=='normal')rows.push({name:'Dana',is_user:false,mes:'Old answer.',send_date:'old',swipe_id:0,swipes:['Old answer.'],swipe_info:[{extra:{}}],extra:{}});
