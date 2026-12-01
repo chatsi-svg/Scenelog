@@ -2,7 +2,6 @@ import {seasonalTemplate} from './seasonal.js';
 import {opportunitySettingsTemplate} from './opportunity-settings.js';
 import {behaviorToggleTemplate} from './behavior-toggle.js';
 import {presetSlotTemplate} from './preset-slots.js';
-import {HUB_VERSION} from '../version.js';
 
 export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELATIONSHIP_DIRECTIONS, PROGRESSION_MODES, JUDGMENT_STYLES, DEVELOPMENT_STYLES, PACE_OPTIONS, PHYSICAL_PACES, ADVANCED_STYLES, ADVANCED_ELEMENTS}) {
     return `
@@ -80,10 +79,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                 </div>
                 </section>
                 <div id="sr-tab-backlog" class="sr-tab-panel sr-backlog-surface" role="tabpanel" aria-labelledby="sr-workspace-backlog">
-                    <p id="sr-backlog-version" class="sr-help">확장 버전 ${HUB_VERSION}</p>
-                    <p id="sr-backlog-description" class="sr-workspace-description">최근 대화의 중요한 사실을 기억하고, 답변과 기억이 충돌하는지 확인합니다.</p>
                     <p id="sr-backlog-screen-status" class="sr-help" role="status">내장 100로그가 준비되면 기억 목록과 답변 검수 화면을 불러옵니다.</p>
-                    <div id="sr-backlog-overview-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-translation-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-management-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-storage-slot" class="hundredlog-panel"></div>

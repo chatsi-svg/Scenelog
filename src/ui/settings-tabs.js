@@ -36,12 +36,10 @@ export function bindSettingsTabs({ document, dialog }) {
     const diagnosticsPanel = document.getElementById('sr-backlog-diagnostics-panel');
     const status = document.getElementById('sr-backlog-settings-status');
     const memorySlot = document.getElementById('sr-backlog-memory-slot');
-    const overviewSlot = document.getElementById('sr-backlog-overview-slot');
     const translationSlot = document.getElementById('sr-backlog-translation-slot');
     const managementSlot = document.getElementById('sr-backlog-management-slot');
     const storageSlot = document.getElementById('sr-backlog-storage-slot');
     const screenStatus = document.getElementById('sr-backlog-screen-status');
-    const screenDescription = document.getElementById('sr-backlog-description');
     const restore = [];
     let mounted = false;
 
@@ -100,11 +98,7 @@ export function bindSettingsTabs({ document, dialog }) {
             memory.hidden = false;
             screenStatus.hidden = true;
         }
-        const overview = document.querySelector('#hundredlog .hundredlog-overview');
-        if (overview) {
-            move(overview, overviewSlot);
-            screenDescription.hidden = true;
-        }
+        // The unified Scenelog switch controls both engines; keep the legacy toggle in its hidden home.
         for (const id of ['hundredlog-translation-tools', 'hundredlog-storage-status', 'hundredlog-storage-retry']) {
             move(document.getElementById(id), id === 'hundredlog-translation-tools' ? translationSlot : storageSlot);
         }
@@ -140,7 +134,6 @@ export function bindSettingsTabs({ document, dialog }) {
         delete diagnosticsPanel.dataset.nativeDiagnostics;
         status.hidden = false;
         screenStatus.hidden = false;
-        screenDescription.hidden = false;
         mounted = false;
     }
     const observer = new MutationObserver(mountBacklog);

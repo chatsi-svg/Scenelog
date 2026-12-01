@@ -172,8 +172,10 @@ export async function checkUiSpacing(page, setViewportSize, root) {
             await page.locator('#sr-workspace-backlog').click();
             assert.equal(await page.locator('#sr-workspace-scene-panel').isVisible(), false);
             assert.equal(await page.locator('#sr-tab-backlog').evaluate(node => node.scrollWidth > node.clientWidth + 2), false);
-            const overview = await page.locator('#sr-tab-backlog .hundredlog-overview').evaluate(node => getComputedStyle(node).borderRadius);
+            const overview = await page.locator('#sr-tab-backlog .hundredlog-translation-tools').evaluate(node => getComputedStyle(node).borderRadius);
             assert.equal(overview, '9px', 'backlog uses the reader card shape');
+            assert.equal(await page.locator('#sr-tab-backlog .hundredlog-overview, #sr-backlog-version').count(), 0);
+            assert.equal(await page.locator('#hundredlog-auto-memory').isVisible(), false);
             if (width === 390) {
                 await page.screenshot({ path: path.join(root, `artifacts/ui-backlog-${theme}.png`) });
                 await page.locator('#sr-settings-button').click();
