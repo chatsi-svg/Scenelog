@@ -82,7 +82,7 @@ export async function checkUiSpacing(page, setViewportSize, root) {
                 }
             }
             await page.locator('.sr-developer-lock').evaluate(node => { node.open = false; });
-            assert.equal(await page.locator('#sr-enabled + span').evaluate(node => getComputedStyle(node).fontWeight), '400');
+            assert.equal(await page.locator('#sr-master-enabled + span').evaluate(node => getComputedStyle(node).fontWeight), '400');
             await page.locator('#sr-room-link').evaluate(node => { node.hidden = false; });
             const room = await rect('#sr-room-link');
             const story = await rect('#sr-shared-storage .sr-action-row button:last-child');

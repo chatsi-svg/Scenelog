@@ -2695,7 +2695,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
     installMemoryHooks(ctx);
     if ($id('facts')) return;
     installStorageHooks(ctx);
-    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-shared-keys', import.meta.url), { credentials: 'same-origin' });
+    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-settings-1.2.6', import.meta.url), { credentials: 'same-origin' });
     if (!response.ok) throw new Error(`설정 화면 파일을 읽지 못했어요 (${response.status}).`);
     const html = await response.text();
     // Keep the panel mounted for event bindings, but expose it only through the wand.

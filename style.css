@@ -980,3 +980,15 @@
 }
 
 #scene-reader-dialog #sr-backlog-connections-slot .sr-connection-pane > h4 { margin: 0; }
+
+/* World management: compact heading/list, distinct import section.
+   Details uses normal flow so the theme/grid cannot stretch summary spacing. */
+#scene-reader-dialog .sr-world-manager { display: block; }
+#scene-reader-dialog .sr-world-manager > summary { min-height: 0; margin: 0; }
+#scene-reader-dialog .sr-world-manager[open] > summary { margin-bottom: 6px; }
+#scene-reader-dialog .sr-world-toolbar { margin: 0 0 6px; }
+#scene-reader-dialog #sr-world-advanced { margin-top: 18px; }
+#scene-reader-dialog #sr-world-advanced[open] > summary { margin-bottom: 4px; }
+#scene-reader-dialog #sr-world-advanced > .sr-help { margin: 4px 0; }
+#scene-reader-dialog #sr-world-advanced > .sr-action-row { margin: 12px 0; }
+#scene-reader-dialog #sr-world-advanced > label[for="sr-world-advanced-json"] { display: block; margin: 14px 0 6px; }

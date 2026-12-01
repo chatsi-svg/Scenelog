@@ -34,8 +34,6 @@ export function bindSettingsTabs({ document, dialog }) {
     const diagnostics = document.getElementById('sr-backlog-diagnostics-tools');
     diagnostics.classList.add('sr-backlog-surface');
     const diagnosticsPanel = document.getElementById('sr-backlog-diagnostics-panel');
-    const enabled = document.getElementById('sr-backlog-enabled-slot');
-    const placeholder = document.getElementById('sr-backlog-enabled-placeholder');
     const status = document.getElementById('sr-backlog-settings-status');
     const memorySlot = document.getElementById('sr-backlog-memory-slot');
     const overviewSlot = document.getElementById('sr-backlog-overview-slot');
@@ -113,18 +111,6 @@ export function bindSettingsTabs({ document, dialog }) {
         const management=document.getElementById('hundredlog-memory-management')||document.getElementById('hundredlog-extract')?.closest('.hundredlog-settings-block');
         if(management&&managementSlot)move(management,managementSlot);
 
-        const toggle = document.getElementById('hundredlog-auto-memory')?.closest('label');
-        if (toggle) {
-            move(toggle, enabled);
-            const text = toggle.querySelector('span');
-            if (text) {
-                const previous = text.textContent;
-                text.textContent = '100로그 사용';
-                restore.push(() => { text.textContent = previous; });
-            }
-            placeholder.hidden = true;
-        }
-
         move(document.getElementById('hundredlog-translation-profile-setting'), connections);
         const cleanup = document.getElementById('hundredlog-cleanup-threshold');
         const collection = cleanup?.closest('.hundredlog-settings-block');
@@ -152,7 +138,6 @@ export function bindSettingsTabs({ document, dialog }) {
         for (const action of restore.reverse()) action();
         restore.length = 0;
         delete diagnosticsPanel.dataset.nativeDiagnostics;
-        placeholder.hidden = false;
         status.hidden = false;
         screenStatus.hidden = false;
         screenDescription.hidden = false;

@@ -180,14 +180,6 @@ function bindForm() {
     })()));
     deps.document.getElementById('sr-appearance-chance')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('appearanceChance', normalizeChance(event.target.value))));
     bindUsageToggle(deps);
-    deps.document.getElementById('sr-enabled')?.addEventListener('change', (event) => deps.runUiTask((async () => {
-        const enabled = event.target.checked;
-        const saved=deps.saveGlobal('enabled', enabled);
-        if (!enabled) deps.invalidateReasonerJobs();
-        await Promise.all([saved,!enabled?deps.clearInjection():Promise.resolve()]);
-        deps.updateStatus(enabled?'씬판독기 켜짐 · 다음 생성부터 판독':'씬판독기 꺼짐 · 판독과 주입 중단');
-        deps.setFormValues();
-    })()));
     deps.document.getElementById('sr-auto')?.addEventListener('change', (event) => deps.runUiTask(deps.saveGlobal('autoJudge', event.target.checked)));
     deps.document.getElementById('sr-arm-ooc-debug')?.addEventListener('click', () => {
         const rec = deps.record();

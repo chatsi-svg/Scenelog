@@ -17,7 +17,7 @@ export function startBacklog(getSceneConnectionSettings,getSceneState) {
         try { await engine; }
         catch (error) {
             console.error('[씬로그] 100로그 초기화 실패', error);
-            const status = document.getElementById('sr-backlog-enabled-placeholder');
+            const status = document.getElementById('sr-backlog-settings-status');
             if (status) status.textContent = '내장 100로그를 시작하지 못했어요. 실리태번 파일 저장소 연결을 확인하고 새로고침해 주세요.';
         }
     };

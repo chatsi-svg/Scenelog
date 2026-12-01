@@ -182,7 +182,9 @@ try{
         await page.locator('#scene-reader-extension-settings .inline-drawer-content').evaluate(node=>{node.style.display='block';});
         const master=page.locator('#sr-extension-enabled');
         assert.equal(await master.locator('..').textContent(),'씬로그 사용');
-        assert.equal(await master.evaluate(node=>node.indeterminate),true);
+        assert.equal(await master.evaluate(node=>node.indeterminate),false);
+        assert.equal(await master.isChecked(),true);
+        await master.uncheck();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
         await page.evaluate(()=>mock.slashCommands['srh-auto'].callback({},'off'));
         await master.check();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
         assert.equal(store.settings.global.enabled,true);assert.equal(backlogFile.data.autoMemory,true);
@@ -195,14 +197,18 @@ try{
         assert.equal(await master.isChecked(),false);assert.equal(store.settings.global.enabled,false);assert.equal(backlogFile.data.autoMemory,false);
         await insideMaster.check();await page.waitForFunction(()=>!document.getElementById('sr-master-enabled').disabled);
         assert.equal(await master.isChecked(),true);assert.equal(store.settings.global.enabled,true);assert.equal(backlogFile.data.autoMemory,true);
-        await page.locator('#sr-enabled').uncheck();
-        await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
-        assert.equal(await insideMaster.evaluate(node=>node.indeterminate),true);
-        assert.equal(backlogFile.data.autoMemory,true,'individual scene switch does not change backlog');
-        await page.locator('#sr-enabled').check();
-        await page.locator('#hundredlog-auto-memory').uncheck();
-        await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
-        assert.equal(store.settings.global.enabled,true,'individual backlog switch does not change scene');
+        assert.equal(await page.locator('#sr-enabled, #sr-backlog-enabled-slot').count(),0);
+        assert.equal(await page.locator('#hundredlog-auto-memory').isVisible(),false);
+        await page.locator('#sr-settings-tab-backlog').click();
+        assert.equal(await page.locator('#sr-backlog-settings-slot input[type="password"], #hundredlog-extraction-profile, #hundredlog-jev-provider, #hundredlog-api-key').count(),0);
+        assert.equal(await page.locator('#hundredlog-review-enabled').isVisible(),true);
+        await page.locator('#sr-settings-tab-shared').click();
+        // Older saved configurations and slash commands can still have one subsystem off.
+        await page.evaluate(()=>mock.slashCommands['srh-enabled'].callback({},'off'));
+        assert.equal(await insideMaster.isChecked(),true);
+        assert.equal(await insideMaster.evaluate(node=>node.indeterminate),false);
+        await insideMaster.uncheck();await page.waitForFunction(()=>!document.getElementById('sr-master-enabled').disabled);
+        assert.equal(store.settings.global.enabled,false);assert.equal(backlogFile.data.autoMemory,false);
         await page.locator('#scene-reader-dialog').evaluate(dialog=>dialog.close());
         await master.check();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
         await page.evaluate(()=>mock.slashCommands['srh-auto'].callback({},'on'));
@@ -232,9 +238,9 @@ try{
         await page.evaluate(()=>mock.emit('APP_READY'));await page.locator('#hundredlog-facts').waitFor({state:'attached'});
         assert.equal(await page.locator('#sr-extension-enabled').isChecked(),false);
         assert.equal(await page.locator('#sr-extension-enabled').evaluate(node=>node.indeterminate),false);
-        assert.equal(await page.locator('#sr-enabled').isChecked(),false);assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(),false);
+        assert.equal(await page.locator('#sr-master-enabled').isChecked(),false);assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(),false);
         assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
-        console.log('Usage toggle passed: one combined button, independent switches, in-flight cancellation, no disabled analysis/search/injection, no late restart and persistent reload.');
+        console.log('Usage toggle passed: one combined checkbox, hidden duplicate controls, shared connection UI, in-flight cancellation, no disabled analysis/search/injection, no late restart and persistent reload.');
     } else if(process.env.SR_BROWSER_CASE==='automatic-input'){
         const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
         await page.locator('#send_textarea').fill('I open the library door and ask Hunter to follow me.');
@@ -517,15 +523,15 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-extension-enabled').check();
     await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
     await page.locator('#sr-extension-enabled').uncheck();
-    await page.waitForFunction(()=>!document.getElementById('sr-enabled').checked);
+    await page.waitForFunction(()=>!document.getElementById('sr-master-enabled').checked);
     assert.equal(store.settings.global.enabled,false);
     await page.locator('#sr-extension-open').click();
     await page.locator('#scene-reader-dialog[open]').waitFor();
     await page.waitForFunction(()=>document.querySelector('#sr-vault-button img')?.naturalWidth>0);
     assert.equal(await page.locator('#sr-run').isDisabled(),true);
     await page.locator('#sr-settings-button').click();
-    await page.locator('#sr-enabled').check();
-    await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').indeterminate);
+    await page.locator('#sr-master-enabled').check();
+    await page.waitForFunction(()=>document.getElementById('sr-extension-enabled').checked && !document.getElementById('sr-extension-enabled').disabled);
     assert.equal(store.settings.global.enabled,true);
     await page.locator('#sr-close').click();
     assert.equal(await page.locator('#scene-reader-quick-button').isVisible(),true);
@@ -1285,7 +1291,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.match(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),/\[\[SR_STATE\]\]/,'turning profile collection off restores main-model collection in the independent metadata slot');
     await page.locator('#sr-settings-button').click();
     await page.locator('#sr-settings-tab-shared').click();
-    await page.locator('#sr-enabled').uncheck();
+    await page.locator('#sr-master-enabled').uncheck();
     await page.waitForFunction(()=>!JSON.stringify(mock.prompts).includes('Halloween'));
     assert.equal(await page.evaluate(async()=>await mock.slotText('world')),'','disabled extension removes world macro');
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),'','disabled extension also removes state collection');
@@ -1315,7 +1321,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     gateScenario=null;
     await page.evaluate(()=>document.getElementById('scene-reader-dialog').showModal());
     await page.locator('#sr-settings-button').click();
-    await Promise.all([page.waitForResponse(response=>response.url().endsWith('/settings')),page.locator('#sr-enabled').check()]);
+    await Promise.all([page.waitForResponse(response=>response.url().endsWith('/settings')),page.locator('#sr-master-enabled').check()]);
     await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');mock.chat.push({is_user:true,mes:'Hub trigger test: I enter the office and greet Hunter.'});document.getElementById('send_textarea').value='';await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
     const primaryRequestCount=requests.filter(r=>r.url.endsWith('/systemone')).length;
     await page.evaluate(()=>window.SceneReaderHubBeforeGenerate([],4096,()=>{},'normal'));

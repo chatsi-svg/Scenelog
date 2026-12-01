@@ -8,14 +8,10 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     assert.deepEqual(await page.locator('[data-sr-settings-tab]').allTextContents(), [
         '통합관리설정', '씬판독기설정', '100로그설정',
     ]);
-    assert.equal(await page.locator('#sr-enabled').isVisible(), true);
+    assert.equal(await page.locator('#sr-master-enabled').isVisible(), true);
+    assert.equal(await page.locator('#sr-enabled').count(), 0);
     assert.equal(await page.locator('#sr-jev-connection').isVisible(), true);
     assert.equal(await page.locator('#sr-auto').isVisible(), false);
-    await page.locator('#sr-enabled').uncheck();
-    await page.waitForFunction(() => document.querySelector('#sr-run').disabled);
-    assert.equal(await page.locator('#sr-run').isDisabled(), true);
-    await page.locator('#sr-enabled').check();
-    await page.waitForFunction(() => !document.querySelector('#sr-run').disabled);
     assert.equal(await page.locator('#sr-settings-show-icon, #sr-extension-icon').count(), 0);
     assert.equal(await page.locator('#scene-reader-quick-button').isVisible(), true);
 
@@ -60,10 +56,9 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     assert.equal(await page.locator('#hundredlog-translation-profile-setting').isVisible(), false);
     await page.locator('#sr-settings-tab-shared').click();
     assert.equal(await page.locator('#hundredlog-translation-profile-setting').isVisible(), true);
-    await page.locator('#hundredlog-auto-memory').check();
-    assert.equal(await page.evaluate(() => mockBacklogEnabled), true);
+    assert.equal(await page.locator('#hundredlog-auto-memory').isVisible(), false);
     assert.equal(await page.locator('#hundredlog-review-enabled').isVisible(), false);
-    assert.equal(await page.locator('#sr-backlog-enabled-placeholder').isVisible(), false);
+    assert.equal(await page.locator('#sr-backlog-enabled-placeholder').count(), 0);
 
     for (const width of [320, 390, 1280]) {
         await setViewportSize({ width, height: 850 });
@@ -77,7 +72,7 @@ export async function checkSettingsTabs(page, store, setViewportSize, root) {
     await page.waitForFunction(() => document.querySelector('#hundredlog-view-settings')?.parentElement.id === 'hundredlog-test-home');
     assert.equal(await page.locator('#hundredlog-view-settings').getAttribute('hidden'), '');
     assert.equal(await page.locator('#hundredlog-translation-profile-setting').evaluate(node => Boolean(node.closest('#hundredlog-view-settings'))), true);
-    assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(), true);
+    assert.equal(await page.locator('#hundredlog-auto-memory').isChecked(), false);
     await page.locator('#hundredlog-test-home').evaluate(node => node.remove());
     store.settings.global.showChatIcon = false;
     await page.reload();

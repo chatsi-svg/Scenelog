@@ -33,7 +33,7 @@ export async function checkFontSize(page, setViewportSize, root) {
                     assert.equal(await page.locator('#sr-settings-' + tab).evaluate(node => node.scrollWidth > node.clientWidth + 2), false, `${tab} fits at ${value}% / ${width}px`);
                 }
                 await page.locator('#sr-settings-tab-shared').click();
-                const checkbox = await page.locator('#sr-enabled').evaluate(node => node.getBoundingClientRect().width);
+                const checkbox = await page.locator('#sr-master-enabled').evaluate(node => node.getBoundingClientRect().width);
                 assert.ok(checkbox >= 12 * value / 100 - .1 && checkbox <= 14 * value / 100 + .1, 'checkbox follows text scale');
                 if (width === 390 && value === 120) {
                     await page.locator('.sr-font-size-row').scrollIntoViewIfNeeded();

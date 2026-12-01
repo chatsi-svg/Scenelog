@@ -4,8 +4,9 @@ const usageButtons=document=>['sr-extension-enabled','sr-master-enabled'].map(id
 export function renderUsageToggle(document,sceneEnabled) {
     const backlogEnabled=backlogTurnEnabled();
     for(const button of usageButtons(document)){
-    button.checked=Boolean(sceneEnabled&&backlogEnabled);
-    button.indeterminate=Boolean(sceneEnabled)!==backlogEnabled;
+    // Existing partial configurations remain switchable off with one click.
+    button.checked=Boolean(sceneEnabled||backlogEnabled);
+    button.indeterminate=false;
     }
 }
 

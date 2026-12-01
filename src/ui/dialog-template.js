@@ -98,10 +98,8 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <section class="sr-settings-card"><h3>확장 사용</h3>
                             <label class="checkbox_label"><input id="sr-master-enabled" type="checkbox"><span>씬로그 사용</span></label>
-                            <label class="checkbox_label"><input id="sr-enabled" type="checkbox"><span>씬판독기 사용</span></label>
                             <p id="sr-turn-execution-status" class="sr-help" role="status">서버 실행 상태 확인 중</p>
                             <button type="button" id="sr-turn-stop" class="menu_button" hidden>이 방의 서버 작업 중단</button>
-                            <div id="sr-backlog-enabled-slot" class="sr-backlog-surface"><p id="sr-backlog-enabled-placeholder" role="status">내장 100로그를 불러오는 중입니다.</p></div>
                         </section>
                         <div class="sr-font-size-row"><label for="sr-font-size">글자 크기</label><input id="sr-font-size" type="range" min="80" max="120" step="5" value="100"><output id="sr-font-size-value" for="sr-font-size">100%</output><button id="sr-font-size-reset" type="button" class="menu_button" aria-label="글자 크기 초기화" title="기본 크기">↺</button></div>
                         <section id="sr-scene-model-settings" class="sr-settings-card sr-connection-card"><h3>씬로그 키설정</h3><div class="sr-connection-grid">

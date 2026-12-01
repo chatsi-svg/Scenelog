@@ -51,7 +51,6 @@ function setFormValues() {
     setChecked('sr-private-prompt-enabled', prefs.privatePromptEnabled && deps.ownerUnlocked());
     setChecked('sr-npc-user', prefs.npcToUser);
     setChecked('sr-user-misfortune', prefs.userMisfortune);
-    setChecked('sr-enabled', deps.settings.enabled);
     renderUsageToggle(deps.document,deps.settings.enabled);
     const chatIcon = deps.document.getElementById('scene-reader-quick-button');
     if (chatIcon) chatIcon.hidden = false;
