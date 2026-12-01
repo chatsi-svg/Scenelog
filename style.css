@@ -419,6 +419,13 @@
 #scene-reader-toast-container > .sr-scene-toast[data-sr-state="paused"] { --sr-toast-state: #e8a5c4; --sr-toast-bg: #fff1f6; --sr-toast-line: #f6dce8; }
 #scene-reader-toast-container .sr-toast-mascot { position: relative; grid-column: 1; grid-row: 1 / span 3; align-self: center; width: var(--sr-toast-size); height: var(--sr-toast-size); transform-origin: 50% 65%; }
 #scene-reader-toast-container .sr-toast-mascot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* Mask only detached left-edge debris in the original 256px sprites.
+   These regions contain no pixels from the connected monkey silhouette.
+   Keep the image canvas, scale, and all body/prop pixels unchanged. */
+#scene-reader-toast-container [data-sr-state="working"] .sr-toast-pose { clip-path: inset(0 0 0 19.140625%); }
+#scene-reader-toast-container [data-sr-state="paused"] .sr-toast-pose { clip-path: inset(0 0 0 21.875%); }
+#scene-reader-toast-container [data-sr-state="success"] .sr-toast-pose { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 80.078125%, 16.40625% 80.078125%, 16.40625% 64.453125%, 0 64.453125%); }
+#scene-reader-toast-container [data-sr-state="warning"] .sr-toast-pose { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 46.484375%, 21.875% 46.484375%, 21.875% 23.828125%, 0 23.828125%); }
 #scene-reader-toast-container .sr-toast-peek[hidden] { display: none; }
 #scene-reader-toast-container .sr-toast-title { grid-column: 2; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 #scene-reader-toast-container .sr-toast-message { grid-column: 2; min-width: 0; margin-top: 2px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
