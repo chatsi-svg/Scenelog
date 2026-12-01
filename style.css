@@ -992,3 +992,7 @@
 #scene-reader-dialog #sr-world-advanced > .sr-help { margin: 4px 0; }
 #scene-reader-dialog #sr-world-advanced > .sr-action-row { margin: 12px 0; }
 #scene-reader-dialog #sr-world-advanced > label[for="sr-world-advanced-json"] { display: block; margin: 14px 0 6px; }
+
+/* Keep the shared-model description adjacent to its heading. */
+#scene-reader-dialog #sr-analysis-connection > h4 { margin: 0; }
+#scene-reader-dialog #sr-analysis-connection > h4 + .sr-help { margin: 0; }
