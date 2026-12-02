@@ -1,10 +1,12 @@
 import {storageServerCode} from '../vendor/100log/file-storage.js';
+import {checkBacklogServer} from '../debug/backlog-server.js';
 
 let engine, loaded, startEngine;
+let serverCheck;
 let startup = {status:'waiting',stage:'app_ready',httpStatus:null,storageCode:null,serverCode:null,errorCode:null,errorType:null};
 const storageCodes = new Set(['read_failed','write_failed','verify_failed','conflict','invalid_file','missing_file','not_ready']);
 const errorTypes = new Set(['Error','TypeError','SyntaxError','ReferenceError','RangeError','TimeoutError','AbortError','SecurityError','QuotaExceededError']);
-export const backlogStartupReport = () => ({...startup});
+export const backlogStartupReport = () => ({...startup,...(serverCheck?{serverCheck:structuredClone(serverCheck)}:{})});
 function updateStartup(status, stage, error) {
     const http = Number(error?.status ?? error?.statusCode);
     // Retain classification only, never an error message, URL, response body or key.
@@ -44,6 +46,13 @@ export function startBacklog(getSceneConnectionSettings,getSceneState) {
         catch (error) {
             console.error('[씬로그] 100로그 초기화 실패', error);
             updateStartup('failed',startup.stage,error);
+            if(error?.status===404&&error?.storageCode==='read_failed'){
+                serverCheck={status:'checking'};
+                void checkBacklogServer({headers:()=>ctx.getRequestHeaders()}).then(result=>{
+                    serverCheck=result;
+                    document.dispatchEvent(new Event('scenelog-backlog-status'));
+                });
+            }
         }
     };
     startEngine=start;

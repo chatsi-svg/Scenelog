@@ -21,9 +21,10 @@ try {
         Object.assign(doc,{head:{append(){}},body:{},createElement:()=>new Element(),getElementById:id=>nodes.get(id)});
         globalThis.document=doc;
         const listeners=new Map();
-        globalThis.SillyTavern={getContext:()=>({eventTypes:{APP_READY:'ready'},eventSource:{on:(key,fn)=>listeners.set(key,fn)}})};
+        globalThis.SillyTavern={getContext:()=>({getRequestHeaders:()=>({}),eventTypes:{APP_READY:'ready'},eventSource:{on:(key,fn)=>listeners.set(key,fn)}})};
         globalThis.hundredlogGenerationInterceptor=scenario==='standalone'?()=>{}:undefined;
-        let loads=0,starts=0;
+        let loads=0,starts=0,probes=0;
+        globalThis.fetch=async()=>{probes++;return new Response('{}',{headers:{'content-type':'application/json'}});};
         globalThis.loadTestBacklog=async()=>{
             loads++;
             if(scenario==='import-failure')throw new TypeError('PRIVATE_URL_AND_KEY');
@@ -36,6 +37,7 @@ try {
         // Substitute only the engine import. Execute the production startup and UI code.
         const url=asModule(bundleSource.replace("import('../vendor/100log/index.js')",'globalThis.loadTestBacklog()')
             .replace("'../vendor/100log/file-storage.js'",JSON.stringify(new URL('../src/vendor/100log/file-storage.js',import.meta.url).href))
+            .replace("'../debug/backlog-server.js'",JSON.stringify(new URL('../src/debug/backlog-server.js',import.meta.url).href))
             .replaceAll('import.meta.url',JSON.stringify(bundleUrl.href))+`\n// ${scenario}`);
         const bundle=await import(url);
         const tabs=await import(asModule(tabsSource.replace("'./bundled-backlog.js'",JSON.stringify(url))));
@@ -50,6 +52,14 @@ try {
         if(scenario==='late-ui')bindUi();
         const report=bundle.backlogStartupReport();
         assert.doesNotMatch(JSON.stringify(report),/PRIVATE/);
+        const expectedProbes=['storage-failure','late-ui'].includes(scenario)?3:0;
+        assert.equal(probes,expectedProbes);
+        if(expectedProbes){
+            assert.equal(report.serverCheck.status,'complete');
+            report.serverCheck.status='changed';
+            assert.equal(bundle.backlogStartupReport().serverCheck.status,'complete');
+            listeners.get('ready')();await tick();assert.equal(probes,3,'never repeat probes on duplicate ready');
+        }else assert.equal(report.serverCheck,undefined);
         if(scenario==='ready'){
             assert.equal(report.status,'ready');assert.equal(bundle.backlogTurnEnabled(),true);
             listeners.get('ready')();await tick();assert.equal(starts,1,'ready events never initialize twice');
