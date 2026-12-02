@@ -1,3 +1,5 @@
+import {storageServerCode} from './file-storage.js';
+
 // Diagnostics contain fixed labels and allowlisted metadata only. Never serialize payloads/errors.
 export const DIAGNOSTIC_VERSION = '1.10.23';
 const STORAGE = 'hundredlog.diagnostics.v1';
@@ -56,6 +58,7 @@ function metadata(input = {}) {
     for (const [key, value] of Object.entries(input)) {
         if (numeric.has(key) && Number.isFinite(value)) safe[key] = Math.max(0, Math.round(value));
         else if (boolean.has(key) && typeof value === 'boolean') safe[key] = value;
+        else if (key==='serverCode' && storageServerCode(value)) safe[key]=value;
         else if (enums[key]) safe[key] = enums[key].includes(value) ? value : '기타';
         else if (key === 'file' && files.includes(value)) safe.file = value;
         else if (key === 'detail' && Object.hasOwn(reasonLabels, value)) safe.detail = value;
@@ -140,6 +143,7 @@ export function classifyDiagnosticError(error) {
         safe.category = '저장소'; safe.detail = `file_${error.storageCode}`;
     }
     if (http) safe.http = http;
+    if (storageServerCode(error?.serverCode)) safe.serverCode=error.serverCode;
     const stack = String(error?.stack ?? '');
     // Keep only frame locations, never the message, URL, query, or function name.
     safe.frames = stack.split('\n').slice(1).map((line) => {

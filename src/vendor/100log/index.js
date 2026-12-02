@@ -1,3 +1,4 @@
+import {withRequestLifetime} from '../../adapters/request-lifetime.js';
 import {translateGoogle} from './google-translation.js';
 import {memoryBatchCheckpoint,restoreMemoryBatch} from './batch-checkpoint.js';
 import {collectionText,collectionContext} from './collection-source.js';
@@ -31,11 +32,14 @@ const extractionProfile = () => sceneSettings()?.reasonerProfileId || '';
 let savedJevKeys = {};
 async function refreshSceneConnections() {
     try {
-        const response = await fetch('/api/plugins/scene-reader-jev/100log/connections/status', {
-            method:'POST', headers:context().getRequestHeaders(), body:'{}', signal:AbortSignal.timeout(4000),
-        });
-        if (!response.ok) return;
-        const {providers} = await response.json();
+        const result=await withRequestLifetime(async signal=>{
+            const response = await fetch('/api/plugins/scene-reader-jev/100log/connections/status', {
+                method:'POST', headers:context().getRequestHeaders(), body:'{}', signal,
+            });
+            return response.ok ? response.json() : null;
+        },{timeoutMs:4000});
+        if(!result)return;
+        const {providers} = result;
         // Earlier plugins report a separate Decisions key as 'saved'. Only 'shared' refers to the subscription key.
         savedJevKeys = {typesafe:providers.typesafe.saved === true, nanogpt:providers.nanogpt.shared === true};
     } catch { /* Keep the last confirmed status during a temporary outage. */ }
@@ -2680,10 +2684,9 @@ function addWandButton() {
     menu.append(button);
 }
 
-export async function main(getSceneConnectionSettings,getSceneState=()=>({available:false})) {
+export async function main(getSceneConnectionSettings,getSceneState=()=>({available:false}),onStartupStage=()=>{}) {
     sceneSettings = getSceneConnectionSettings;sceneContext=getSceneState;
     const ctx = context();
-    await Promise.all([initializeFileStorage(), refreshSceneConnections()]);
     if (!globalThis.SceneLogHundredlogDiagnostics) {
         globalThis.SceneLogHundredlogDiagnostics = Object.freeze({
             report: () => diagnosticReport(diagnosticSnapshot()),
@@ -2691,13 +2694,21 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
         subscribeDiagnostics(() => globalThis.dispatchEvent(new Event('scenelog-100log-diagnostics')));
     }
     globalThis.dispatchEvent(new Event('scenelog-100log-diagnostics'));
+    // Expose storage failures even when initialization stops before the UI exists.
+    onStartupStage('storage');
+    try { await Promise.all([initializeFileStorage(), refreshSceneConnections()]); }
+    catch(error) { diagnosticError('초기화',error); throw error; }
     globalThis.addEventListener?.('focus', () => { void refreshSceneConnections().then(render); });
     installMemoryHooks(ctx);
     if ($id('facts')) return;
     installStorageHooks(ctx);
-    const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-settings-1.2.6', import.meta.url), { credentials: 'same-origin' });
-    if (!response.ok) throw new Error(`설정 화면 파일을 읽지 못했어요 (${response.status}).`);
-    const html = await response.text();
+    onStartupStage('screen');
+    const html=await withRequestLifetime(async signal=>{
+        const response = await diagnosticFetch(new URL('./settings.html?v=scenelog-settings-1.2.6', import.meta.url), { credentials: 'same-origin',signal });
+        if (!response.ok) throw Object.assign(new Error(`설정 화면 파일을 읽지 못했어요 (${response.status}).`),{status:response.status});
+        return response.text();
+    },{timeoutMs:30000,timeoutMessage:'100로그 화면 파일 응답 시간이 초과되었습니다.'});
+    onStartupStage('bindings');
     // Keep the panel mounted for event bindings, but expose it only through the wand.
     const container = document.createElement('div');
     container.id = 'hundredlog-settings-home'; container.hidden = true;
@@ -2861,6 +2872,7 @@ export async function main(getSceneConnectionSettings,getSceneState=()=>({availa
     await clearLegacyPrompt();
     render();
     /* SceneLog supplies the launcher. */
+    onStartupStage('save');
     await fileStorage.save();
 }
 

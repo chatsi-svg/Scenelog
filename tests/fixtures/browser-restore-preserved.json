@@ -297,8 +297,6 @@
     "src/vendor/100log/collection-ranges.js": "e92c096d0b78f0e46aba92df5dabd1fa44212eb0cc09a9049ca77a26374ba7b5",
     "src/vendor/100log/continuity-tools.js": "f3bc8c2967d009307f01a1f2f2dc3d49118a9b7c06d35625ba54b5bfa62fd15d",
     "src/vendor/100log/core.js": "a80deeef3f66d16bd354e8ca56fb659985b67b38afcf13d13e6723640f490af4",
-    "src/vendor/100log/diagnostics.js": "76deb894a46bd3c807f924771f2b5c111ff8af0adb3bc97a82e0dd7809bb03ef",
-    "src/vendor/100log/file-storage.js": "751f159db4ac249e853c8ca77228f4ce7dfb31d4f3c7458476a3583166e5bd43",
     "src/vendor/100log/memory-scope.js": "ba9635bf5111a07150f2da9237b7b60d4949bcf2f9da8bd55cb51fa60c53a6ce",
     "src/vendor/100log/native-review.js": "1db95fbf21e2749f3711c27810906b9a08c56450921adda7f71d9ee356563f76",
     "src/vendor/100log/reset-checkpoints.js": "13fea57fc49edb2b570555eb1e68eecb85de5600fc29204148c13f6c066ec03e",
@@ -358,5 +356,9 @@
   "jevStatusRecoveryFixFiles": {
     "src/adapters/jev-client.js": "b8b182b107c322fdd299230a54b03f04f75bedd8cec1cb8a579bf7d5f7c47cf7",
     "src/ui/current-status-model.js": "ec6799be7763c6ef262b58a05976067db210a403f5e144874da76ba3e8b61f53"
+  },
+  "backlogStartupFixFiles": {
+    "src/vendor/100log/diagnostics.js": "76deb894a46bd3c807f924771f2b5c111ff8af0adb3bc97a82e0dd7809bb03ef",
+    "src/vendor/100log/file-storage.js": "751f159db4ac249e853c8ca77228f4ce7dfb31d4f3c7458476a3583166e5bd43"
   }
 }

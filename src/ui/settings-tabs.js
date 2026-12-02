@@ -1,3 +1,5 @@
+import {backlogStartupMessage,backlogStartupReport} from './bundled-backlog.js';
+
 export function bindSettingsTabs({ document, dialog }) {
     const tabs = [...dialog.querySelectorAll('[data-sr-settings-tab]')];
     function selectTab(target, focus = false) {
@@ -43,6 +45,18 @@ export function bindSettingsTabs({ document, dialog }) {
     const restore = [];
     let mounted = false;
 
+    function renderStartupFailure() {
+        const message=backlogStartupMessage();
+        if(!message||(mounted&&backlogStartupReport().status==='standalone'))return;
+        for(const node of [status,screenStatus]) {
+            if(!node)continue;
+            if(node.textContent!==message)node.textContent=message;
+            node.hidden=false;
+        }
+    }
+    document.addEventListener('scenelog-backlog-status',renderStartupFailure);
+    renderStartupFailure();
+
     function move(node, target) {
         if (!node) return;
         const marker = document.createComment('100LOG settings position');
@@ -77,6 +91,8 @@ export function bindSettingsTabs({ document, dialog }) {
         if (style.textContent !== css) style.textContent = css;
     }
     function mountBacklog() {
+        renderStartupFailure();
+        if(backlogStartupReport().status==='failed')return;
         if (!dialog.open) return;
         if (mounted) {
             const memory = document.getElementById('hundredlog-view-memory');

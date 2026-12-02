@@ -1,3 +1,4 @@
+import {backlogStartupReport} from '../bundled-backlog.js';
 import {bindUsageToggle} from '../usage-toggle.js';
 import {bindOpportunitySettings} from '../opportunity-settings.js';
 import {bindSettingsTabs} from '../settings-tabs.js';
@@ -93,6 +94,7 @@ function bindForm() {
         await deps.copyText(JSON.stringify({
             '씬판독기': {...scene, ...vaultDiagnosticReport(deps.window)},
             '100로그': backlog,
+            '100로그 초기화': backlogStartupReport(),
         }, null, 2));
         notifySceneReaderToast(deps.window,'success','전체 진단 로그를 복사했습니다.','씬로그');
     })(),'전체 진단 로그를 복사하지 못했습니다.'));

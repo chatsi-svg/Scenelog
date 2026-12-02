@@ -1,24 +1,49 @@
+import {storageServerCode} from '../vendor/100log/file-storage.js';
+
 let engine, loaded, startEngine;
+let startup = {status:'waiting',stage:'app_ready',httpStatus:null,storageCode:null,serverCode:null,errorCode:null,errorType:null};
+const storageCodes = new Set(['read_failed','write_failed','verify_failed','conflict','invalid_file','missing_file','not_ready']);
+const errorTypes = new Set(['Error','TypeError','SyntaxError','ReferenceError','RangeError','TimeoutError','AbortError','SecurityError','QuotaExceededError']);
+export const backlogStartupReport = () => ({...startup});
+function updateStartup(status, stage, error) {
+    const http = Number(error?.status ?? error?.statusCode);
+    // Retain classification only, never an error message, URL, response body or key.
+    startup = {status,stage,httpStatus:Number.isInteger(http)&&http>=400&&http<=599?http:null,
+        storageCode:storageCodes.has(error?.storageCode)?error.storageCode:null,
+        serverCode:storageServerCode(error?.serverCode),errorCode:error?.code==='REQUEST_TIMEOUT'?'REQUEST_TIMEOUT':null,
+        errorType:error?errorTypes.has(error.name)?error.name:'Error':null};
+    document.dispatchEvent(new Event('scenelog-backlog-status'));
+}
+export function backlogStartupMessage() {
+    if(startup.status==='standalone')return '별도 100LOG가 실행 중이라 내장 100로그를 시작하지 않았어요. 별도 확장을 끄거나 삭제한 뒤 이 페이지를 새로고침해 주세요.';
+    if(startup.status!=='failed')return '';
+    const detail=[startup.storageCode,startup.serverCode,startup.errorCode==='REQUEST_TIMEOUT'?'응답 시간 초과':null,startup.httpStatus?`HTTP ${startup.httpStatus}`:null,startup.errorType].filter(Boolean).join(' · ');
+    const step={import:'파일 불러오기',storage:'저장소 준비',screen:'화면 파일 불러오기',bindings:'화면 초기화',save:'초기 설정 저장'}[startup.stage]||'초기화';
+    return `내장 100로그 ${step}에 실패했어요${detail?` (${detail})`:''}. 상단 복사 버튼으로 전체 진단 로그를 확인해 주세요.`;
+}
 export function startBacklog(getSceneConnectionSettings,getSceneState) {
     const ctx = globalThis.SillyTavern.getContext();
     const ready = (ctx.eventTypes ?? ctx.event_types)?.APP_READY;
     const start = async () => {
-        if (globalThis.hundredlogGenerationInterceptor || engine) return;
+        if (engine) return;
+        if (globalThis.hundredlogGenerationInterceptor) {updateStartup('standalone','guard');return;}
+        updateStartup('loading','import');
         const css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = new URL('../vendor/100log/style.css', import.meta.url).href;
         document.head.append(css);
         engine = import('../vendor/100log/index.js').then(async module => {
-            await module.main(getSceneConnectionSettings,getSceneState);
+            updateStartup('loading','initialize');
+            await module.main(getSceneConnectionSettings,getSceneState,stage=>updateStartup('loading',stage));
             loaded=module;
+            updateStartup('ready','complete');
             document.dispatchEvent(new Event('scenelog-backlog-toggle'));
             return module;
         });
         try { await engine; }
         catch (error) {
             console.error('[씬로그] 100로그 초기화 실패', error);
-            const status = document.getElementById('sr-backlog-settings-status');
-            if (status) status.textContent = '내장 100로그를 시작하지 못했어요. 실리태번 파일 저장소 연결을 확인하고 새로고침해 주세요.';
+            updateStartup('failed',startup.stage,error);
         }
     };
     startEngine=start;

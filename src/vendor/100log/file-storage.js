@@ -1,4 +1,8 @@
+import {withRequestLifetime} from '../../adapters/request-lifetime.js';
+
 const STORE = '/api/plugins/scene-reader-jev/100log/store';
+const SERVER_CODES = new Set(['BACKLOG_INVALID_FILE','BACKLOG_INVALID_INDEX','BACKLOG_MISSING_CHARACTER','BACKLOG_VERIFY_FAILED','BACKLOG_CONFLICT','STORAGE_ERROR','STORAGE_BUSY','STORAGE_INVALID_PATH','ENOENT','EACCES','EPERM','ENOSPC','EIO','EROFS']);
+export const storageServerCode = value => SERVER_CODES.has(value) ? value : null;
 const clone = value => JSON.parse(JSON.stringify(value));
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const serial = value => JSON.stringify(value);
@@ -18,21 +22,25 @@ function replace(target, source) {
 }
 
 
-export function createFileStorage({ request = fetch, headers = () => ({}), compact = () => {}, prepare = async () => {}, changed = () => {}, wasMigrated = () => false, markMigrated = () => {} } = {}) {
+export function createFileStorage({ request = fetch, headers = () => ({}), compact = () => {}, prepare = async () => {}, changed = () => {}, wasMigrated = () => false, markMigrated = () => {}, timeoutMs = 30000 } = {}) {
     let data = null, baseline = '', revision = null, tail = Promise.resolve(), failure = null, unverified = null;
     const notify = error => { failure = error || null; changed(failure); };
-    async function timedRequest(url, options) {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 30000);
-        try { return await request(url, { ...options, signal: controller.signal }); }
-        finally { clearTimeout(timer); }
+    function timedRequest(url, options, consume) {
+        return withRequestLifetime(async signal => consume(await request(url,{...options,signal})),
+            {timeoutMs,timeoutMessage:'100로그 저장소 응답 시간이 초과되었습니다.'});
+    }
+    async function responseError(response, code) {
+        let serverCode=null;
+        try { serverCode=storageServerCode((await response.json())?.code); } catch { /* Never retain raw server text. */ }
+        return Object.assign(fail(code),{status:response.status,serverCode});
     }
     async function read() {
-        const response = await timedRequest(STORE + '/read', {method:'POST', headers:headers(), body:'{}', credentials:'same-origin'});
-        if (!response.ok) throw Object.assign(fail('read_failed'), { status: response.status });
-        let body;
-        try { body = await response.json(); } catch { throw fail('invalid_file'); }
-        return body === null ? null : decode(body);
+        return timedRequest(STORE + '/read', {method:'POST', headers:headers(), body:'{}', credentials:'same-origin'},async response=>{
+            if (!response.ok) throw await responseError(response,'read_failed');
+            let body;
+            try { body = await response.json(); } catch { throw fail('invalid_file'); }
+            return body === null ? null : decode(body);
+        });
     }
     async function write(candidate, expected) {
         // Never silently overwrite a revision from a different browser/device.
@@ -46,10 +54,11 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
         const envelope = { format: '100LOG', schema: 1,
             revision: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, data: candidate };
         unverified = envelope;
-        const response = await timedRequest(STORE + '/write', { method: 'POST', credentials: 'same-origin', headers: headers(),
-            body: JSON.stringify({expected, document:envelope}) });
-        if (response.status === 409) throw fail('conflict');
-        if (!response.ok) throw Object.assign(fail('write_failed'), { status: response.status });
+        await timedRequest(STORE + '/write', { method: 'POST', credentials: 'same-origin', headers: headers(),
+            body: JSON.stringify({expected, document:envelope}) },async response=>{
+            if (response.status === 409) throw await responseError(response,'conflict');
+            if (!response.ok) throw await responseError(response,'write_failed');
+        });
         // A 200 alone is not a completed migration. Verify the actual stored bytes/data.
         const verified = await read();
         if (!verified || serial(verified) !== serial(envelope)) throw fail('verify_failed');
