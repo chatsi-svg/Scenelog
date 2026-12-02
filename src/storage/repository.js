@@ -9,6 +9,7 @@ import {createHistoryRepository} from './history.js';
 import {selectCapabilities} from '../shared/capabilities.js';
 import {createSharedRouter} from './shared-router.js';
 import {createSharedService} from '../migration/shared-service.js';
+import {createConflictRecovery} from './conflict-recovery.js';
 // Runtime coordination; dependencies are explicit and supplied by the application.
 export function createRepository(deps) {
 const services=Object.create(deps);
@@ -40,7 +41,21 @@ Object.defineProperty(companionDeps,'post',{value:sharedRouter.post});
 const companions = createCompanionStorage(companionDeps);
 const emotionStorage=createEmotionStorage({post:companions.post,queueWrite:deps.queueWrite,stateChatKey:deps.stateChatKey,noteDiagnostic:deps.noteDiagnostic});
 sharedDeps.emotionView=emotionStorage.view;
-const storagePost=emotionStorage.post;
+const storagePost=createConflictRecovery({post:emotionStorage.post,noteDiagnostic:deps.noteDiagnostic,
+    capture:chatKey=>{
+        const view=sharedRouter.views.get(chatKey);
+        if(!view?.v2Active||chatKey!==deps.stateChatKey())return null;
+        const record=deps.chatRecords.get(chatKey);
+        return {record,session:()=>({chat:emotionStorage.strip(view.link?view.record:view.legacy.chat,chatKey),history:view.link?view.history:view.legacy.history||[]})};
+    },
+    isCurrent:(chatKey,baseline)=>chatKey===deps.stateChatKey()&&deps.chatRecords.get(chatKey)===baseline.record,
+    applyFresh:(chatKey,data,baseline)=>{
+        if(chatKey!==deps.stateChatKey()||deps.chatRecords.get(chatKey)!==baseline.record)return;
+        deps.chatRecords.set(chatKey,data.chat);
+        deps.stateHistoryCache.set(chatKey,structuredClone(data.history));
+        deps.characterStore=deps.normalizeCharacterStore(data.characters);
+    },
+});
 Object.defineProperty(services,'emotionStorage',{value:emotionStorage});
 Object.defineProperty(services,'companionStorage',{get:()=>companions});
 const {loadReasonerProfiles} = createProfileLoader(selectCapabilities(services,["connectionRequestService","listConnectionProfiles","reasonerProfileError","reasonerProfiles","renderReasonerProfiles"]));

@@ -90,7 +90,6 @@
     "src/continuity/state-updates.js": "71bd884b614298721deccb8cdf436452193329a463e27449d75e44948f3559b5",
     "src/continuity/turn-context.js": "dfa80ffaa55c157dfcd41a02ab4fe14b5ea36c5fbaa19bb004795d42bdd9941e",
     "src/continuity/turn-source.js": "febaa5ba93166ec241e496e2d80aa5cd80891bdd66c229bafcc844ab5e9ce399",
-    "src/debug/activity-summary.js": "32f8ea749e3d9129501937df67d6aa9283e64300dcafe611f05aa8e6b9829f6a",
     "src/debug/analysis-events.js": "569ef929f6d57a5afcdd41194c1146a6bf6f831b5fa70093176b2d1d35ea9a0b",
     "src/debug/console-reporter.js": "683c92c8a942247d4aba8c30a40522f81f27e1a630fd0228dce30f37500a938a",
     "src/debug/diagnostics.js": "f82eb345ce618b3494164c1168158db6e76a50385dc1d0fcbe454c6245e6c4e2",
@@ -222,14 +221,12 @@
     "src/storage/identity.js": "a7a41f8606fd13056d626a696828e6f16f387680be1e6deb834ddd2b7ad9440d",
     "src/storage/independent-room.js": "791e58cdd4817658ce389607f618cb017e2e8b33d15c8c9db17b553e2341a0ff",
     "src/storage/injection-placement.js": "54fbe72544ea42c19b4bbec95eb4064b09a8702b17e7d113fc4b37ab96a305c9",
-    "src/storage/judgment.js": "f1ee1532f07be61124889713a0cf38924fa38ebd85a4db314d9a999c7bc158c8",
     "src/storage/legacy-materializer.js": "592257e5efcc20d82e120ba89d0871922565bd61932f2f46920206cca58fa40e",
     "src/storage/maintenance-client.js": "5fd76db16d610bc96a7e6757689c6c80c131d7c9eb4e711a781644c4ac1576f5",
     "src/storage/obsolete-settings.js": "ca54533798bf59246210bc44b2b9de202a299ffe84d7e27fce2b2953280121f0",
     "src/storage/owner.js": "cc67edfeaca9d753bb68365df467c87640fa2ef593a8bb22417039b2f6365487",
     "src/storage/paged-transport.js": "69ace57b74d98e230914c4d49571db88513c81a08cb2daeabd2b7ae7b3fd4ff5",
     "src/storage/record.js": "a4bc6853ef0520060a09e29e1f5e8eb5c6a10d12ab26e7bf4b235316941c9739",
-    "src/storage/repository.js": "7f0f4260aef5650d8d987fe64e18cb1e6565df38f9dec518e3c585c523f5e1db",
     "src/storage/retired-collection.js": "0f9d6194261ba0f25744dceeb96b905e1300f659e4d62276ad51b920bb17bbc4",
     "src/storage/rollback-safety.js": "9cbd84f733587f9bcfa096b2163960f1bdc1bca40cc52e50c0553760ea64ee2b",
     "src/storage/session-transaction.js": "6e34db3e399c639e7953a9a444d865728af40da8e9cec85e721dae861a8eff63",
@@ -360,5 +357,10 @@
   "backlogStartupFixFiles": {
     "src/vendor/100log/diagnostics.js": "76deb894a46bd3c807f924771f2b5c111ff8af0adb3bc97a82e0dd7809bb03ef",
     "src/vendor/100log/file-storage.js": "751f159db4ac249e853c8ca77228f4ce7dfb31d4f3c7458476a3583166e5bd43"
+  },
+  "storageConflictFixFiles": {
+    "src/storage/repository.js": "7f0f4260aef5650d8d987fe64e18cb1e6565df38f9dec518e3c585c523f5e1db",
+    "src/storage/judgment.js": "f1ee1532f07be61124889713a0cf38924fa38ebd85a4db314d9a999c7bc158c8",
+    "src/debug/activity-summary.js": "32f8ea749e3d9129501937df67d6aa9283e64300dcafe611f05aa8e6b9829f6a"
   }
 }

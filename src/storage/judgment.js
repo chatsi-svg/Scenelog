@@ -5,7 +5,7 @@ export function createJudgmentCommit(deps) {
 async function commitJudgment(run,frame) {
 run.assert();
         deps.updateActivity('주입문 조립 완료 · 판독 결과를 저장하고 있습니다…');
-        if (deps.storageVersion >= 2) await deps.queueWrite('session:'+run.identity, () => {run.assert(); return deps.storagePost('transaction',{chatKey:run.identity,chat:structuredClone(frame.rec),history:run.history.slice(-deps.STATE_HISTORY_LIMIT)});});
+        if (deps.storageVersion >= 2) await deps.queueWrite('session:'+run.identity, () => {run.assert(); return deps.storagePost('transaction',{chatKey:run.identity,chat:structuredClone(frame.rec),history:run.history.slice(-deps.STATE_HISTORY_LIMIT)},{signal:run.controller?.signal,validate:frame.assertCurrentSnapshot});});
         else { await deps.persistChat(run.identity,frame.rec); await deps.saveStateHistory(run.history,run.identity); }
         run.assert();
         frame.rec=deps.emotionStorage?.strip(frame.rec,run.identity)||frame.rec;

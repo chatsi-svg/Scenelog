@@ -1,4 +1,5 @@
 import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
+import {checkStorageConflict} from './browser-storage-conflict.mjs';
 import {checkBacklogRetention} from './browser-backlog-retention.mjs';
 import {checkBacklogTranslation} from './browser-backlog-translation.mjs';
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
@@ -167,7 +168,10 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='backlog-retention'){
+    if(process.env.SR_BROWSER_CASE==='storage-conflict'){
+        await checkStorageConflict(page,requests);
+        assert.deepEqual(errors,[]);
+    } else if(process.env.SR_BROWSER_CASE==='backlog-retention'){
         await checkBacklogRetention(page,store,()=>backlogFile,prefix);
         assert.deepEqual(errors,[]);
     } else if(process.env.SR_BROWSER_CASE==='backlog-translation'){

@@ -177,6 +177,10 @@ async function prepareGeneration(type, data, dryRun, preparation) {
     }
     catch (error) {
         if(preparation && !preparation.valid())return;
+        if(startedChatKey!==deps.stateChatKey())return;
+        deps.generationMode='error';
+        deps.activeGenerationCycle={mode:'error',chatKey:startedChatKey,inputKey:generationInputKey,startedAt:new Date().toISOString()};
+        await deps.clearInjection({chatKey:startedChatKey});
         deps.noteDiagnostic?.('generation_preparation',{module:'src/lifecycle/generation.js',status:'failed',errorKind:error.code || 'GENERATION_PREPARATION_FAILED'});
         if (!error.activityReported) deps.updateActivity(`자동 판독 실패 · ${error.message}`, { error: true });
     }
@@ -230,6 +234,7 @@ async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_
     return deps.hub.ensurePrepared({key,trigger,request},async preparation=>{
         const result=await prepareGeneration(type,data,dryRun,preparation);
         preparation.assert();
+        request.preparationFailed=deps.generationMode==='error'&&deps.activeGenerationCycle?.inputKey===request.inputKey;
         request.sourceKey=deps.sourceRevisionKey(deps.record(),deps.selectedWorld());
         return result;
     });
@@ -238,6 +243,15 @@ async function prepareFallbackUnsafe(type='normal') {
     if(!deps.settings.enabled)return;
     type=String(type||'normal');
     const prior=deps.hub?.pendingRequest();
+    const sameInput=()=>prior&&deps.hub.pendingRequest()===prior&&prior.type===type
+        &&deps.currentInputKey(prior.pendingUserText,prior.cycleSalt)===prior.inputKey
+        &&deps.recentContext(prior.pendingUserText).contextKey===prior.contextKey;
+    const failed=()=>prior?.preparationFailed===true;
+    if(sameInput()&&failed()){
+        await deps.clearInjection({chatKey:deps.stateChatKey()});
+        deps.hub.report('trigger','INTERCEPTOR_PREPARATION_SKIPPED',{trigger:'interceptor',status:'failed'});
+        return;
+    }
     const matches=()=>prior&&deps.hub.pendingRequest()===prior&&prior.type===type
         &&deps.currentInputKey(prior.pendingUserText,prior.cycleSalt)===prior.inputKey
         &&deps.recentContext(prior.pendingUserText).contextKey===prior.contextKey
@@ -245,6 +259,11 @@ async function prepareFallbackUnsafe(type='normal') {
     if(matches()) {
         await deps.hub.waitPrepared();
         if(deps.hub.pendingRequest()!==prior)return;
+        if(sameInput()&&failed()){
+            await deps.clearInjection({chatKey:deps.stateChatKey()});
+            deps.hub.report('trigger','INTERCEPTOR_PREPARATION_SKIPPED',{trigger:'interceptor',status:'failed'});
+            return;
+        }
         if(!matches())return onBeforeGeneration(type,{},false,'interceptor');
         // Another extension may clear host slots between the two host hooks.
         // Only restore a snapshot that this preparation actually activated.

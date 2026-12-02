@@ -28,6 +28,7 @@ export function activitySummary(e){
  case 'RUN_SKIPPED':return row('분석','판독 건너뜀');
  case 'RUN_CANCELLED':case 'PREPARATION_CANCELLED':return row('분석','판독 취소');
  case 'INTERCEPTOR_PREPARATION_REUSED':return row('분석','준비된 판독 재사용');
+ case 'INTERCEPTOR_PREPARATION_SKIPPED':return row('분석','판독 준비 실패 · 이번 주입 생략');
  case 'SCENE_GATE':{
   const unclear=e.confirmation==='unresolved'||e.gateFailed;
   const result=e.route==='paused'?(unclear?'장면 확인 불가 · 이전 NSFW 중단 유지':e.transition==='entered'?'NSFW 중단 진입':'NSFW 중단 유지'):unclear?'장면 확인 불가 · 기존 경로 유지':e.transition==='exited'?'일반 판독 복귀':'일반 판독 경로';
