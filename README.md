@@ -116,7 +116,7 @@ curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/u
 
 `node: command not found`가 나오면 SillyTavern을 실행할 때 사용하는 Node.js 환경의 터미널에서 실행해야 합니다.
 
-파일을 모두 내려받아 확인한 뒤 해당 플러그인만 교체합니다. 이전 플러그인은 `SillyTavern/backups/scene-reader-plugin`에 보관하며, 키·저장 자료·다른 플러그인은 변경하지 않습니다. 다른 폴더에서 실행해야 한다면 마지막 명령 뒤에 SillyTavern 폴더 경로를 따옴표로 감싸 추가하세요. 처음 설치할 때는 아래의 `enableServerPlugins` 설정도 필요합니다.
+파일을 모두 내려받아 확인한 뒤 해당 플러그인을 교체합니다. 같은 ID를 선언하는 기존 씬판독기·씬로그 패키지가 다른 폴더에 남아 있으면, 먼저 로드되어 새 플러그인을 가리는 일이 없도록 이전 설치본과 함께 `SillyTavern/backups/scene-reader-plugin`으로 옮깁니다. 별개의 플러그인과 키·저장 자료는 변경하지 않습니다. 교체에 실패하면 이동한 사본도 되돌립니다. 설치 결과에는 실제 설치 경로와 `Duplicate plugins moved` 개수가 표시됩니다. 이 결과는 디스크 파일 검증이며 실행 중인 서버의 검증은 아닙니다. 현재 폴더가 SillyTavern이 아니면 다른 설치 폴더를 자동 선택하지 않고 중단합니다. 다른 폴더에서 실행해야 한다면 마지막 명령 뒤에 SillyTavern 폴더 경로를 따옴표로 감싸 추가하세요. 처음 설치할 때는 아래의 `enableServerPlugins` 설정도 필요합니다.
 
 ZIP으로 직접 설치하려면:
 

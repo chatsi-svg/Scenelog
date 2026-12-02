@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
-for(const test of ['tests/hub-storage-conflict.mjs','tests/hub-storage-conflict-integration.mjs','tests/backlog-startup.mjs','tests/backlog-startup-network.mjs','tests/backlog-server.mjs','tests/route-diagnostics.mjs','tests/backlog-retention.mjs']){
+for(const test of ['tests/plugin-install-shadowing.mjs','tests/hub-storage-conflict.mjs','tests/hub-storage-conflict-integration.mjs','tests/backlog-startup.mjs','tests/backlog-startup-network.mjs','tests/backlog-server.mjs','tests/route-diagnostics.mjs','tests/backlog-retention.mjs']){
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);
 }
