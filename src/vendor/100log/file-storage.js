@@ -1,3 +1,4 @@
+import {httpEvidence,boundedResponse} from '../../debug/http-evidence.js';
 import {withRequestLifetime} from '../../adapters/request-lifetime.js';
 
 const STORE = '/api/plugins/scene-reader-jev/100log/store';
@@ -26,17 +27,25 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
     let data = null, baseline = '', revision = null, tail = Promise.resolve(), failure = null, unverified = null;
     const notify = error => { failure = error || null; changed(failure); };
     function timedRequest(url, options, consume) {
-        return withRequestLifetime(async signal => consume(await request(url,{...options,signal})),
-            {timeoutMs,timeoutMessage:'100로그 저장소 응답 시간이 초과되었습니다.'});
+        let evidence;
+        return withRequestLifetime(async signal => {
+            const response=await request(url,{...options,signal});
+            evidence={method:'POST',operation:url.endsWith('/read')?'read':'write',...httpEvidence(response,url)};
+            return consume(response);
+        },{timeoutMs,timeoutMessage:'100로그 저장소 응답 시간이 초과되었습니다.'}).catch(error=>{
+            if(evidence&&!error.storageEvidence)error.storageEvidence=evidence;
+            throw error;
+        });
     }
-    async function responseError(response, code) {
+    async function responseError(response, code, url) {
+        const storageEvidence={method:'POST',operation:url.endsWith('/read')?'read':'write',...httpEvidence(response,url)};
         let serverCode=null;
-        try { serverCode=storageServerCode((await response.json())?.code); } catch { /* Never retain raw server text. */ }
-        return Object.assign(fail(code),{status:response.status,serverCode});
+        try {const body=await boundedResponse(response);serverCode=storageServerCode(body.data?.code);storageEvidence.bodyKind=body.bodyKind;} catch {storageEvidence.bodyKind='unreadable';}
+        return Object.assign(fail(code),{status:response.status,serverCode,storageEvidence});
     }
     async function read() {
         return timedRequest(STORE + '/read', {method:'POST', headers:headers(), body:'{}', credentials:'same-origin'},async response=>{
-            if (!response.ok) throw await responseError(response,'read_failed');
+            if (!response.ok) throw await responseError(response,'read_failed',STORE+'/read');
             let body;
             try { body = await response.json(); } catch { throw fail('invalid_file'); }
             return body === null ? null : decode(body);
@@ -56,8 +65,8 @@ export function createFileStorage({ request = fetch, headers = () => ({}), compa
         unverified = envelope;
         await timedRequest(STORE + '/write', { method: 'POST', credentials: 'same-origin', headers: headers(),
             body: JSON.stringify({expected, document:envelope}) },async response=>{
-            if (response.status === 409) throw await responseError(response,'conflict');
-            if (!response.ok) throw await responseError(response,'write_failed');
+            if (response.status === 409) throw await responseError(response,'conflict',STORE+'/write');
+            if (!response.ok) throw await responseError(response,'write_failed',STORE+'/write');
         });
         // A 200 alone is not a completed migration. Verify the actual stored bytes/data.
         const verified = await read();

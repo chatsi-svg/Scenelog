@@ -1,3 +1,4 @@
+const routeDiagnostics=require('./route-diagnostics.cjs').createDiagnostics();
 const { readJson, writeJsonAtomic, validateSnapshot, portableSnapshot, restoreFiles, serialize, isBackupPath, cleanupStaleTemps } = require('./storage.cjs');
 const { changedCharacterCollections, changedWorldCollections, retrievalConfigChanged, retryCleanup, scheduleCleanup } = require('./retrieval-cache.cjs');
 const fs = require('node:fs/promises');
@@ -139,6 +140,7 @@ async function migrateChatIdentity(request, chatKey, legacyChatKey) {
     await scheduleCleanup(files.root,request.user.directories,{collections:changedCharacterCollections(legacyChatKey,previousCharacters,null)});
 }
 async function init(router) {
+    routeDiagnostics.attach(router);
     require('./room-storage.cjs').observe(router,safeRoot);
     require('./100log-store.cjs').registerBacklogStore(router,{safeRoot,storageHandler});
     require('./execution.cjs').register(router, safeRoot);
@@ -151,7 +153,11 @@ async function init(router) {
     };
     registerRetrieval(router,{getNanoKey:getNanoEmbeddingKey});
     storageV2.register(router,{safeRoot,serialize});
-    router.get('/health', (_request, response) => response.json({ ok: true, service: 'scene-reader-jev', model: MODEL, storage: true }));
+    router.get('/health', (request, response) => {
+        const body={ok:true,service:'scene-reader-jev',model:MODEL,storage:true};
+        if(/^[a-f0-9]{24}$/.test(request.query?.scenelog_diagnostics||'')){response.set?.('Cache-Control','no-store');body.diagnostics=routeDiagnostics.report(request);}
+        return response.json(body);
+    });
 
     router.post('/storage/bootstrap', storageHandler(async (request, response) => {
         const chatKey = String(request.body?.chatKey || 'unsaved');

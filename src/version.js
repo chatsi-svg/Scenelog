@@ -1,1 +1,1 @@
-export const HUB_VERSION='1.2.12';
+export const HUB_VERSION='1.2.13';

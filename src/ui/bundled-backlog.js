@@ -13,7 +13,8 @@ function updateStartup(status, stage, error) {
     startup = {status,stage,httpStatus:Number.isInteger(http)&&http>=400&&http<=599?http:null,
         storageCode:storageCodes.has(error?.storageCode)?error.storageCode:null,
         serverCode:storageServerCode(error?.serverCode),errorCode:error?.code==='REQUEST_TIMEOUT'?'REQUEST_TIMEOUT':null,
-        errorType:error?errorTypes.has(error.name)?error.name:'Error':null};
+        errorType:error?errorTypes.has(error.name)?error.name:'Error':null,
+        ...(error?.storageEvidence?{request:structuredClone(error.storageEvidence)}:{})};
     document.dispatchEvent(new Event('scenelog-backlog-status'));
 }
 export function backlogStartupMessage() {
@@ -46,12 +47,12 @@ export function startBacklog(getSceneConnectionSettings,getSceneState) {
         catch (error) {
             console.error('[씬로그] 100로그 초기화 실패', error);
             updateStartup('failed',startup.stage,error);
-            if(error?.status===404&&error?.storageCode==='read_failed'){
+            if(startup.stage==='storage'||error?.storageCode){
                 serverCheck={status:'checking'};
                 void checkBacklogServer({headers:()=>ctx.getRequestHeaders()}).then(result=>{
                     serverCheck=result;
                     document.dispatchEvent(new Event('scenelog-backlog-status'));
-                });
+                }).catch(()=>{serverCheck={status:'failed',error:'diagnostic_failed'};document.dispatchEvent(new Event('scenelog-backlog-status'));});
             }
         }
     };

@@ -52,13 +52,13 @@ try {
         if(scenario==='late-ui')bindUi();
         const report=bundle.backlogStartupReport();
         assert.doesNotMatch(JSON.stringify(report),/PRIVATE/);
-        const expectedProbes=['storage-failure','late-ui'].includes(scenario)?3:0;
+        const expectedProbes=['storage-failure','late-ui'].includes(scenario)?5:0;
         assert.equal(probes,expectedProbes);
         if(expectedProbes){
             assert.equal(report.serverCheck.status,'complete');
             report.serverCheck.status='changed';
             assert.equal(bundle.backlogStartupReport().serverCheck.status,'complete');
-            listeners.get('ready')();await tick();assert.equal(probes,3,'never repeat probes on duplicate ready');
+            listeners.get('ready')();await tick();assert.equal(probes,5,'never repeat probes on duplicate ready');
         }else assert.equal(report.serverCheck,undefined);
         if(scenario==='ready'){
             assert.equal(report.status,'ready');assert.equal(bundle.backlogTurnEnabled(),true);

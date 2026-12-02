@@ -25,6 +25,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1
           npx playwright install --with-deps chromium
+      - name: Complete backlog connection diagnostics
+        run: node tests/browser-backlog-diagnostics.mjs
       - name: Settings layout and theme regression
         run: node tests/browser.mjs
         env:

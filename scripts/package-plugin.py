@@ -14,9 +14,15 @@ package = json.loads((plugin / 'package.json').read_text(encoding='utf-8'))
 provenance = json.loads((root / 'scripts/provenance.json').read_text(encoding='utf-8'))
 if provenance.get('extensionExecution') == 'browser':
     files = sorted(p for p in plugin.rglob('*') if p.is_file())
-    if '--connections-only' in sys.argv:
+    if '--connections-only' in sys.argv or '--diagnostics-only' in sys.argv:
         allowed={'server-plugin/nanogpt-jev.cjs','server-plugin/package.json','server-plugin/index.cjs'}
-        assert {p.relative_to(root).as_posix() for p in files} == set(provenance['sharedPluginFiles'])
+        if '--diagnostics-only' in sys.argv:
+            allowed={'server-plugin/package.json','server-plugin/index.cjs','server-plugin/route-diagnostics.cjs','server-plugin/diagnostic-build.json'}
+            critical=['index.cjs','package.json','100log-store.cjs','100log-connections.cjs','turn-routes.cjs','native-config.cjs','route-diagnostics.cjs']
+            build={'version':package['version'],'files':{name:hashlib.sha256((plugin/name).read_bytes().replace(b'\r\n',b'\n')).hexdigest() for name in critical}}
+            (plugin/'diagnostic-build.json').write_text(json.dumps(build,indent=2)+'\n')
+            files=sorted(p for p in plugin.rglob('*') if p.is_file())
+        assert {p.relative_to(root).as_posix() for p in files}-allowed == set(provenance['sharedPluginFiles'])-allowed
         for relative, expected in provenance['sharedPluginFiles'].items():
             if relative not in allowed:
                 assert hashlib.sha256((root / relative).read_bytes().replace(b'\r\n', b'\n')).hexdigest() == expected, relative
