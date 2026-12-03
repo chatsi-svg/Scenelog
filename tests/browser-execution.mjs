@@ -7,6 +7,8 @@ import {applyCollectedMemory} from '../src/vendor/100log/collection-result.js';
 import stages from '../server-plugin/execution.cjs';
 
 test('non-execution updates remain identical to the 1.1.9 source',async()=>{
+    // 100log/core.js now has the intentional profile-bound Vertex authentication covered by
+    // backlog-vertex-profile.mjs; the frozen server runtime remains unchanged.
     const manifest=JSON.parse(await readFile(new URL('./fixtures/browser-restore-preserved.json',import.meta.url),'utf8'));
     for(const [file,hash] of Object.entries(manifest.files)){
         const bytes=await readFile(new URL('../'+file,import.meta.url),'utf8');
