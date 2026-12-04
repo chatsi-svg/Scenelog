@@ -6,7 +6,7 @@ export async function checkCompactContinuity(page,store,setViewportSize,root){
     await page.reload();await page.locator('#scene-reader-quick-button').click();
     await page.locator('#sr-settings-button').click();
     await page.locator('#sr-reasoner-profile').selectOption('test-profile');
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'What does the note say?'});await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);mock.chat.push({is_user:false,mes:'Hunter reads the note.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1,'normal');await mock.emit('GENERATION_ENDED');});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'What does the note say?'});await mock.prepare('normal',{},false);mock.chat.push({is_user:false,mes:'Hunter reads the note.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1,'normal');await mock.emit('GENERATION_ENDED');});
     assert.equal(await page.evaluate(()=>mock.compactRequests?.length||0),0,'integrated browser does not run legacy continuity collection');
     assert.deepEqual(store.chat.continuity.context,saved,'old context data remains stored');
     assert.equal(store.settings.global.continuityEnabled,false);

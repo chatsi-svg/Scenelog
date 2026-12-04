@@ -1,5 +1,6 @@
 import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
 import {checkStorageConflict} from './browser-storage-conflict.mjs';
+import {checkRequestInput} from './browser-request-input.mjs';
 import {checkBacklogRetention} from './browser-backlog-retention.mjs';
 import {checkBacklogTranslation} from './browser-backlog-translation.mjs';
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
@@ -61,6 +62,18 @@ document.addEventListener('click',event=>{const toggle=event.target.closest('.in
 const listeners=new Map(), prompts={},macros={};
 window.mock={chat:[],prompts,macros,errors:[],worldBooks:{'Hunter Lore':{entries:{1:{uid:1,key:['door'],content:'The council meets tomorrow.'},2:{uid:2,key:['unrelated'],content:'Not relevant.'}}},'Hunter Extra':{entries:{3:{uid:3,constant:true,content:'Hunter owns the house.'}}},'Persona Lore':{entries:{4:{uid:4,key:['friend'],content:'Rosa is a friend of the user persona.'}}},'Persona Specific':{entries:{5:{uid:5,key:['neighbor'],content:'Rosa knows the user persona as a neighbor.'}}}},async emit(name,...args){if(name==='GENERATION_AFTER_COMMANDS')await mock.emit('GENERATION_STARTED',...args);for(const fn of listeners.get(name)||[])await fn(...args)}};
 window.ctx={mainApi:'openai',characterId:1,characters:[null,{avatar:'Hunter.png',data:{description:'Sawyer Valentine is Hunter’s colleague.',personality:'Hunter speaks carefully under pressure.',extensions:{world:'Hunter Lore'}}}],powerUserSettings:{persona_description_lorebook:'Persona Lore',persona_descriptions:{'User.png':{lorebook:'Persona Specific'}}},chatId:'test-room',chatMetadata:{},name1:'User',name2:'Hunter',chat:mock.chat,extensionPrompts:prompts,saveMetadata:async()=>{},macros:{register(name,value){macros[name]=value.handler},category:{MISC:'misc'}}};
+// Simulate both ST hooks for existing end-to-end scenarios. Raw emit remains
+// available for tests that inspect the gap before the actual request-copy hook.
+mock.prepare=async(type='normal',data={},dryRun=false)=>{
+    await mock.emit('GENERATION_AFTER_COMMANDS',type,data,dryRun);
+    if(dryRun || data?.quiet_prompt || type==='quiet')return;
+    const input=document.getElementById('send_textarea');
+    if(type==='normal' && !data?.automatic_trigger && input.value.trim()){
+        mock.chat.push({is_user:true,name:ctx.name1,mes:input.value});input.value='';
+        await mock.emit('MESSAGE_SENT',mock.chat.length-1);
+    }
+    return window.SceneReaderHubBeforeGenerate(mock.chat.map((m,index)=>({...m,index})),100000,()=>{throw Error('Unexpected host abort')},type);
+};
 mock.slashCommands={};ctx.SlashCommandParser={addCommandObject(command){mock.slashCommands[command.name]=command}};ctx.SlashCommand={fromProps:value=>value};ctx.SlashCommandArgument={fromProps:value=>value};ctx.ARGUMENT_TYPE={STRING:'string'};window.SillyTavern={getContext:()=>ctx};window.jQuery=fn=>fn();
 mock.presetSettings={preset_settings_openai:'Synthetic A',model:'unchanged-model',prompts:[{identifier:'main',name:'Main rules',content:'Rules for {{user}}.',role:'system'},{identifier:'world-anchor',name:'World anchor',content:'World anchor rules.',role:'system'}],prompt_order:[{character_id:1,order:[{identifier:'main',enabled:true},{identifier:'world-anchor',enabled:true}]}]};
 mock.nativePresets=/*NATIVE_PRESET_CACHE*/null||{presets:[structuredClone(mock.presetSettings)],preset_names:{'Synthetic A':0}};Object.assign(mock.presetSettings,structuredClone(mock.nativePresets.presets[0]));
@@ -68,7 +81,7 @@ mock.promptManager={saveServiceSettings(){},render(){},serviceSettings:mock.pres
 mock.outbound=async()=>{
     await mock.emit('GENERATION_STARTED','normal',{},false);
     const hostText=mock.promptManager.getPromptOrderForCharacter().filter(e=>e.enabled).map(e=>mock.presetSettings.prompts.find(p=>p.identifier===e.identifier)).filter(Boolean).map(p=>mock.promptManager.preparePrompt(p).content).join('\\n');
-    const messages=[{role:'system',content:hostText},...Object.values(mock.prompts).filter(p=>typeof p==='string' && p).map(p=>({role:'system',content:mock.promptManager.preparePrompt({content:p}).content})),...mock.chat.map(m=>({role:m.is_user?'user':'assistant',content:m.mes}))];
+    const messages=[{role:'system',content:hostText},...Object.values(mock.prompts).filter(p=>typeof p==='string' && p).map(p=>({role:'system',content:mock.promptManager.preparePrompt({content:p}).content})),...(mock.outboundChat||mock.chat).map(m=>({role:m.is_user?'user':'assistant',content:m.mes}))];
     await mock.emit('GENERATE_AFTER_DATA',{prompt:messages},false);
     const body={type:'normal',messages};await mock.emit('CHAT_COMPLETION_SETTINGS_READY',body);
     await fetch('/api/backends/chat-completions/generate',{method:'POST',body:JSON.stringify(body)});
@@ -168,7 +181,10 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='storage-conflict'){
+    if(process.env.SR_BROWSER_CASE==='request-input'){
+        await checkRequestInput(page,requests);
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+    } else if(process.env.SR_BROWSER_CASE==='storage-conflict'){
         await checkStorageConflict(page,requests);
         assert.deepEqual(errors,[]);
     } else if(process.env.SR_BROWSER_CASE==='backlog-retention'){
@@ -220,7 +236,7 @@ try{
         const gate=new Promise(resolve=>{release=resolve;}),held=new Promise(resolve=>{heldResolve=resolve;});
         await page.route('**/systemone',async route=>{heldResolve();await gate;try{await route.continue();}catch{/* cancelled before release */}});
         await page.locator('#send_textarea').fill('I ask about the library.');
-        const preparing=page.evaluate(()=>mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false));
+        const preparing=page.evaluate(()=>mock.prepare('normal',{},false));
         await held;
         await master.uncheck();await page.waitForFunction(()=>!document.getElementById('sr-extension-enabled').disabled);
         release();await preparing;
@@ -228,7 +244,7 @@ try{
         assert.equal(store.settings.global.enabled,false);assert.equal(backlogFile.data.autoMemory,false);
         const before=requests.length;
         await page.evaluate(async()=>{
-            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+            await mock.prepare('normal',{},false);
             await window.SceneReaderHubBeforeGenerate(mock.chat,100000,()=>{throw Error('Unexpected abort');},'normal');
             await mock.outbound();
             mock.chat.push({name:'Hunter',mes:'He sets the book down.'});
@@ -265,6 +281,14 @@ try{
         const count=first.events.filter(e=>e.code==='RUN_STARTED').length;
         await page.locator('#send_textarea').fill('I point to the new note and ask what changed.');
         await page.evaluate(()=>mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false));
+        const deferred=await page.evaluate(()=>window.SceneReaderHub.diagnostics());
+        assert.equal(deferred.events.filter(e=>e.code==='RUN_STARTED').length,count,'no early duplicate judgment');
+        await page.evaluate(async()=>{
+            mock.chat.push({name:'User',is_user:true,mes:document.getElementById('send_textarea').value});
+            document.getElementById('send_textarea').value='';
+            await mock.emit('MESSAGE_SENT',mock.chat.length-1);
+            await window.SceneReaderHubBeforeGenerate(mock.chat.map((m,index)=>({...m,index})),100000,()=>{},'normal');
+        });
         const second=await page.evaluate(()=>window.SceneReaderHub.diagnostics());
         assert.equal(second.events.filter(e=>e.code==='RUN_STARTED').length,count+1,JSON.stringify(second));
         await page.evaluate(()=>mock.emit('APP_READY'));
@@ -797,7 +821,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.locator('#sr-npc-read-names').count(),0,'NPC name-reading button was removed');
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-close').click();
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Open the door.'});await mock.emit('MESSAGE_SENT',0);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Open the door.'});await mock.emit('MESSAGE_SENT',0);await mock.prepare('normal',{},false);});
     await page.locator('#scene-reader-quick-button').click();
     assert.doesNotMatch(await page.locator('#sr-turn-summary').textContent(),/아직 판독 결과가 없습니다/,'opening the panel after automatic generation preserves the result');
     assert.ok((await page.evaluate(()=>mock.prompts['scene-reader-router'])).startsWith(store.chat.lastJudgment.payload),'automatic default injection preserves the server judgment before combined metadata');
@@ -813,7 +837,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.ok(debugReport.decisions.primary_focus,'debug copy retains final coordination');
     assert.ok(!JSON.stringify(debugReport).includes('Open the door.'),'debug copy excludes raw chat');
     assert.equal(await page.locator('#sr-debug-open').count(),0,'duplicate raw debug UI removed');
-    await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter opens the door.\n[[SR_STATE]]\nc0 | a:38% | c=60 | anger25\n[[/SR_STATE]]\n<Scene_Info>Time: 14:08</Scene_Info>'});await mock.emit('MESSAGE_RECEIVED',1);mock.chat.push({is_user:true,mes:'(oOc: Explain.)',extra:{ooc_chat:true,ooc_instruction:'fixed wrapper'}});await mock.emit('MESSAGE_SENT',2);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter opens the door.\n[[SR_STATE]]\nc0 | a:38% | c=60 | anger25\n[[/SR_STATE]]\n<Scene_Info>Time: 14:08</Scene_Info>'});await mock.emit('MESSAGE_RECEIVED',1);mock.chat.push({is_user:true,mes:'(oOc: Explain.)',extra:{ooc_chat:true,ooc_instruction:'fixed wrapper'}});await mock.emit('MESSAGE_SENT',2);await mock.prepare('normal',{},false);});
     assert.equal(await page.evaluate(()=>mock.chat[1].mes),'Hunter opens the door.\n<Scene_Info>Time: 14:08</Scene_Info>','state notation is normalized and metadata removed while preset info remains intact');
     assert.equal(store.chat.characterStateEvents?.[0]?.states?.[0]?.values?.a,38,'state stored outside the chat message');
     assert.equal(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open),false,'person results start collapsed');
@@ -827,7 +851,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-router']), '');
     await page.locator('#sr-settings-button').click();await page.locator('#sr-settings-tab-scene').click();await page.locator('#sr-injection-mode').evaluate(element=>element.closest('details').open=true);await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-injection-mode').selectOption('entry');await page.locator('[data-sr-kind="scene"][data-sr-gap="0"]').click();await page.waitForFunction(()=>document.getElementById('sr-injection-mode').value==='entry'&&!document.getElementById('sr-injection-mode').disabled);
     const beforeMacro=requests.filter(r=>r.url.endsWith('/systemone')).length;
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Open the door again.'});await mock.emit('MESSAGE_SENT',3);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Open the door again.'});await mock.emit('MESSAGE_SENT',3);await mock.prepare('normal',{},false);});
     assert.ok(requests.some(r=>r.body.questions?.sexual_0_restraint),'physical self-control becomes an independent next-turn Jev question');
     assert.ok(requests.some(r=>r.body.questions?.sexual_0_route),'Jev selects the physical conduct route separately from stored emotion values');
     assert.ok(!requests.some(r=>r.body.questions?.character_0_affect_a),'the legacy arousal-expression question is suppressed for router-managed people');
@@ -844,7 +868,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{
         mock.worldBooks['Hunter Lore'].entries[1].content='The door now needs a brass key.';
         await mock.emit('WORLDINFO_UPDATED','Hunter Lore',mock.worldBooks['Hunter Lore']);
-        await mock.emit('GENERATION_AFTER_COMMANDS','swipe',{},false);
+        await mock.prepare('swipe',{},false);
     });
     const afterLoreEdit=requests.filter(r=>r.url.endsWith('/systemone')).slice(beforeLoreEdit);
     assert.ok(!afterLoreEdit.some(r=>r.body.state?.memory_reference?.entries?.length),'lore edit does not activate reserved memory');
@@ -852,16 +876,16 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-settings-button').click();assert.equal(await page.locator('#sr-memory-lorebook').isDisabled(),true);
     await page.waitForFunction(()=>document.getElementById('sr-memory-status').textContent.includes('준비 중'));
     const beforeCharm=requests.filter(r=>r.url.endsWith('/systemone')).length;
-    await page.evaluate(async()=>{window.__charmBridge={getStoryContext:()=> {throw new Error('reserved bridge must not be called')}};mock.chat.push({is_user:true,mes:'Ask about the promise.'});await mock.emit('MESSAGE_SENT',4);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{window.__charmBridge={getStoryContext:()=> {throw new Error('reserved bridge must not be called')}};mock.chat.push({is_user:true,mes:'Ask about the promise.'});await mock.emit('MESSAGE_SENT',4);await mock.prepare('normal',{},false);});
     const charmRequest=requests.filter(r=>r.url.endsWith('/systemone')).slice(beforeCharm).find(r=>r.body.state?.memory_reference);
     assert.ok(!charmRequest?.body.state.memory_reference.entries.some(e=>e.sourceKind==='charm'),'reserved Charm bridge stays off');
     assert.ok(!charmRequest?.body.state.memory_reference.entries.some(e=>e.sourceKind==='lorebook'),'disabled character lore is not sent');
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Wade enters the room.'});await mock.emit('MESSAGE_SENT',5);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Wade enters the room.'});await mock.emit('MESSAGE_SENT',5);await mock.prepare('normal',{},false);});
     assert.ok(requests.some(r=>r.body.state?.character_profiles?.people?.some(person=>person.name==='Wade' && person.profileCandidates.length)),'stored Wade rules reach live Jev selection');
     assert.match(await page.evaluate(async()=>(await mock.outbound()).messages.map(m=>m.content).join('\n')),/Wade[^\n]*Wade tends to control his son on family matters\./,'the selected rule reaches its independent person/default position');
     gateScenario={level:'3',phase:'active'};
     const beforePause=requests.length;
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Wade and Hunter begin an explicit sexual interaction.'});await mock.emit('MESSAGE_SENT',6);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Wade and Hunter begin an explicit sexual interaction.'});await mock.emit('MESSAGE_SENT',6);await mock.prepare('normal',{},false);});
     const pausedRequests=requests.slice(beforePause).filter(r=>r.url.endsWith('/systemone'));
     assert.equal(pausedRequests.length,1,'confirmed sexual scene uses only the small scene-state check');
     const pausedPrompt=await page.evaluate(async()=>await mock.slotText('scene'));
@@ -878,7 +902,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.match(pausedPrompt,/Preserve its genre, setting, world logic, pacing/,'fixed prompt coexistence remains');
     gateScenario={level:'0',phase:'ended'};
     const beforeResume=requests.length;
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'They finish and turn to a different conversation.'});await mock.emit('MESSAGE_SENT',7);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'They finish and turn to a different conversation.'});await mock.emit('MESSAGE_SENT',7);await mock.prepare('normal',{},false);});
     assert.ok(requests.slice(beforeResume).filter(r=>r.url.endsWith('/systemone')).length>1,'normal Jev judgment resumes after a confirmed end');
     gateScenario=null;
     await mkdir(path.join(root,'artifacts'),{recursive:true});await page.locator('[data-sr-tab="characters"]').click();await page.locator('[data-record-kind="npc"]').click();await page.locator('[data-character-view-id="'+rosa.id+'"]').click();await page.locator('#sr-character-analysis-result').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(root,'artifacts','mobile-characters.png')});
@@ -1092,7 +1116,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption(advancedWorld.id);
     worldChoice='yes';
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, Hunter waits.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, Hunter waits.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     await page.waitForFunction(async()=>(await mock.slotText('world')).includes('Moonlight opens the garden gate.'));
     assert.match(await page.evaluate(async()=>await mock.slotText('world')),/ordinary place.*Moonlight opens the garden gate/s,'chosen world record reaches the world macro');
     assert.equal((await page.evaluate(async()=>(await mock.outbound()).messages.map(m=>m.content).join('\n'))).split('Moonlight opens the garden gate.').length-1,1,'final composition does not duplicate world rules');
@@ -1102,16 +1126,16 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(worldGate.body.state.world_context.name,'Moonlit Garden','world selector receives the setting identity');
     assert.match(worldGate.body.state.world_context.short_description,/moonlight/);
     gateScenario={level:'3',phase:'active'};
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, the explicit sexual interaction begins.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, the explicit sexual interaction begins.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     await page.waitForFunction(async()=>(await mock.slotText('world')).includes('Moonlight opens the garden gate.'));
     assert.match(await page.evaluate(async()=>await mock.slotText('world')),/Moonlight opens the garden gate/,'relevant world records remain in the NSFW route');
     gateScenario={level:'0',phase:'ended'};
     worldChoice='no';
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'They leave the garden and discuss ordinary work.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'They leave the garden and discuss ordinary work.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     await page.waitForFunction(async()=>(await mock.slotText('world')).includes('ordinary place'));
     assert.doesNotMatch(await page.evaluate(async()=>await mock.slotText('world')),/Moonlight opens the garden gate/,'unrelated world rule is omitted');
     worldChoice='invalid';
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter returns to the garden.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter returns to the garden.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     assert.equal(store.chat.lastJudgment.worldSelection.status,'fallback');
     assert.doesNotMatch(await page.evaluate(async()=>await mock.slotText('world')),/Moonlight opens the garden gate/,'invalid selector response retains fixed rules without unverified conditional rules');
     const fallbackRequest=requests.findLast(request=>request.body.state?.character_profiles!==undefined).body;
@@ -1129,7 +1153,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Current date: 2026-10-30. The American campus prepares for the weekend.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_ENDED');});
     await page.locator('.sr-date-confirm button').filter({hasText:'맞아요'}).click();
     await page.waitForFunction(()=>!document.querySelector('.sr-date-confirm'));
-    await page.evaluate(async()=>{await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{await mock.prepare('normal',{},false);});
     await page.waitForFunction(async()=>(await mock.slotText('world')).includes('Halloween'));
     const seasonalPayload=await page.evaluate(async()=>await mock.slotText('world'));
     assert.match(seasonalPayload,/college football/);
@@ -1146,7 +1170,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-settings-tab-scene').click();
     await page.locator('#sr-world-injection-mode').evaluate(element=>element.closest('details').open=true);
     await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-world-injection-mode').selectOption('depth');await page.waitForFunction(()=>document.getElementById('sr-world-injection-mode').value==='depth'&&!document.getElementById('sr-world-injection-mode').disabled);
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Current date: 2026-10-31. They continue across campus.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Current date: 2026-10-31. They continue across campus.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     assert.match(await page.evaluate(()=>JSON.stringify(mock.prompts)),/Halloween/,'seasonal world reaches depth injection');
     assert.equal(await page.evaluate(()=>mock.macros['scene-reader-world']()),'','depth mode leaves no duplicate world macro');
     await page.locator('#sr-settings-tab-shared').click();
@@ -1174,15 +1198,15 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('#sr-retrieval-provider').selectOption('transformers');
     await page.waitForFunction(()=>document.getElementById('sr-retrieval-key-status').textContent.includes('키 불필요'));
     const jevBefore=requests.filter(request=>request.url.endsWith('/systemone')).length;
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter and Wade speak about family matters.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter and Wade speak about family matters.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
     assert.equal(requests.filter(request=>request.url.endsWith('/systemone')).length-jevBefore,2,'normal scene still uses only the gate and main Jev calls');
     assert.ok(requests.some(request=>request.url==='/api/plugins/scene-reader-jev/retrieval/vector/query'),'NanoGPT query uses plugin-owned vector transport');
     assert.ok(store.chat.lastJudgment.characterTrace.some(person=>person.prefilterStats?.retrievalStatus==='ready'));
-    await page.evaluate(async()=>{mock.streamingEnabled=true;await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.streamingEnabled=true;await mock.prepare('normal',{},false);});
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),'','streaming suppresses the internal state request');
-    await page.evaluate(async()=>{mock.streamingEnabled=false;ctx.mainApi='openai';ctx.chatCompletionSettings={n:2};await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.streamingEnabled=false;ctx.mainApi='openai';ctx.chatCompletionSettings={n:2};await mock.prepare('normal',{},false);});
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),'','multiple completions do not receive unsupported metadata requests');
-    await page.evaluate(async()=>{ctx.chatCompletionSettings.n=1;await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{ctx.chatCompletionSettings.n=1;await mock.prepare('normal',{},false);});
     assert.match(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),/\[\[SR_STATE\]\]/,'single nonstream output resumes collection in its independent metadata slot');
     assert.doesNotMatch(await page.evaluate(async()=>await mock.slotText('scene')),/\[\[SR_STATE\]\]/,'the basic RP slot does not duplicate the collection command');
     for(const width of [320,390]) {
@@ -1206,7 +1230,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').check()]);
     assert.equal(await page.locator('#sr-emotion-now').isVisible(),true,'manual recovery is always available');
     assert.match(await page.locator('.sr-emotion-controls').textContent(),/확장 연결모델/);
-    await page.evaluate(async()=>{mock.streamingEnabled=true;await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.streamingEnabled=true;await mock.prepare('normal',{},false);});
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),'','profile mode never asks the RP model for metadata, including streaming');
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter closes the door, angry about the delay.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),1);
@@ -1257,11 +1281,11 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(store.chat.preferences.profileEmotionJudgment,false,'manual recovery preserves the automatic mode');
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').check()]);
     // A later request must not revive state after a reply is edited or reset.
-    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter considers the next step.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);mock.chat.push({is_user:false,mes:'Hunter waits quietly.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
+    await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'Hunter considers the next step.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);mock.chat.push({is_user:false,mes:'Hunter waits quietly.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),3);
     const editedIndex=await page.evaluate(()=>mock.chat.length-1);
     await page.evaluate(async()=>{mock.chat.at(-1).mes='Hunter leaves calmly.';await mock.emit('MESSAGE_EDITED',mock.chat.length-1);mock.profileStateRequests[2].resolve({content:JSON.stringify({states:[{code:'C0',a:20,c:80,anger:90}]})});});
-    await page.evaluate(async()=>{await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{await mock.prepare('normal',{},false);});
     assert.ok(!store.chat.characterStateEvents.some(event=>event.outputIndex===editedIndex),'edited response rejects late state');
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter returns to the room.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),4);
@@ -1270,28 +1294,28 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     const statesBeforeReset=structuredClone(store.chat.characterStateEvents);
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/transaction')),page.locator('#sr-reset-current-npc').click()]);
     await page.evaluate(()=>mock.profileStateRequests[3].resolve({content:JSON.stringify({states:[{code:'C0',a:20,c:80,anger:90}]})}));
-    await page.evaluate(async()=>{await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{await mock.prepare('normal',{},false);});
     assert.deepEqual(store.chat.characterStateEvents.map(event=>({...event,capture:undefined})),statesBeforeReset.map(event=>({...event,capture:undefined})),'ending an NPC rejects a late background response without clearing accumulated emotions');
     assert.ok(!store.chat.characterStateEvents.some(event=>event.capture?.status==='collecting'),'cancelled collection cannot remain collecting');
     // Preparation proceeds without waiting for the previous collector. Stop must
     // still abort both paths and the late collector must not start another call.
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter checks the window.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     const stoppedRequestCount=await page.evaluate(()=>mock.profileStateRequests.length);
-    await page.evaluate(()=>{mock.waitingGeneration=mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(()=>{mock.waitingGeneration=mock.prepare('normal',{},false);});
     await page.evaluate(async()=>{await mock.emit('GENERATION_STOPPED');await mock.waitingGeneration;});
     const afterStopJev=requests.filter(request=>request.url.endsWith('/systemone')).length;
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.at(-1).options.signal.aborted),true,'host stop aborts the auxiliary model request');
     await page.evaluate(()=>mock.profileStateRequests.at(-1).resolve({content:JSON.stringify({states:[{code:'C0',a:20,c:80,anger:99}]})}));
     assert.equal(requests.filter(request=>request.url.endsWith('/systemone')).length,afterStopJev,'stopped preparation never starts Jev after the old collector settles');
     assert.ok(!store.chat.characterStateEvents.some(event=>event.states.some(state=>state.values?.anger===99)),'late stopped collection cannot save');
-    await page.evaluate(async()=>{await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);mock.chat.push({is_user:false,mes:'Hunter sits beside the window.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
+    await page.evaluate(async()=>{await mock.prepare('normal',{},false);mock.chat.push({is_user:false,mes:'Hunter sits beside the window.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),stoppedRequestCount+1,'next intentional generation can collect normally');
     await page.evaluate(()=>{const request=mock.profileStateRequests.at(-1),people=JSON.parse(request.messages[1].content).people;request.resolve({content:JSON.stringify({states:people.map(person=>({code:person.code,anger:0,joy:0,fear:0,sadness:0,shame:0,interest:0,...(person.trackArousal?{a:0,c:90}:{})}))})});});
     await page.waitForFunction(()=>!document.querySelector('#sr-emotion-now').disabled);
     await page.locator('[data-sr-tab="characters"]').click();
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/chat')),page.locator('#sr-profile-emotion').uncheck()]);
     assert.equal(await page.locator('#sr-emotion-now').isVisible(),true,'manual recovery remains available in main-output mode');
-    await page.evaluate(async()=>{mock.streamingEnabled=false;await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.streamingEnabled=false;await mock.prepare('normal',{},false);});
     assert.match(await page.evaluate(()=>mock.prompts['scene-reader-state-capture']),/\[\[SR_STATE\]\]/,'turning profile collection off restores main-model collection in the independent metadata slot');
     await page.locator('#sr-settings-button').click();
     await page.locator('#sr-settings-tab-shared').click();
@@ -1326,12 +1350,12 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(()=>document.getElementById('scene-reader-dialog').showModal());
     await page.locator('#sr-settings-button').click();
     await Promise.all([page.waitForResponse(response=>response.url().endsWith('/settings')),page.locator('#sr-master-enabled').check()]);
-    await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');mock.chat.push({is_user:true,mes:'Hub trigger test: I enter the office and greet Hunter.'});document.getElementById('send_textarea').value='';await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');mock.chat.push({is_user:true,mes:'Hub trigger test: I enter the office and greet Hunter.'});document.getElementById('send_textarea').value='';await mock.prepare('normal',{},false);});
     const primaryRequestCount=requests.filter(r=>r.url.endsWith('/systemone')).length;
-    await page.evaluate(()=>window.SceneReaderHubBeforeGenerate([],4096,()=>{},'normal'));
+    await page.evaluate(()=>window.SceneReaderHubBeforeGenerate(mock.chat.map((m,index)=>({...m,index})),4096,()=>{},'normal'));
     assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length,primaryRequestCount,'interceptor reuses completed primary preparation without duplicate Jev calls');
     assert.ok(await page.evaluate(()=>SceneReaderHub.diagnostics().events.some(e=>e.code==='INTERCEPTOR_PREPARATION_REUSED')));
-    await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');mock.chat.push({is_user:true,mes:'Hub fallback test: I ask Hunter to explain the next step.'});await window.SceneReaderHubBeforeGenerate([],4096,()=>{},'normal');});
+    await page.evaluate(async()=>{await mock.emit('GENERATION_ENDED');mock.chat.push({is_user:true,mes:'Hub fallback test: I ask Hunter to explain the next step.'});await window.SceneReaderHubBeforeGenerate(mock.chat.map((m,index)=>({...m,index})),4096,()=>{},'normal');});
     assert.ok(requests.filter(r=>r.url.endsWith('/systemone')).length>primaryRequestCount,'missing primary event is prepared through interceptor');
     const receipt=await page.evaluate(async()=>{
         await mock.outbound();

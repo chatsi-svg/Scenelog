@@ -15,7 +15,7 @@ export async function checkNegativeRouting(page,store,requests) {
             ctx.mainApi='openai';
             mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Rowan discuss the sealed archives.'});
             document.getElementById('send_textarea').value='';
-            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+            await mock.prepare('normal',{},false);
         });
         assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length-before,2);
         assert.equal(store.chat.lastJudgment.decisions.npc_autonomy,'yes');

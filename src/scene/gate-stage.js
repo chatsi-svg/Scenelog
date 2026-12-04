@@ -30,7 +30,7 @@ async function prepareGate(run,frame) {
     (frame.gatePeople = deps.characterStore.enabled ? deps.selectActiveEntries(deps.characterStore, frame.transcript, deps.getContext().name2 || '', frame.carriedGateIds, {allowUserImpersonation:frame.prefs.allowUserImpersonation}).slice(0,6) : []);
     if (deps.characterStore.characters?.length===1 && !deps.characterStore.characters[0].cardCast) frame.gatePeople=frame.gatePeople.map(person=>person.id===deps.characterStore.characters[0].id?{...person,mainSillyTavernName:deps.getContext().name2||''}:person);
     const host=deps.getContext();
-    const sceneTranscript=recentSceneRoleplay({chat:host.chat,pendingUserText:frame.pendingUserText,nonRpOutputIndices:frame.rec.nonRpOutputIndices,userName:host.name1,characterName:host.name2});
+    const sceneTranscript=recentSceneRoleplay({chat:frame.context.requestChat || host.chat,pendingUserText:frame.pendingUserText,nonRpOutputIndices:frame.context.requestExcluded || frame.rec.nonRpOutputIndices,userName:host.name1,characterName:host.name2});
     (frame.gateRequest = sceneGateRequest({model:deps.JEV_MODEL,transcript: frame.transcript,sceneTranscript,previous:frame.previousSceneRoute,previousScene:frame.rec.sceneIntimacy,people:frame.gatePeople,previousParticipantIds: frame.previousParticipantIds}));
     if(deps.characterStore.enabled && deps.characterStore.npcs?.length && frame.prefs.advancedEnabled){
         if(frame.prefs.settingsContract>=3){
@@ -97,7 +97,7 @@ async function prepareGate(run,frame) {
         indexedCount:frame.npcReferenceCandidates.length,selectedCount:[...(frame.npcReferences?.values()||[])].filter(value=>value==='reference').length,
         skippedCount:[...(frame.npcReferences?.values()||[])].filter(value=>value==='skip').length,
         fallbackCount:frame.sceneGateError?frame.npcReferenceCandidates.length:[...(frame.npcReferences?.values()||[])].filter(value=>value==='unknown').length});
-    (frame.sceneContextEndIndex = Math.max(-1,...frame.context.selected.map(message=>(deps.getContext().chat||[]).indexOf(message)),String(frame.pendingUserText||'').trim()?(deps.getContext().chat||[]).length:-1));
+    (frame.sceneContextEndIndex = Math.max(-1,...frame.context.selected.map(message=>frame.context.sourceIndex?.(message) ?? (deps.getContext().chat||[]).indexOf(message)),String(frame.pendingUserText||'').trim()?(deps.getContext().chat||[]).length:-1));
     frame.rec.sceneIntimacy={contextScope:'latest_turn',route:frame.sceneGate.route,level:frame.sceneGate.level??frame.rec.sceneIntimacy?.level??null,phase:frame.sceneGate.phase,evidence:frame.sceneGate.evidence,participantIds:frame.sceneGate.participantIds,inputKey: frame.inputKey,contextEndIndex:frame.sceneContextEndIndex,...(frame.sceneGate.confirmation?{confirmation:frame.sceneGate.confirmation}:{}),...(frame.sceneGateError?{error:frame.sceneGateError}:{})};
     deps.noteDiagnostic?.('scene_gate',{module:'src/scene/gate-stage.js',contextScope:'latest_turn',sceneInputChars:sceneTranscript.length,displayStage:sceneDisplayState(frame.rec.sceneIntimacy).stage,previousRoute:frame.previousSceneRoute,route:frame.sceneGate.route,transition:frame.sceneGate.transition||'',phase:frame.sceneGate.phase||'',confirmation:frame.sceneGate.confirmation||'',gateFailed:Boolean(frame.sceneGateError),evidenceIndex:frame.sceneGate.evidence===null?null:Number(frame.sceneGate.evidence)});
     (frame.seasonalContext = seasonalWorldNote(frame.prefs, deps.seasonalDate?.read().date, frame.world));

@@ -37,9 +37,10 @@ export function splitOocText(value) {
         const open = text.slice(cursor).search(/[\[(]/);
         if (open < 0) break;
         const start = cursor + open;
-        OOC_PREFIX.lastIndex = start + 1;
+        const prefixStart=start+1+(text.slice(start+1).match(/^\s*/)?.[0].length || 0);
+        OOC_PREFIX.lastIndex = prefixStart;
         const match = OOC_PREFIX.exec(text);
-        if (!match || match.index !== start + 1) { cursor = start + 1; continue; }
+        if (!match || match.index !== prefixStart) { cursor = start + 1; continue; }
         const closeChar = text[start] === '(' ? ')' : ']';
         const contentStart = OOC_PREFIX.lastIndex;
         let close = -1;
@@ -50,10 +51,21 @@ export function splitOocText(value) {
             else if (text[i] === '[') stack.push(']');
             else if (text[i] === stack.at(-1)) { stack.pop(); if (!stack.length) { close = i; break; } }
         }
-        const end = close >= 0 ? close + 1 : text.length;
+        let blockStart=start, end = close >= 0 ? close + 1 : text.length;
+        // Input tools can wrap an existing OOC block, e.g. [(OOC: ...)].
+        // Remove only empty enclosing wrappers, never surrounding RP text.
+        while(blockStart>0) {
+            let left=blockStart-1,right=end;
+            while(left>=0 && /\s/.test(text[left]))left--;
+            while(right<text.length && /\s/.test(text[right]))right++;
+            const closing=text[left]==='['?']':text[left]==='('?')':null;
+            if(!closing)break;
+            if(text[right]!==closing){if(right>=text.length)malformed=true;break;}
+            blockStart=left;end=right+1;
+        }
         const content = text.slice(contentStart, close >= 0 ? close : text.length).trim();
         if (content) blocks.push(content);
-        spans.push([start, end]);
+        spans.push([blockStart, end]);
         if (close < 0) malformed = true;
         cursor = end;
     }

@@ -34,7 +34,7 @@ async function init() {
     if(deps.event_types.GENERATION_STARTED)deps.eventSource.on(deps.event_types.GENERATION_STARTED,(...args)=>deps.observeGenerationStart?.(...args));
     if(deps.event_types.GENERATE_AFTER_DATA)deps.eventSource.on(deps.event_types.GENERATE_AFTER_DATA,(data,dryRun)=>deps.observeFinalPrompt?.(data,dryRun));
     if(deps.event_types.CHAT_COMPLETION_SETTINGS_READY)deps.eventSource.on(deps.event_types.CHAT_COMPLETION_SETTINGS_READY,data=>deps.observeBackendRequest?.(data));
-    deps.eventSource.on(deps.event_types.CHAT_CHANGED, () => {deps.resetPresetRequest?.();return deps.runEventTask(deps.onChatChanged, '채팅 상태를 불러오지 못했습니다.');});
+    deps.eventSource.on(deps.event_types.CHAT_CHANGED, () => {deps.clearRequestInput?.();deps.resetPresetRequest?.();return deps.runEventTask(deps.onChatChanged, '채팅 상태를 불러오지 못했습니다.');});
     if (deps.event_types.MESSAGE_SENT) deps.eventSource.on(deps.event_types.MESSAGE_SENT, (messageId) => deps.serverExecutionActive?.()?undefined:deps.runEventTask(() => deps.onUserMessageSent(messageId), 'OOC 입력 상태를 처리하지 못했습니다.'));
     if (deps.event_types.MESSAGE_RECEIVED) deps.eventSource.on(deps.event_types.MESSAGE_RECEIVED, (messageId) => deps.serverExecutionActive?.()?undefined:deps.runEventTask(() => deps.onCharacterMessageReceived(messageId), '생성 결과의 이행 검증 대기를 저장하지 못했습니다.'));
     const sourceChanged=(event,messageId,kind,message)=>{
@@ -62,6 +62,7 @@ async function init() {
         }, '연결 프로필 변경을 반영하지 못했습니다.'));
     }
     if (deps.event_types.GENERATION_STOPPED) deps.eventSource.on(deps.event_types.GENERATION_STOPPED, () => {
+        deps.clearRequestInput?.();
         deps.resetPresetRequest?.();
         const stoppedRecord=deps.record(), stoppedKey=deps.stateChatKey();
         stopProgress(stoppedRecord,deps.getContext().chat,deps.pendingGenerationType);
@@ -75,7 +76,7 @@ async function init() {
         deps.runEventTask(deps.clearInjection, wasDebug ? '중단된 검사용 주입을 비우지 못했습니다.' : '중단된 생성의 주입을 비우지 못했습니다.');
         if(stoppedRecord)deps.runEventTask(()=>deps.persistChat(stoppedKey,stoppedRecord),'중단된 생성의 진행 상태를 저장하지 못했습니다.');
     });
-    if (deps.event_types.GENERATION_ENDED) deps.eventSource.on(deps.event_types.GENERATION_ENDED, () => { (deps.finishPresetRequest||deps.resetPresetRequest)?.();deps.pendingGenerationType = '';deps.hub?.endCycle(); });
+    if (deps.event_types.GENERATION_ENDED) deps.eventSource.on(deps.event_types.GENERATION_ENDED, () => { deps.clearRequestInput?.();(deps.finishPresetRequest||deps.resetPresetRequest)?.();deps.pendingGenerationType = '';deps.hub?.endCycle(); });
     await deps.clearInjection();
     if (!deps.nativeHost) deps.initVisibility?.();
     if(!deps.nativeHost&&!deps.serverExecutionActive?.()&&deps.chatReadyKey===deps.stateChatKey())deps.analysis?.restore?.();

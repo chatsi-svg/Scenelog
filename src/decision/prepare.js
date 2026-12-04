@@ -94,7 +94,7 @@ if (frame.prefs.settingsContract >= 3) {
         shared:Boolean(frame.rec.sharedSource),recovery:frame.recoveryAttempt,priorStates:frame.priorStates,transcript:frame.characterTurn.query,identity:run.identity,retrieval:deps.vectorRetrieval,signal:run.controller.signal});
     run.assert();
     (frame.liveCharacters = deps.characterStore.enabled ? deps.buildLiveCharacterPlan(frame.activeCharacters, {
-        selected: frame.context.selected.map((message) => ({ ...message, _sceneReaderIndex: deps.getContext().chat?.indexOf(message) ?? -1 })),
+        selected: frame.context.selected.map((message) => ({ ...message, _sceneReaderIndex: frame.context.sourceIndex?.(message) ?? deps.getContext().chat?.indexOf(message) ?? -1 })),
         transcript: frame.transcript, knowledge: frame.continuityContext.knowledge, memory: frame.memory, persona: deps.characterStore.persona, canonicalOnly: true, volume:frame.prefs.characterVolume, npcSlots:frame.prefs.npcRecordLimit, retrievalResults: frame.retrievalResults, categoryHints: frame.categoryHints,
     }) : []);
     frame.futureCast=deps.buildLiveCharacterPlan(future,{transcript:`${castQuery}\n${frame.transcript}`,canonicalOnly:true,volume:frame.prefs.characterVolume,npcSlots:frame.prefs.npcRecordLimit,retrievalResults:frame.retrievalResults,protection:false})

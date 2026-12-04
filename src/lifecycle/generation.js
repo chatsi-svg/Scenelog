@@ -70,7 +70,7 @@ async function prepareGeneration(type, data, dryRun, preparation) {
         return;
     }
     deps.pendingGenerationType = String(type || 'normal');
-    const pendingUserText = deps.pendingComposerText(type, data, deps.document.getElementById('send_textarea')?.value);
+    const pendingUserText = deps.requestInput?.read() ? '' : deps.pendingComposerText(type, data, deps.document.getElementById('send_textarea')?.value);
     const cycleSalt = deps.generationCycleSalt(deps.getContext().chat, type, data);
     let context;
     try { context = deps.recentContext(pendingUserText); }
@@ -220,6 +220,11 @@ async function onChatChanged() {
 async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_commands') {
     type=String(type||'normal');
     if(!deps.settings.enabled)return;
+    if(trigger==='after_commands' && deps.requestInput) {
+        deps.requestInput.defer(type,data,dryRun);
+        if(!dryRun && !data?.quiet_prompt && type!=='quiet')deps.pendingGenerationType=type;
+        return;
+    }
     deps.hub?.report('trigger','AUTOMATIC_PREPARATION',{module:'src/lifecycle/generation.js',trigger,type,enabled:Boolean(deps.settings?.enabled),autoJudge:Boolean(deps.settings?.autoJudge),chatReady:deps.chatReadyKey===deps.stateChatKey(),dryRun:Boolean(dryRun)});
     if(!deps.hub)return prepareGeneration(type,data,dryRun);
     if(dryRun||data?.quiet_prompt||type==='quiet') {
@@ -227,7 +232,7 @@ async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_
         return prepareGeneration(type,data,dryRun);
     }
     await deps.checkVisibility?.();
-    const pendingUserText=deps.pendingComposerText(type,data,deps.document.getElementById('send_textarea')?.value);
+    const pendingUserText=deps.requestInput?.read() ? '' : deps.pendingComposerText(type,data,deps.document.getElementById('send_textarea')?.value);
     const cycleSalt=deps.generationCycleSalt(deps.getContext().chat,type,data);
     const request={type,data,dryRun,pendingUserText,cycleSalt,inputKey:deps.currentInputKey(pendingUserText,cycleSalt),contextKey:deps.recentContext(pendingUserText).contextKey,sourceKey:deps.sourceRevisionKey(deps.record(),deps.selectedWorld())};
     const key=deps.stableFingerprint({chat:deps.stateChatKey(),inputKey:request.inputKey,contextKey:request.contextKey,sourceKey:request.sourceKey,type});
@@ -242,6 +247,7 @@ async function prepareBeforeGeneration(type,data={},dryRun=false,trigger='after_
 async function prepareFallbackUnsafe(type='normal') {
     if(!deps.settings.enabled)return;
     type=String(type||'normal');
+    const data=deps.requestInput?.generationData(type) || {};
     const prior=deps.hub?.pendingRequest();
     const sameInput=()=>prior&&deps.hub.pendingRequest()===prior&&prior.type===type
         &&deps.currentInputKey(prior.pendingUserText,prior.cycleSalt)===prior.inputKey
@@ -264,7 +270,7 @@ async function prepareFallbackUnsafe(type='normal') {
             deps.hub.report('trigger','INTERCEPTOR_PREPARATION_SKIPPED',{trigger:'interceptor',status:'failed'});
             return;
         }
-        if(!matches())return onBeforeGeneration(type,{},false,'interceptor');
+        if(!matches())return onBeforeGeneration(type,data,false,'interceptor');
         // Another extension may clear host slots between the two host hooks.
         // Only restore a snapshot that this preparation actually activated.
         if(deps.activeGenerationCycle?.injection?.payload) {
@@ -280,7 +286,7 @@ async function prepareFallbackUnsafe(type='normal') {
         return;
     }
     deps.hub?.report('trigger','INTERCEPTOR_FALLBACK',{trigger:'interceptor',reason:prior?'snapshot_changed':'primary_missing'});
-    return onBeforeGeneration(type,{},false,'interceptor');
+    return onBeforeGeneration(type,data,false,'interceptor');
 }
 const onBeforeGeneration=(...args)=>generationBoundary(()=>prepareBeforeGeneration(...args));
 const prepareFallback=(...args)=>generationBoundary(()=>prepareFallbackUnsafe(...args));

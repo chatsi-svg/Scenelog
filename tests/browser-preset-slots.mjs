@@ -20,7 +20,7 @@ export async function checkPresetSlots(page,store,requests){
     assert.equal(await page.evaluate(()=>mock.presetSettings.model),'unchanged-model');
     assert.equal(await page.evaluate(()=>mock.presetSettings.prompts.find(p=>p.identifier==='main').content),'Rules for {{user}}.');
     assert.ok(requests.some(r=>r.url==='/api/presets/save'));
-    await page.evaluate(async()=>{mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Wade discuss the council.'});await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+    await page.evaluate(async()=>{mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Wade discuss the council.'});await mock.prepare('normal',{},false);});
     const body=await page.evaluate(()=>mock.outbound()),full=body.messages.map(m=>m.content).join('\n');
     assert.equal(full.split('data-kind="scene"').length-1,1);assert.ok(full.indexOf('data-kind="scene"')<full.indexOf('Rules for User.'));
     assert.ok(!full.includes('SR_HUB_'));assert.ok(!full.includes('이 항목을 드래그'));assert.ok(!full.includes('{{scene-reader-hub'));assert.match(await page.evaluate(()=>mock.prompts['scene-reader-router']),/SCENE_READER_CHARACTER/,'person depth stays independent of scene entry');

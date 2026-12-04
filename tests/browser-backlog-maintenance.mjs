@@ -84,7 +84,7 @@ export async function checkBacklogMaintenance(page,store,getBacklog,prefix){
     await turn('A follow-up','An ordinary follow-up response.');
     assert.equal(await page.evaluate(()=>mock.memoryRequests.length),completedRequests,'scene-end collection is not repeated');
     await page.evaluate(async()=>{
-        await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+        await mock.prepare('normal',{},false);
         mock.chat.push({name:'User',is_user:true,mes:'An interrupted question'},{name:'Hunter',mes:'CANCELLED_PARTIAL_REPLY'});
         await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1,'normal');
         await mock.emit('GENERATION_STOPPED');

@@ -51,7 +51,7 @@ export async function checkBehaviorToggle(page,store,requests,setViewportSize) {
             ctx.mainApi='openai';
             mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Two colleagues discuss their unfinished plan.'});
             document.getElementById('send_textarea').value='';
-            await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+            await mock.prepare('normal',{},false);
         });
         const prompt=characterBehaviorPrompt(mode);
         assert.equal(store.chat.lastJudgment.payload.split(prompt).length-1,1);

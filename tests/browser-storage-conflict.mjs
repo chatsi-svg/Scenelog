@@ -3,7 +3,7 @@ export async function checkStorageConflict(page,requests){
     const judgeCount=()=>requests.filter(request=>request.url.endsWith('/systemone')).length;
     const prepare=async text=>{
         await page.locator('#send_textarea').fill(text);
-        await page.evaluate(()=>mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false));
+        await page.evaluate(()=>mock.prepare('normal',{},false));
     };
     await prepare('I ask Hunter about the unopened letter.');
     const original=await page.evaluate(()=>window.SceneReaderHub.diagnostics());

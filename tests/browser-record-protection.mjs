@@ -19,7 +19,7 @@ export async function checkRecordProtection(page, store, requests, setReview) {
         await page.evaluate(()=>{mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Rowan enter hallway.'});document.getElementById('send_textarea').value='';});
         await page.locator('[data-sr-tab="characters"]').click();
         const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
-        await page.evaluate(async()=>{await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);});
+        await page.evaluate(async()=>{await mock.prepare('normal',{},false);});
         assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length-before,2,'supplements stay inside the existing gate and decision calls');
         const decision=requests.filter(r=>r.url.endsWith('/systemone')).at(-1).body;
         const guardKeys=Object.keys(decision.questions).filter(key=>/character_\d+_record_/.test(key)&&/Does not know the sealed archive password|Never discloses a sealed archive seal/.test(decision.questions[key].instructions||''));

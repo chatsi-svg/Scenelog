@@ -44,7 +44,7 @@ export async function checkCharacterMacro(page,store,requests,setViewportSize) {
         ctx.mainApi='openai';
         mock.chat.splice(0,mock.chat.length,{is_user:true,mes:'Hunter and Rowan discuss the sealed archives.'});
         document.getElementById('send_textarea').value='';
-        await mock.emit('GENERATION_AFTER_COMMANDS','normal',{},false);
+        await mock.prepare('normal',{},false);
     });
     assert.ok(store.chat.lastJudgment.characterDelivery?.text.includes('CHARACTER_EXECUTION'));
     const countBefore=requests.filter(r=>r.url.endsWith('/systemone')).length;

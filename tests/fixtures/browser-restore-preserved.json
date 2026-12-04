@@ -58,9 +58,7 @@
     "src/character/volume.js": "c0ea69be5fa57ff3aea650369b5c788f092116d2fb7a8d5f695156f188cac03b",
     "src/context/memory.js": "d0ccd2c97c321793a5d39ad2fa25a1a4b486f4649d324f5b22d675ec84ec2934",
     "src/context/message-identity.js": "893ed7caa741a218a4ccac1599ef1f05b5f154b70ee5e03ff1a24bda4b87c2f1",
-    "src/context/messages.js": "33a906fb82aa8b6aede2dbc417fe5721bfbd65258080b7fdf9347036ba47894c",
     "src/context/prepare.js": "9ee7e4e28bb83e672c042cf72e6bbd0f91a31fe18df645f38827559a6ab859a7",
-    "src/context/runtime.js": "0b7e0a171bf83b9b28d4508bce5aa8de98dfaac610f2af394a74fc9726cf10b2",
     "src/context/source-revision.js": "bf31e3191c8b624c70514087941aa87ab7653c39728d8c0c92e7d860454b83fc",
     "src/context/storyline-reference.js": "30c72f8645c3bb77d4502f4c7e12f3061e127e848dd7c053495d9d7c9bb9fbda",
     "src/context/storyline-rp.js": "7b8429c6a6cad328e4227d6eb0b9cd1efaf502232133744e3f41930709ce3b9a",
@@ -110,7 +108,6 @@
     "src/decision/npc-tactics.js": "72768e8d5c43ceb6a1f5b1ffdb5a4da2af6a5a76153412fb9749f31894ab509b",
     "src/decision/opportunity-questions.js": "2ae5f076161a25ab5aef211b07f4c334f14a0c077fee54d9cce1ff53e78e62fb",
     "src/decision/policy.js": "3d6c150a4df7298339e0397c250f0cb79a0241eaa07f5e05d7bd23b805d9ae6f",
-    "src/decision/prepare.js": "1a0d7849d7d9d78d9cb71bfccbb52a870c78fbf7bc2cd83c77839f5a2d34fa67",
     "src/decision/questions.js": "1711946b001afd510ce7a5c5039b4e9d84fa1bd02586049b3035629a067af8d7",
     "src/decision/request.js": "34f5d45a4e2ab7ab83444b774bd24205eca3f216f73f7de75bb0bf2245b4db72",
     "src/decision/resolve.js": "6547d6afdce0fe8db6c700fa666cf8e8e7e9e056f9937c771128b924a0180d3b",
@@ -189,7 +186,6 @@
     "src/scene/draw-opportunity.js": "2bde49d06a63b30d04c162441db6e46dc40215715f4e9c83e1d8f2acec60a98c",
     "src/scene/draws.js": "c64e043297c4691e637ad62305586f1b414a97855b1ad3975f7d4ed075fb47f2",
     "src/scene/execution.js": "f6f43ca6d1a0c1bc77860b1c9b4992b6f5b19441932076756cb4353848388dce",
-    "src/scene/gate-stage.js": "93c22f9787dfbeb0301c853e19c7805e4571ee3c4395a115f4910ee328364e40",
     "src/scene/generated-cast.js": "e94f7f036b4ab2283a8a89a5ce8327a60131b4d6bfb4986e0fe4e3e3245f04e5",
     "src/scene/intimacy-gate.js": "639198359bd710460c7c5e992134457462c891869973fb37553b5ad309d0dcc9",
     "src/scene/opportunities.js": "d473e3d066e68f0ce26509706e041a5ace73e6568d8500b83f73304fb98258d1",
@@ -361,5 +357,11 @@
     "src/storage/repository.js": "7f0f4260aef5650d8d987fe64e18cb1e6565df38f9dec518e3c585c523f5e1db",
     "src/storage/judgment.js": "f1ee1532f07be61124889713a0cf38924fa38ebd85a4db314d9a999c7bc158c8",
     "src/debug/activity-summary.js": "32f8ea749e3d9129501937df67d6aa9283e64300dcafe611f05aa8e6b9829f6a"
+  },
+  "requestInputFixFiles": {
+    "src/context/runtime.js": "0b7e0a171bf83b9b28d4508bce5aa8de98dfaac610f2af394a74fc9726cf10b2",
+    "src/scene/gate-stage.js": "93c22f9787dfbeb0301c853e19c7805e4571ee3c4395a115f4910ee328364e40",
+    "src/decision/prepare.js": "1a0d7849d7d9d78d9cb71bfccbb52a870c78fbf7bc2cd83c77839f5a2d34fa67",
+    "src/context/messages.js": "33a906fb82aa8b6aede2dbc417fe5721bfbd65258080b7fdf9347036ba47894c"
   }
 }

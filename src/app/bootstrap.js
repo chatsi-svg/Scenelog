@@ -26,6 +26,7 @@ import {createHtml} from '../shared/html.js';
 import {createRecordRepository} from '../storage/record.js';
 import {createWorldSelection} from '../world/selection.js';
 import {createContextRuntime} from '../context/runtime.js';
+import {createRequestInput} from '../context/request-input.js';
 import {createOocLifecycle} from '../lifecycle/ooc.js';
 import {createJevClient} from '../adapters/jev-client.js';
 import {jevConnection} from '../adapters/jev-connection.js';
@@ -221,7 +222,9 @@ let {availableWorlds, selectedWorld} = createWorldSelection({
     get record() { return record; },
 });
 
+const requestInput=createRequestInput({getContext,getIdentity:()=>stateChatKey(),getExcluded:()=>record()?.nonRpOutputIndices || []});
 let {recentContext, currentInputKey} = createContextRuntime({
+    requestInput,
     get MAX_TRANSCRIPT_CHARS() { return MAX_TRANSCRIPT_CHARS; },
     get buildInputKey() { return buildInputKey; },
     get buildRecentContext() { return buildRecentContext; },
@@ -302,6 +305,7 @@ let {optionsHtml, createDialog, createWandEntry, createExtensionSettings, openSc
 });
 
 let {cachedJudgmentMatches, onLorebookUpdated, onBeforeGeneration, onChatChanged,prepareFallback} = createGenerationLifecycle({
+    requestInput,
     get analysis() { return analysis; },
     checkVisibility:()=>visibility?.check(),
     isStorageBusy:()=>sharedStorage.isBusy(),
@@ -436,6 +440,7 @@ let {init} = createStartup({
     get macroAvailable() { return runtime.macroAvailable; }, set macroAvailable(value) { runtime.macroAvailable = value; },
     get noteDiagnostic() { return noteDiagnostic; },
     get onAssistantOutputChanged() { return onAssistantOutputChanged; },
+    clearRequestInput:()=>requestInput?.clear(),
     get onBeforeGeneration() { return (...args)=>onBeforeGeneration(...args); },
     get onCharacterMessageReceived() { return onCharacterMessageReceived; },
     get onChatChanged() { return onChatChanged; },
@@ -1005,7 +1010,8 @@ const currentStatusView=createCurrentStatusView({hub,document,backlogEnabled:bac
 let startupPromise;
 if(document.addEventListener)document.addEventListener('scenelog-backlog-toggle',()=>{renderContinuity();currentStatusView.render();});
 if(document.addEventListener)document.addEventListener('scenelog-backlog-updated',()=>renderContinuity());
-installGenerationInterceptor({window,prepareFallback,
+installGenerationInterceptor({window,prepareFallback,requestInput,
+    enabled:()=>Boolean(runtime.settings?.enabled),
     integrateBacklog:()=>runtime.settings?.enabled&&backlogTurnEnabled()?backlogText=>applyStoredInjection({backlogText}):null,
     ready:()=>startupPromise||Promise.resolve()});
 const vaultNotice=message=>notifySceneReaderToast(window,'info',message,'씬판독기',{timeOut:1800});
