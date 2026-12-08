@@ -1,6 +1,7 @@
 import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
 import {checkStorageConflict} from './browser-storage-conflict.mjs';
 import {checkRequestInput} from './browser-request-input.mjs';
+import {checkWorldPromptLanguage} from './browser-world-prompt-language.mjs';
 import {checkBacklogRetention} from './browser-backlog-retention.mjs';
 import {checkBacklogTranslation} from './browser-backlog-translation.mjs';
 import {checkUiSpacing} from './browser-ui-spacing.mjs';
@@ -181,7 +182,10 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='request-input'){
+    if(process.env.SR_BROWSER_CASE==='world-language'){
+        await checkWorldPromptLanguage(page,requests,value=>{gateScenario=value;});
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+    } else if(process.env.SR_BROWSER_CASE==='request-input'){
         await checkRequestInput(page,requests);
         assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
     } else if(process.env.SR_BROWSER_CASE==='storage-conflict'){

@@ -114,7 +114,7 @@ async function prepareGate(run,frame) {
             run.assert();
             if(reference)referenceLines.push(`<CHARACTER_REFERENCE name="${String(entry.name).replace(/["<>]/g,'')}">Use this person's stored information in the current interaction without inventing traits or forcing an action: ${reference}</CHARACTER_REFERENCE>`);
         }
-        (frame.payload = await deps.buildPausedInjection({settings:frame.prefs,privatePrompt:frame.prefs.privatePromptEnabled?deps.ownerPrompt():'',referenceLines,activeWorldName:frame.world?.name||''},run.controller.signal));
+        (frame.payload = await deps.buildPausedInjection({settings:frame.prefs,privatePrompt:frame.prefs.privatePromptEnabled?deps.ownerPrompt():'',referenceLines,activeWorldName:frame.world?.name||'',activeWorldId:frame.world?.id||''},run.controller.signal));
         run.assert();
         deps.noteDiagnostic?.('scene_delivery',{module:'src/scene/gate-stage.js',route:'paused',reasonCode:'NSFW_SCENE_PAUSED',referenceCount:referenceLines.length,characterAnalysisSkipped:true,characterMacroSkipped:true,fixedGuidancePrepared:true});
         const carry=storylineInjection(frame.rec,{},null,{chatRef:run.identity,chat:deps.getContext().chat,fingerprint:deps.stableFingerprint,people:[...(deps.characterStore.characters||[]),...(deps.characterStore.npcs||[])]});if(carry)frame.payload=carry+'\n\n'+frame.payload;

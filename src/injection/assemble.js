@@ -11,6 +11,7 @@ import {negativePriorityInstruction} from './priority.js';
 import {buildAntagonistExecution} from './npc-execution.js';
 import {conflictExecutionEnabled} from './conflict-routing.js';
 import {npcDeliveryTarget,scopeNpcExecution,npcTargetMatches} from './npc-routing.js';
+import {worldPromptName} from '../world/prompt-name.js';
 
 const TURN_END = `Let non-user characters act on their own intent before handing back the turn. Do not end with a generic question, menu, permission request, or invented deadline. A natural in-character question is welcome when the interaction genuinely needs {{user}}'s response.`;
 
@@ -253,8 +254,8 @@ ${role === 'secondary' ? 'Use only one directly dependent sign, clue, action, or
 </RP_EVENT_BEAT>`;
 }
 
-export function activeWorldReference(name) {
-    const value=String(name||'').replace(/\s+/g,' ').trim();
+export function activeWorldReference(name, worldId = '') {
+    const value=worldPromptName(name, worldId);
     return value ? `Active world: ${value}.` : '';
 }
 
@@ -286,7 +287,7 @@ export const SCENE_FOCUS_LABELS = {
     villain: 'the selected antagonist involvement', continuity: 'the selected continuity consequence',
 };
 
-export function buildInjection({ settings, decisions, villainProfile, npcProfile, eventProfile, privatePrompt = '', characterBlock = '', sexualBlock = '', continuityBlock = '', characterContextBlock = '', sheetCastNames = [], sheetNpcTarget = '', sheetNpcId = '', presentSheetNpcNames = [], antagonistActors = [], eventActors = [], storyDirection = null, activeWorldName = '', correctionDetails = {}, hasAdditions = false, delivery = null }) {
+export function buildInjection({ settings, decisions, villainProfile, npcProfile, eventProfile, privatePrompt = '', characterBlock = '', sexualBlock = '', continuityBlock = '', characterContextBlock = '', sheetCastNames = [], sheetNpcTarget = '', sheetNpcId = '', presentSheetNpcNames = [], antagonistActors = [], eventActors = [], storyDirection = null, activeWorldName = '', activeWorldId = '', correctionDetails = {}, hasAdditions = false, delivery = null }) {
     if (settings.developmentStyle) settings = normalizeDevelopmentPreferences(settings);
     const agency = worldAgencyParts(settings, decisions);
     const boosting = decisions.progress_boost==='yes';
@@ -304,7 +305,7 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
     };
     const personal = (...values) => values.forEach(value=>split(value, '', value));
     personal(characterBehaviorPrompt(settings.characterBehaviorMode));
-    if (activeWorldReference(activeWorldName)) blocks.push(activeWorldReference(activeWorldName));
+    if (activeWorldReference(activeWorldName,activeWorldId)) blocks.push(activeWorldReference(activeWorldName,activeWorldId));
     const fixedParts = {};
     const fixedText = fixedSceneSettings(settings, privatePrompt, true, decisions, fixedParts);
     split(fixedText, fixedParts.scene, fixedParts.text);

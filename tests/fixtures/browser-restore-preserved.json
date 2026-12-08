@@ -59,7 +59,6 @@
     "src/context/memory.js": "d0ccd2c97c321793a5d39ad2fa25a1a4b486f4649d324f5b22d675ec84ec2934",
     "src/context/message-identity.js": "893ed7caa741a218a4ccac1599ef1f05b5f154b70ee5e03ff1a24bda4b87c2f1",
     "src/context/prepare.js": "9ee7e4e28bb83e672c042cf72e6bbd0f91a31fe18df645f38827559a6ab859a7",
-    "src/context/source-revision.js": "bf31e3191c8b624c70514087941aa87ab7653c39728d8c0c92e7d860454b83fc",
     "src/context/storyline-reference.js": "30c72f8645c3bb77d4502f4c7e12f3061e127e848dd7c053495d9d7c9bb9fbda",
     "src/context/storyline-rp.js": "7b8429c6a6cad328e4227d6eb0b9cd1efaf502232133744e3f41930709ce3b9a",
     "src/context/turn-settings.js": "afc572b3cede7d0ee7fc55fea2439d596d1f723c88c97dbc5df37c089dd56eee",
@@ -125,7 +124,6 @@
     "src/hub/commands.js": "126f0d13a12e21fbc4356472b77777dd848a3e5fc23e7c984f62e41b63f0664a",
     "src/hub/pipeline.js": "b47410b685040bb8731afbd1006a060a22c549a47c210f7c9fd6187b9cabea0d",
     "src/hub/state.js": "60d3f1173ac11c209ee7331d9975b6ffacfd0e948a0bf2e04d83770a9259f65a",
-    "src/injection/assemble.js": "ef38a494e442434c0d9e7877b4ae8e2a004b4d39d7f6190ce8f138467940d642",
     "src/injection/character-behavior.js": "db7d656fa3c137d7a06955633f481b294645d1d5e346675b9b436c472a09d985",
     "src/injection/character-context.js": "a82f5c7c24c2c800de873ffd18f7866f70951d21d6e9dc8e754a13c177ddafdf",
     "src/injection/character-macro.js": "3995a84f1426bcc74275236de4e631d05b5e454277341e46f98eff3fbb48cc70",
@@ -139,7 +137,6 @@
     "src/injection/opportunity-prompts.js": "2ecf045d4fb5ea0f1a0053a8c97387419966f18607cfe1ddf7aa7a6919e49a5b",
     "src/injection/opportunity.js": "33e72102b7457e6379e44f9a1e5464ff072e38a7b01e359164559717794b2f92",
     "src/injection/output-block.js": "8383ccd59f1b8cbd2c41988a24ce710908aeecd84f60ad77cfa3b3a37c2a1ffe",
-    "src/injection/paused.js": "fae0c4a6c3a248726b1136d97eeb9ddc8ef7c46095bd898864fb9a855c32035a",
     "src/injection/preset-catalog.js": "eaa7d2e903459c96e4fdea0635ef7ffdc08c0d2760211a17cae12dd6ec30551c",
     "src/injection/preset-entry-contract.js": "c41832a4dada82c491fc464f45bae0e9587d201b32e67b5952a193d0ecd66bdf",
     "src/injection/preset-position.js": "e089584943eacfecc6363ecfbb0ec0330a64d02cfb5f785bb75de07e022c14a8",
@@ -363,5 +360,10 @@
     "src/scene/gate-stage.js": "93c22f9787dfbeb0301c853e19c7805e4571ee3c4395a115f4910ee328364e40",
     "src/decision/prepare.js": "1a0d7849d7d9d78d9cb71bfccbb52a870c78fbf7bc2cd83c77839f5a2d34fa67",
     "src/context/messages.js": "33a906fb82aa8b6aede2dbc417fe5721bfbd65258080b7fdf9347036ba47894c"
+  },
+  "worldPromptLanguageFixFiles": {
+    "src/injection/assemble.js": "ef38a494e442434c0d9e7877b4ae8e2a004b4d39d7f6190ce8f138467940d642",
+    "src/context/source-revision.js": "bf31e3191c8b624c70514087941aa87ab7653c39728d8c0c92e7d860454b83fc",
+    "src/injection/paused.js": "fae0c4a6c3a248726b1136d97eeb9ddc8ef7c46095bd898864fb9a855c32035a"
   }
 }
