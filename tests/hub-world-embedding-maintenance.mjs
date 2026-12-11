@@ -62,7 +62,7 @@ function fixture({ready=false,withPerson=false,withWorld=true}={}) {
     assert.equal(f.calls.length,0);
 }
 {
-    const f=fixture({ready:true});
+    const f=fixture({ready:true,withWorld:false});
     await assert.rejects(f.run(),{code:'EMBEDDING_NO_TARGETS'});
     assert.equal(f.diagnostics.at(-1).errorKind,'EMBEDDING_NO_TARGETS');
 }
