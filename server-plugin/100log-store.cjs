@@ -132,6 +132,17 @@ function openBacklogStore(root, directories) {
         }),
     };
 }
+// Internal room deletion participant; the caller already owns writer(root).
+async function eraseBacklogRoom(root,directories,chatKey){
+    const folder=path.join(root,'backlog'),ctx={root,characters:path.join(folder,'characters'),index:path.join(folder,'index.json'),single:path.join(folder,'current.json'),legacy:path.join(directories.files||path.join(directories.root,'files'),'100log-data-v1.json')};
+    await safeDirectory(root,ctx.characters);
+    const index=await ensureIndex(ctx);if(!index)return {backlogDeleted:false};
+    const document=await restore(ctx,index);
+    if(!require('./backlog-room-cleanup.cjs').prune(document,chatKey))return {backlogDeleted:false};
+    document.revision=require('node:crypto').randomUUID();
+    await commit(ctx,document);
+    return {backlogDeleted:true};
+}
 function registerBacklogStore(router, {safeRoot, storageHandler}) {
     for (const name of ['read', 'write', 'usage']) {
         router.post('/100log/store/' + name, storageHandler(async (req, res) => {
@@ -140,4 +151,4 @@ function registerBacklogStore(router, {safeRoot, storageHandler}) {
         }));
     }
 }
-module.exports = {registerBacklogStore, openBacklogStore};
+module.exports = {registerBacklogStore, openBacklogStore,eraseBacklogRoom};

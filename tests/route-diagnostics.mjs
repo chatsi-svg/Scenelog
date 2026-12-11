@@ -12,7 +12,7 @@ test('actual plugin registers all required routes and reports only critical code
     const plugin=require('../server-plugin/index.cjs'),r=router();await plugin.init(r);
     const health=r.stack.find(layer=>layer.route.path==='/health');let value;
     await health.fn(request(),{set(){},json(body){value=body;}});
-    assert.equal(value.diagnostics.loadedVersion,'1.1.11');assert.equal(value.diagnostics.releaseMatchesLoaded,true);
+    assert.equal(value.diagnostics.loadedVersion,'1.1.12');assert.equal(value.diagnostics.releaseMatchesLoaded,true);
     assert.equal(value.diagnostics.diskMatchesLoaded,true);
     assert.ok(Object.values(value.diagnostics.routes).every(v=>v===true));
     assert.doesNotMatch(JSON.stringify(value),/PRIVATE|directories|\/workspace|token|password/);

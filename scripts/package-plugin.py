@@ -14,8 +14,14 @@ package = json.loads((plugin / 'package.json').read_text(encoding='utf-8'))
 provenance = json.loads((root / 'scripts/provenance.json').read_text(encoding='utf-8'))
 if provenance.get('extensionExecution') == 'browser':
     files = sorted(p for p in plugin.rglob('*') if p.is_file())
-    if '--connections-only' in sys.argv or '--diagnostics-only' in sys.argv:
+    if '--connections-only' in sys.argv or '--diagnostics-only' in sys.argv or '--room-cleanup-only' in sys.argv:
         allowed={'server-plugin/nanogpt-jev.cjs','server-plugin/package.json','server-plugin/index.cjs'}
+        if '--room-cleanup-only' in sys.argv:
+            allowed={'server-plugin/package.json','server-plugin/diagnostic-build.json','server-plugin/100log-store.cjs','server-plugin/backlog-room-cleanup.cjs','server-plugin/storage/room-cleanup.cjs','server-plugin/storage/room-erasure.cjs','server-plugin/storage/routes.cjs'}
+            critical=['index.cjs','package.json','100log-store.cjs','100log-connections.cjs','turn-routes.cjs','native-config.cjs','route-diagnostics.cjs']
+            build={'version':package['version'],'files':{name:hashlib.sha256((plugin/name).read_bytes().replace(b'\r\n',b'\n')).hexdigest() for name in critical}}
+            (plugin/'diagnostic-build.json').write_text(json.dumps(build,indent=2)+'\n')
+            files=sorted(p for p in plugin.rglob('*') if p.is_file())
         if '--diagnostics-only' in sys.argv:
             allowed={'server-plugin/package.json','server-plugin/index.cjs','server-plugin/route-diagnostics.cjs','server-plugin/diagnostic-build.json'}
             critical=['index.cjs','package.json','100log-store.cjs','100log-connections.cjs','turn-routes.cjs','native-config.cjs','route-diagnostics.cjs']

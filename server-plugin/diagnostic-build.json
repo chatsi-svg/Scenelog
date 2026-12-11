@@ -1,9 +1,9 @@
 {
-  "version": "1.1.11",
+  "version": "1.1.12",
   "files": {
     "index.cjs": "aa574a8b8a155129769f60ab4c714f8068baf295f23f84147c10dd2a40cf4b74",
-    "package.json": "f40369efa6b0c97974288d1de163b8c745808a466150b0b13baf37f5cff5b384",
-    "100log-store.cjs": "e1864a8d6ce941ea2c86efa0b16226810ae8de10c94ccce12a9b138207d11397",
+    "package.json": "7dbb47e0091a72ae4d13b183e7bad91ce477c5ffa468cc021e3830cd619e9136",
+    "100log-store.cjs": "31a0a60959b84b3f30510a77de96b6c18851ff2606d2eeab66ba68b343b1ebfd",
     "100log-connections.cjs": "7be4a63419698f8eeca7b94447d26daafaad480189d4a2e4c1c85b27f4b93f8a",
     "turn-routes.cjs": "41f15d82869f6872199265e12cddbf86fc50c3d7a622fcd75f743906fffcc075",
     "native-config.cjs": "2945cb5894867de1d11975096b0ff385c94a67f13c2a1b5de974e3da6ffdb2ad",

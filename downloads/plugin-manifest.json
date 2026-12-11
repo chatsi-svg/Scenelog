@@ -1,6 +1,6 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.1.11",
+  "version": "1.1.12",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -9,13 +9,13 @@
     },
     {
       "path": "100log-store.cjs",
-      "bytes": 6952,
-      "sha256": "e1864a8d6ce941ea2c86efa0b16226810ae8de10c94ccce12a9b138207d11397"
+      "bytes": 7773,
+      "sha256": "31a0a60959b84b3f30510a77de96b6c18851ff2606d2eeab66ba68b343b1ebfd"
     },
     {
-      "path": "THIRD_PARTY_NOTICES.md",
-      "bytes": 1546,
-      "sha256": "dcda31dc4bb378222e369bf088ad6946c3d9679197e6bdf4b43835151a1160ea"
+      "path": "backlog-room-cleanup.cjs",
+      "bytes": 1583,
+      "sha256": "c66e56715e000b1a28008706b0e2624647698a640731bafcf5d0a53bb85ea173"
     },
     {
       "path": "chat-file.cjs",
@@ -25,7 +25,7 @@
     {
       "path": "diagnostic-build.json",
       "bytes": 687,
-      "sha256": "df8fadcb7186920c99e25377449cfa68906f52dcfbe8ea545fc4fb6e64ad4291"
+      "sha256": "83cc967d77bacc6d6c17d50e2ea8707a8c93e22ad7a48186651ab4c995e25d44"
     },
     {
       "path": "execution.cjs",
@@ -100,7 +100,7 @@
     {
       "path": "package.json",
       "bytes": 157,
-      "sha256": "f40369efa6b0c97974288d1de163b8c745808a466150b0b13baf37f5cff5b384"
+      "sha256": "7dbb47e0091a72ae4d13b183e7bad91ce477c5ffa468cc021e3830cd619e9136"
     },
     {
       "path": "retrieval/host.cjs",
@@ -1899,8 +1899,13 @@
     },
     {
       "path": "storage/room-cleanup.cjs",
-      "bytes": 6200,
-      "sha256": "90906e768c3a0b04b0459c75763cdb6024c1977419785b480c8551d047c282c1"
+      "bytes": 6953,
+      "sha256": "b9b3f5dbc611f39b47689fa2d5d858b210a9307f15797867e0bcc8de134120af"
+    },
+    {
+      "path": "storage/room-erasure.cjs",
+      "bytes": 3981,
+      "sha256": "0657b7c7a5787c1c757abfe51088dc543a3fc506e6bfa696165c696e1bc7eafe"
     },
     {
       "path": "storage/room-restore.cjs",
@@ -1909,8 +1914,8 @@
     },
     {
       "path": "storage/routes.cjs",
-      "bytes": 12032,
-      "sha256": "cc892817b9b24eac63a5c50a877e78b6f199824690b1e1d54b6afd4d56cc08e1"
+      "bytes": 12092,
+      "sha256": "23ede53a6840261cc26c11866cd987929fa052416eb2bc2c4de8397e0a224fec"
     },
     {
       "path": "storage/story-delete.cjs",
@@ -1931,6 +1936,11 @@
       "path": "storage.cjs",
       "bytes": 6702,
       "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 1546,
+      "sha256": "dcda31dc4bb378222e369bf088ad6946c3d9679197e6bdf4b43835151a1160ea"
     },
     {
       "path": "turn-configuration.cjs",
@@ -2048,21 +2058,6 @@
       "sha256": "f96b8dcd5ffcfcc3f8e968374720d0e3811d023d2f6578272c67ded50710c759"
     },
     {
-      "path": "vendor/sillytavern/LICENSE",
-      "bytes": 34523,
-      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
-    },
-    {
-      "path": "vendor/sillytavern/SimpleMutex.js",
-      "bytes": 887,
-      "sha256": "1cc9c206647912ee5b05902f2b55995c6d46c4bb373a127193cf1b76dee50cc7"
-    },
-    {
-      "path": "vendor/sillytavern/StructuredCloneMap.js",
-      "bytes": 2078,
-      "sha256": "086902fdb5ddd1d34a6c3c93a64ddb240d6b4336b43fbd973c3e372d883a7f10"
-    },
-    {
       "path": "vendor/sillytavern/api-map.js",
       "bytes": 3079,
       "sha256": "cad496afcbb7bb6ee3c5168f84b60f47185dc536a2455cedd120bb6386555f01"
@@ -2151,6 +2146,11 @@
       "path": "vendor/sillytavern/legacy-macros.js",
       "bytes": 22932,
       "sha256": "5d5801f36f7113c8fdac4e76d65b3c2dee89f9798691a83de7328d50fde94c0b"
+    },
+    {
+      "path": "vendor/sillytavern/LICENSE",
+      "bytes": 34523,
+      "sha256": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"
     },
     {
       "path": "vendor/sillytavern/logit-bias.js",
@@ -2283,6 +2283,11 @@
       "sha256": "2a9c5f4c44704da76a3dec4b50050aca1003c3b0643105a038e7b745c3e8c3bc"
     },
     {
+      "path": "vendor/sillytavern/SimpleMutex.js",
+      "bytes": 887,
+      "sha256": "1cc9c206647912ee5b05902f2b55995c6d46c4bb373a127193cf1b76dee50cc7"
+    },
+    {
       "path": "vendor/sillytavern/source.json",
       "bytes": 5777,
       "sha256": "47e1b6be206c4ba0f2102673dcac02de214e8a08519068a0e4fbca2c4140aa01"
@@ -2301,6 +2306,11 @@
       "path": "vendor/sillytavern/story-string.js",
       "bytes": 9625,
       "sha256": "58c0bcb56019586c95856b9ce44445ad4b83defaf16e47f43b2f7034fa1f88a7"
+    },
+    {
+      "path": "vendor/sillytavern/StructuredCloneMap.js",
+      "bytes": 2078,
+      "sha256": "086902fdb5ddd1d34a6c3c93a64ddb240d6b4336b43fbd973c3e372d883a7f10"
     },
     {
       "path": "vendor/sillytavern/system-messages.js",

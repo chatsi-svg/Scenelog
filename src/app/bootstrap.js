@@ -1,4 +1,4 @@
-import {backlogTurnEnabled,backlogPreview} from '../ui/bundled-backlog.js';
+import {withBacklogRoomDeletion,backlogTurnEnabled,backlogPreview} from '../ui/bundled-backlog.js';
 import {createPresetEntryHost} from '../adapters/preset-entry-host.js';
 import {createInjectionPlacement} from '../storage/injection-placement.js';
 import {watchPresetPlacement} from '../adapters/preset-placement-events.js';
@@ -582,6 +582,7 @@ let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults,
 
 
 let {emotionStorage, sharedStorage, companionStorage, storagePost, loadReasonerProfiles, settingsSnapshot, saveServerSettings, saveServerChat, saveSession, saveCharacterStore, hydrateServerState, openStateDb, loadStateHistory, saveStateHistory, clearStateHistory} = createRepository({
+    withBacklogRoomDeletion,
     get selectedWorld() { return selectedWorld; },
     get stableFingerprint() { return stableFingerprint; },
     get invalidateReasonerJobs() { return invalidateReasonerJobs; },

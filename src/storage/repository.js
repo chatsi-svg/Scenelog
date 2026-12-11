@@ -34,7 +34,7 @@ sharedDeps.connectBacklogStory=async choice=>{
     await connectBacklogStory(choice);
 };
 const sharedRouter=createSharedRouter(sharedDeps);
-const sharedService=createSharedService(selectCapabilities(services,['noteDiagnostic','stateChatKey','getContext','chatReadyKey','record','characterStore','selectedWorld','loadCustomWorlds','stableFingerprint','clearInjection','invalidateReasonerJobs','isStorageActionBlocked']),sharedRouter);
+const sharedService=createSharedService(selectCapabilities(services,['withBacklogRoomDeletion','noteDiagnostic','stateChatKey','getContext','chatReadyKey','record','characterStore','selectedWorld','loadCustomWorlds','stableFingerprint','clearInjection','invalidateReasonerJobs','isStorageActionBlocked']),sharedRouter);
 const sharedStorage={...sharedService,subscribe:sharedRouter.subscribe,metadata:sharedRouter.metadata};
 const companionDeps = selectCapabilities(services,['getContext','stateChatKey','chatRecords','queueWrite','storageVersion','noteDiagnostic','ready']);
 Object.defineProperty(companionDeps,'post',{value:sharedRouter.post});

@@ -68,6 +68,11 @@ export async function runBundledBacklog(...args) {
 export const backlogTurnEnabled=()=>Boolean(loaded?.browserTurnEnabled());
 export const backlogPreview=()=>loaded?.browserMemoryPreview?.()||{text:'',phase:'loading'};
 
+export async function withBacklogRoomDeletion(task){
+    const module=engine?await engine:null;
+    return module?.withRoomDeletion ? module.withRoomDeletion(task) : task();
+}
+
 export async function setBacklogEnabled(enabled) {
     if(!engine)await startEngine?.();
     const module=await engine;

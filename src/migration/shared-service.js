@@ -229,10 +229,12 @@ export function createSharedService(deps,router) {
     const listRooms=()=>roomRequest('list',{chatKey:key()});
     const deletedRooms=deletedName=>roomRequest('list',{deletedName});
     const previewRoom=chatKey=>roomRequest('delete-preview',{chatKey});
-    const deleteRoom=(chatKey,token)=>operation('delete_room',()=>{
+    const deleteRoom=(chatKey,token,{backup=true}={})=>operation('delete_room',async()=>{
+        if(!backup){const caps=await rawPost('v2/capabilities');if(!caps.features?.includes('room-delete-no-backup'))throw fail('STORAGE_UPDATE_REQUIRED','백업 없이 삭제하려면 서버 플러그인을 업데이트하고 실리태번을 다시 시작해 주세요.');}
         const current=backupSource(deps.getContext()),owner=chatKey.split('|chat:')[0];
         const characterName=current.chatKey?.split('|chat:')[0]===owner?current.characterName:owner.replace(/^character-avatar:/,'').replace(/\.[^.]+$/,'').replace(/^character:/,'').replace(/^group:/,'그룹 ');
-        return router.post('v2/room/delete',{chatKey,token,confirm:true,source:{characterName,chatKey,chatName:chatKey.split('|chat:')[1]}});
+        const submit=()=>router.post('v2/room/delete',{chatKey,token,confirm:true,...(!backup?{backup:false}:{}),source:{characterName,chatKey,chatName:chatKey.split('|chat:')[1]}});
+        return !backup&&deps.withBacklogRoomDeletion?deps.withBacklogRoomDeletion(submit):submit();
     });
     async function inspect() {
         const chatKey=key(),view=router.views.get(chatKey);

@@ -633,6 +633,21 @@ export async function connectBacklogStory(choice) {
     if ($id('facts') && String(context().chatId)===choice.targetRoom) render();
 }
 
+export async function withRoomDeletion(task){
+    await initializeFileStorage();
+    if(memoryScopeWorking())throw new Error('100로그 작업을 마치거나 중단한 뒤 방 자료를 삭제해 주세요.');
+    memoryScopeChanging=true;
+    clearTimeout(storageTimer);
+    try{
+        await fileStorage.save();
+        const result=await task();
+        try{await fileStorage.refresh();}
+        catch(error){throw Object.assign(new Error('방 자료는 삭제됐지만 100로그 화면 갱신에 실패했어요. 페이지를 새로고침해 주세요.'),{code:'ROOM_DELETE_REFRESH_FAILED',cause:error});}
+        render();
+        return result;
+    }finally{memoryScopeChanging=false;}
+}
+
 function sourceChatId(ctx = context()) {
     return String(ctx.chatId ?? '');
 }

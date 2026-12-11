@@ -42,13 +42,14 @@ async function inspect(root,request){
     return {room,keys,storylineId,pointer,documents,token:digest([room.ref,pointer?.hash])};
 }
 async function preview(root,request){const info=await inspect(root,request);return {room:info.room,token:info.token};}
-async function remove(root,request){
+async function remove(root,request,{directories}={}){
     if(request.confirm!==true)throw failure('STORAGE_CONFIRM_REQUIRED','방 자료 삭제를 확인해 주세요.');
     return writer(root,async()=>{
         const info=await inspect(root,request);if(info.token!==request.token)throw failure('STORAGE_CONFLICT','저장 자료가 바뀌었어요. 삭제할 방을 다시 확인해 주세요.',409);
         // Verify an independent backup before publishing any deletion.
-        const backup=await backups.capture(root,'before_room_delete',request.source);
-        await require('./backup-archive.cjs').verifyStored(root,backup);
+        if(request.backup!==undefined&&typeof request.backup!=='boolean')throw failure('STORAGE_INVALID_OPERATION','삭제 방식을 확인해 주세요.');
+        const backup=request.backup===false?null:await backups.capture(root,'before_room_delete',request.source);
+        if(backup)await require('./backup-archive.cjs').verifyStored(root,backup);
         const next={...info.documents},nodes=chunks.reader(root);
         for(const key of info.keys)delete next[key];delete next[LABEL+info.room.ref];delete next['metadata:legacy-mode:'+info.room.ref];
         let shared=false;
@@ -70,13 +71,18 @@ async function remove(root,request){
             next[catalogKey]={...next[catalogKey],root:await chunks.encode(root,stored),revision:next[catalogKey].revision+1};
         }
         // Staging journals for this explicitly deleted room must not resurrect it.
-        for(const key of Object.keys(next))if(key.startsWith(PREFIX+'migration|'+info.room.ref+':'))delete next[key];
+        for(const key of Object.keys(next))if(key.startsWith(PREFIX+'migration|'+info.room.ref+':') || request.backup===false&&key.startsWith(PREFIX+'original|'+info.room.ref+':'))delete next[key];
         if(info.storylineId&&!shared){
             delete next[PREFIX+'storyline|'+info.storylineId];
             for(const key of Object.keys(next))if(key.startsWith(PREFIX+'story_history|'+info.storylineId+':'))delete next[key];
         }
-        await require('./reclaim.cjs').replaceIndex(root,next,info.pointer.hash,{locked:true});
-        return {roomDeleted:true,backupId:backup.id,sharedStoryPreserved:shared};
+        const erasure=request.backup===false?require('./room-erasure.cjs'):null;
+        const plan=erasure?await erasure.prepare(root,info,next):null;
+        const backlog=erasure&&directories?await require('../100log-store.cjs').eraseBacklogRoom(root,directories,info.room.chatKey):{};
+        if(plan)await erasure.cancelOperations(root,plan);
+        await require('./reclaim.cjs').replaceIndex(root,next,info.pointer.hash,{locked:true,detach:!backup});
+        const deletedFiles=plan?await erasure.finish(root,plan):0;
+        return {roomDeleted:true,backupId:backup?.id||null,sharedStoryPreserved:shared,deletedFiles,...backlog};
     });
 }
 module.exports={remember,rememberCommitted,inventory,preview,remove};
