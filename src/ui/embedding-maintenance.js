@@ -20,7 +20,7 @@ export function bindEmbeddingMaintenance(deps) {
     const el=id=>deps.document.getElementById(id);
     const button=el('sr-embedding-rebuild'),full=el('sr-embedding-full-rebuild'),cancel=el('sr-embedding-cancel');
     const run=async forceRebuild=>{
-        if((forceRebuild?full:button)?.disabled || deps.embeddingMaintenance.isBusy())return;
+        if(button?.disabled || full?.disabled)return;
         if(forceRebuild && !deps.window.confirm('현재 채팅의 인물·선택 세계관 임베딩을 전부 다시 계산합니다. 정상 기록도 처리하며 시간과 API 사용량이 늘어납니다. 진행할까요?'))return;
         for(const target of [button,full])if(target){target.disabled=true;target.setAttribute('aria-busy','true');}
         if(cancel)cancel.hidden=false;
@@ -30,10 +30,8 @@ export function bindEmbeddingMaintenance(deps) {
             const result=await deps.embeddingMaintenance.rebuild({forceRebuild});
             const message=`임베딩 확인 완료 · 기존 ${result.reusedCount}개 재사용 · 생성 ${result.generatedCount}개`;
             if(el('sr-embedding-progress'))el('sr-embedding-progress').textContent=message;
-            const guidance=result.skippedCharacters ? ' · 인물 기록은 채팅 준비 후 따로 실행하세요.'
-                :result.worldOnly ? ' · 선택 세계관 검색에 반영됐습니다.' : ' · 판독을 실행해 주세요.';
-            if(deps.updateActivity)deps.updateActivity(message+guidance,{done:true});
-            else notifySceneReaderToast(deps.window,'success',message+guidance,'씬판독기');
+            if(deps.updateActivity)deps.updateActivity(message+' · 판독을 실행해 주세요.',{done:true});
+            else notifySceneReaderToast(deps.window,'success',message+' · 판독을 실행해 주세요.','씬판독기');
         } catch(error) {
             if(!['AbortError','StaleRunError'].includes(error?.name)){
                 deps.updateActivity?.('임베딩 작업 실패 · 저장된 원본은 유지했습니다. 전체 진단 로그를 확인해 주세요.',{error:true});
