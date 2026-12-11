@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {createEmbeddingMaintenance} from '../src/retrieval/maintenance.js';
+import {createRecordBank} from '../src/character/records.js';
 
 function fixture({ready=false,withPerson=false,withWorld=true}={}) {
     const chat='room-A',calls=[],diagnostics=[];
-    const person={id:'person',recordBank:{records:[{rule:'Guard an old promise.'}]}};
+    const person={id:'person',kind:'character',name:'Aster',source:'Workshop staff.',selectedLore:[]};
+    person.recordBank=createRecordBank({entity_type:'character',entity_name:'Aster',
+        records:[{type:'core',target:'self',when:['general'],rule:'Guard an old promise.',modality:'habit',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]},person,'fixture');
     const characters=withPerson?[person]:[];
     const deps={
         characterStore:{characters,npcs:[],persona:null},
