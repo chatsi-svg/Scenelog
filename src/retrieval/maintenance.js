@@ -19,30 +19,18 @@ export function createEmbeddingMaintenance(deps) {
     const isBusy = () => Boolean(active?.valid());
     async function rebuild({forceRebuild=false,entryIds=null,background=false} = {}) {
         if (active) throw new Error('임베딩 생성이 진행 중입니다. 완료 후 다시 시도하세요.');
-        const ready = deps.chatReadyKey === deps.stateChatKey();
-        const available = banks().filter(bank=>!entryIds||entryIds.includes(bank.entryId));
-        // Selected world records are global. Never index stale room character data.
-        const skippedCharacters = !ready ? available.filter(bank=>bank.kind==='character').length : 0;
-        const selected = ready ? available : available.filter(bank=>bank.kind==='world');
-        if (!selected.length) {
-            const error = new Error(!ready && skippedCharacters
-                ? '인물 임베딩은 현재 채팅의 저장 정보를 불러온 뒤 실행할 수 있습니다.'
-                : '선택된 고급 세계관이나 현재 채팅에 임베딩할 기록이 없습니다.');
-            error.code = !ready && skippedCharacters ? 'EMBEDDING_CHAT_NOT_READY' : 'EMBEDDING_NO_TARGETS';
-            deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:'failed',phase:'preflight',errorKind:error.code});
-            throw error;
-        }
-        const targets = structuredClone(selected);
-        const worldOnly = targets.every(bank=>bank.kind==='world');
+        if (deps.chatReadyKey !== deps.stateChatKey()) throw new Error('현재 채팅의 저장 정보를 먼저 불러와 주세요.');
+        const targets = structuredClone(banks().filter(bank=>!entryIds||entryIds.includes(bank.entryId)));
+        if (!targets.length) throw new Error('현재 채팅에 임베딩할 인물·세계관 기록이 없습니다.');
         const snapshot = revision();
-        if(!background && !worldOnly)deps.invalidateReasonerJobs();
+        if(!background)deps.invalidateReasonerJobs();
         const job = deps.jobs.begin('embedding-rebuild',snapshot);
         active = job;
         const validate = () => { job.assert(); if (revision() !== snapshot) { job.controller.abort(); job.assert(); } };
         let completed = 0, reusedCount = 0, generatedCount = 0;
-        deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:'started',bankCount:targets.length,worldOnly,skippedCharacters});
+        deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:'started',bankCount:targets.length});
         try {
-            if(!background && !worldOnly)await deps.clearInjection({chatKey:job.identity,owns:job.owns});
+            if(!background)await deps.clearInjection({chatKey:job.identity,owns:job.owns});
             validate();
             deps.vectorRetrieval.clear();
             for (const bank of targets) {
@@ -56,8 +44,8 @@ export function createEmbeddingMaintenance(deps) {
                 reusedCount+=result.reusedCount || 0;
                 generatedCount+=result.generatedCount || 0;
             }
-            deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:'succeeded',bankCount:completed,reusedCount,generatedCount,forceRebuild,worldOnly,skippedCharacters});
-            return {bankCount:completed,recordCount:targets.reduce((sum,bank)=>sum+(bank.pagedBank?.pagedRecords?.count||bank.items.length),0),reusedCount,generatedCount,worldOnly,skippedCharacters};
+            deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:'succeeded',bankCount:completed,reusedCount,generatedCount,forceRebuild});
+            return {bankCount:completed,recordCount:targets.reduce((sum,bank)=>sum+(bank.pagedBank?.pagedRecords?.count||bank.items.length),0),reusedCount,generatedCount};
         } catch(error) {
             deps.noteDiagnostic('embedding_rebuild',{module:'src/retrieval/maintenance.js',status:job.valid()?'failed':'cancelled',completedCount:completed,errorKind:error.code || error.name});
             throw error;

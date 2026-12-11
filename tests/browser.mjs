@@ -109,7 +109,7 @@ Object.assign(ctx,{extensionSettings:{},getRequestHeaders:()=>({}),eventSource:w
 </script><script type="module" src="${prefix}index.js"></script></html>`;
 const retiredRequests=[];
 const server=http.createServer(async(req,res)=>{try{
-    if(/^\/api\/plugins\/scene-reader-jev\/(turn|execute)\//.test(req.url) && !new URL(req.url,'http://localhost').searchParams.has('scenelog_probe')){retiredRequests.push(req.url);res.statusCode=500;res.end('{}');return;}
+    if(/^\/api\/plugins\/scene-reader-jev\/(turn|execute)\//.test(req.url)){retiredRequests.push(req.url);res.statusCode=500;res.end('{}');return;}
     if(req.url==='/api/plugins/scene-reader-jev/100log/store/read'){res.end(JSON.stringify(backlogFile??null));return;}
     if(req.url==='/api/plugins/scene-reader-jev/100log/store/write'){let raw='';for await(const part of req)raw+=part;const body=JSON.parse(raw);if(body.expected!==(backlogFile?.revision??null)){res.statusCode=409;}else{backlogFile=body.document;}res.end('{}');return;}
     if(req.url==='/favicon.ico'){res.statusCode=204;res.end();return;}

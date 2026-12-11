@@ -45,7 +45,7 @@ try{
     if(process.env.SCENELOG_DIAGNOSTIC_HTTP_ONLY==='1'){
         const {checkBacklogServer}=await import('../src/debug/backlog-server.js');
         const result=await checkBacklogServer({request:(url,options)=>fetch('http://127.0.0.1:'+server.address().port+url,options),createIsolated:()=>null});
-        assert.equal(result.plugin.server.loadedVersion,'1.1.12');assert.equal(result.plugin.server.observed.runtime.httpStatus,200);
+        assert.equal(result.plugin.server.loadedVersion,'1.1.11');assert.equal(result.plugin.server.observed.runtime.httpStatus,200);
         assert.ok(Object.values(result.plugin.server.routes).every(Boolean));
         assert.equal(result.backlog.httpStatus,200);assert.equal(result.storage.httpStatus,200);
         assert.ok(calls.every(([method,url])=>url!=='/100log/store/read'||method==='OPTIONS'));
@@ -56,7 +56,7 @@ try{
     const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto('http://127.0.0.1:'+server.address().port);
     const check=()=>page.evaluate(async()=>{const {checkBacklogServer}=await import('/src/debug/backlog-server.js');return checkBacklogServer({headers:()=>({'Content-Type':'application/json'})});});
-    const normal=await check();assert.equal(normal.plugin.server.loadedVersion,'1.1.12');
+    const normal=await check();assert.equal(normal.plugin.server.loadedVersion,'1.1.11');
     assert.ok(Object.values(normal.plugin.server.routes).every(Boolean));
     assert.equal(normal.isolated.plugin.server.instance,normal.plugin.server.instance);
     assert.equal(normal.plugin.server.observed.runtime.httpStatus,200);assert.equal(normal.isolated.runtime.httpStatus,200);
