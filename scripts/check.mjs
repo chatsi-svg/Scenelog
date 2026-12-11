@@ -42,6 +42,8 @@ const continuityRecovery=spawnSync(process.execPath,['tests/hub-continuity-recov
 const continuityDiagnostics=spawnSync(process.execPath,['tests/hub-continuity-diagnostics.mjs'],{cwd:root,stdio:'inherit'});
 if(continuityDiagnostics.status!==0)process.exit(continuityDiagnostics.status||1);
 if(continuityRecovery.status!==0)process.exit(continuityRecovery.status||1);
+const worldEmbeddingMaintenance=spawnSync(process.execPath,['tests/hub-world-embedding-maintenance.mjs'],{cwd:root,stdio:'inherit'});
+if(worldEmbeddingMaintenance.status!==0)process.exit(worldEmbeddingMaintenance.status||1);
 const embeddingPreparation=spawnSync(process.execPath,['tests/hub-embedding-preparation.mjs'],{cwd:root,stdio:'inherit'});
 if(embeddingPreparation.status!==0)process.exit(embeddingPreparation.status||1);
 const classificationChecks=spawnSync(process.execPath,['tests/hub-classification-routing.mjs'],{cwd:root,stdio:'inherit'});
