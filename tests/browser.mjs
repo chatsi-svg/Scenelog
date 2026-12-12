@@ -1074,11 +1074,10 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
-    await page.locator('[data-sr-tab="world"]').click();
+    await page.locator('#sr-advanced-enabled').check();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=true);
     assert.equal(await page.locator('#sr-owner-card').evaluate(e=>e.hidden),true);
     assert.equal(await page.locator('#sr-world-advanced-json').count(),0,'world import has no editor');
-    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced-copy').click();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/scene-reader-world/);
     const validWorldJson=JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]});
@@ -1103,16 +1102,13 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'advanced world UI overflow at '+width);
     }
-    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(root,'artifacts','world-editor-desktop.png')});
-    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=false);
     await page.reload();
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
-    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-profile').selectOption(advancedWorld.id);
     worldChoice='yes';
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, Hunter waits.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
@@ -1143,7 +1139,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.deepEqual(store.chat.lastJudgment.worldSelection.appliedIds,[]);
     worldChoice='no';
     gateScenario=null;
-    await page.locator('[data-sr-tab="world"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption('current');
     await page.locator('.sr-seasonal-options').evaluate(e=>e.open=true);
     await page.locator('#sr-season-us_holidays').check();

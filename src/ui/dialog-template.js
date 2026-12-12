@@ -15,7 +15,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                 <button id="sr-workspace-scene" type="button" role="tab" data-sr-workspace="scene" aria-selected="true" aria-controls="sr-workspace-scene-panel" tabindex="0">씬판독기</button>
                 <button id="sr-workspace-backlog" type="button" role="tab" data-sr-workspace="backlog" aria-selected="false" aria-controls="sr-tab-backlog" tabindex="-1">100로그</button>
             </nav>
-            <nav class="sr-tabs" aria-label="씬판독기 메뉴"><button class="active" data-sr-tab="results">판독 결과</button><button data-sr-tab="flow">전개 설정</button><button data-sr-tab="world">세계관</button><button data-sr-tab="conflict">갈등용 진행</button><button data-sr-tab="characters">인물 판정</button></nav>
+            <nav class="sr-tabs" aria-label="씬판독기 메뉴"><button class="active" data-sr-tab="results">판독 결과</button><button data-sr-tab="flow">전개 설정</button><button data-sr-tab="conflict">갈등용 진행</button><button data-sr-tab="characters">인물 판정</button></nav>
             <main class="sr-main">
                 <section id="sr-current-status-panel" class="sr-current-status-panel" aria-label="현재 상태 상세" tabindex="0" hidden></section><p id="sr-failure-stop" class="sr-help" role="alert" hidden></p>
                 <section id="sr-workspace-scene-panel" class="sr-workspace-scene-panel" role="tabpanel" aria-labelledby="sr-workspace-scene">
@@ -33,6 +33,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     <details class="sr-details"><summary><span>저장 상태·주입 준비본</span><small>채팅방별 기록</small></summary><p class="sr-criteria-note sr-explanation">아래는 위치별로 나누기 전의 통합 준비본입니다. 실제 전송 포함 여부는 실행 흐름에서, 인물 전달 내용은 마지막 인물 분석 전송에서 확인하세요.</p><div id="sr-stored-state"></div><div class="sr-section-divider">통합 주입 준비본</div><pre id="sr-prompt-preview" class="sr-preview"></pre></details>
                 </div>
                 <div id="sr-tab-flow" class="sr-tab-panel">
+                    <section class="sr-control-card"><label for="sr-world-profile">현재 세계관</label><select id="sr-world-profile" class="text_pole"></select><p class="sr-help sr-explanation">기본은 프리셋 세계관입니다. 다른 세계관은 하나만 선택하세요. 추가·수정은 아래 고급 전개에서 합니다.</p>${seasonalTemplate()}</section>
                     <section class="sr-control-card"><label for="sr-world-direction">세계 반응 방향</label><select id="sr-world-direction" class="text_pole">${optionsHtml(WORLD_DIRECTIONS)}</select><p class="sr-help sr-explanation">프리셋의 분위기는 유지하며, 세계가 유저에게 반응하는 방향을 정합니다.</p></section>
 
                     <section class="sr-control-card"><label for="sr-relationship-direction">캐릭터→유저 관계 방향</label><select id="sr-relationship-direction" class="text_pole">${optionsHtml(RELATIONSHIP_DIRECTIONS)}</select><p class="sr-help sr-explanation">선택한 관계 방향을 유지하며, Jev가 이번 턴의 변화와 크기를 판정합니다.</p></section>
@@ -46,13 +47,10 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                         <div id="sr-advanced-settings-content" hidden>
 
                     <section class="sr-settings-card"><h3>사용할 요소</h3><div class="sr-chip-grid">${Object.entries(ADVANCED_ELEMENTS).map(([key, label]) => `<label class="checkbox_label"><input id="sr-advanced-${key}" type="checkbox"><span>${escapeHtml(label)}</span></label>`).join('')}</div><p class="sr-help sr-explanation">장면에 맞는 방향을 중심으로 인물과 이야기가 움직입니다. 매턴 새 사건을 만들지는 않습니다.</p></section>
+                    <section class="sr-settings-card"><h3>고급 세계관</h3><p class="sr-help sr-explanation">현재 장면에 직접 필요한 규칙을 우선합니다. 장면에 여유가 있으면 어울리는 보조 설정만 0~2개 덧붙이며, 대화·행동을 방해하거나 새 사건을 강제하지 않습니다. 추가 판독 호출은 없습니다.</p><details id="sr-world-advanced" class="sr-settings-collapsible"><summary>고급 세계관 추가 · 제작자용</summary><p class="sr-help sr-explanation">제작 명령문을 복사해 사용하는 AI 웹사이트에 원하는 세계관 설명과 함께 넣으세요. 완성된 JSON 파일을 올리면 검증 후 공용 라이브러리에 저장합니다. 사용할 세계관은 위의 현재 세계관에서 선택하세요.</p><div class="sr-action-row"><button id="sr-world-advanced-copy" type="button" class="menu_button">제작 명령문 복사</button><label class="menu_button sr-file-button">JSON 파일 업로드<input id="sr-world-advanced-file" type="file" accept="application/json,.json" hidden></label></div><p id="sr-world-advanced-status" class="sr-help" aria-live="polite">파일 업로드 시 형식과 항목을 검사합니다.</p></details></section>
 
                         </div>
                     </section>
-                </div>
-                <div id="sr-tab-world" class="sr-tab-panel">
-                    <section class="sr-control-card"><label for="sr-world-profile">현재 세계관</label><select id="sr-world-profile" class="text_pole"></select><p class="sr-help sr-explanation">기본은 프리셋 세계관입니다. 다른 세계관은 하나만 선택하세요. 아래에서 시즌 참고와 세계관 파일을 관리합니다.</p>${seasonalTemplate()}</section>
-                    <section class="sr-settings-card"><h3>고급 세계관</h3><p class="sr-help sr-explanation">현재 장면에 직접 필요한 규칙을 우선합니다. 장면에 여유가 있으면 어울리는 보조 설정만 0~2개 덧붙이며, 대화·행동을 방해하거나 새 사건을 강제하지 않습니다. 추가 판독 호출은 없습니다.</p><details id="sr-world-advanced" class="sr-settings-collapsible"><summary>고급 세계관 추가 · 제작자용</summary><p class="sr-help sr-explanation">제작 명령문을 복사해 사용하는 AI 웹사이트에 원하는 세계관 설명과 함께 넣으세요. 완성된 JSON 파일을 올리면 검증 후 공용 라이브러리에 저장합니다. 사용할 세계관은 위의 현재 세계관에서 선택하세요.</p><div class="sr-action-row"><button id="sr-world-advanced-copy" type="button" class="menu_button">제작 명령문 복사</button><label class="menu_button sr-file-button">JSON 파일 업로드<input id="sr-world-advanced-file" type="file" accept="application/json,.json" hidden></label></div><p id="sr-world-advanced-status" class="sr-help" aria-live="polite">파일 업로드 시 형식과 항목을 검사합니다.</p></details></section>
                 </div>
                 <div id="sr-tab-conflict" class="sr-tab-panel">
                     <section class="sr-settings-card"><h3>부정 편향 우선순위</h3><label class="checkbox_label"><input id="sr-negative-priority" type="checkbox"><span><strong>부정 편향을 최우선으로 사용</strong></span></label><p class="sr-help sr-explanation">켜면 이 탭의 활성화된 원문 빠답을 관계·사건·NPC·속도 지시보다 우선합니다. 다른 전개도 이 방향을 유지합니다.</p></section>

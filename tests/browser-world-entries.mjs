@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 
 export async function checkWorldEntries(page,requests,store,setWorldChoice) {
     await page.locator('#scene-reader-quick-button').click();
-    await page.locator('[data-sr-tab="world"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
     assert.equal(await page.locator('#sr-world-manager-list, #sr-world-advanced-json, #sr-world-new, #sr-world-selection-mode').count(),0);
-    assert.equal(await page.locator('#sr-tab-world #sr-world-profile').count(),1);
+    assert.equal(await page.locator('#sr-tab-flow #sr-world-profile').count(),1);
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/chat')||r.url().endsWith('/transaction')),page.locator('#sr-world-profile').selectOption('custom-omegaverse')]);
     setWorldChoice('yes');
     await page.locator('[data-sr-tab="characters"]').click();
@@ -43,7 +43,8 @@ export async function checkWorldEntries(page,requests,store,setWorldChoice) {
     await page.evaluate(()=>mock.outbound());
     assert.equal(store.chat.lastJudgment.worldPayload,savedPayload,'reassembly cannot accumulate or redraw texture');
     setWorldChoice('yes');
-    await page.locator('[data-sr-tab="world"]').click();
+    await page.locator('[data-sr-tab="flow"]').click();
+    await page.locator('#sr-advanced-enabled').check();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=true);
     await page.locator('#sr-world-advanced-copy').click();
     const prompt=await page.evaluate(()=>navigator.clipboard.readText());
