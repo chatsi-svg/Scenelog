@@ -158,7 +158,7 @@ assert.doesNotMatch(source, /handler:.*return activeMacroPayload/);
 assert.doesNotMatch(source, /world\.builtin \? '기본/);
 assert.doesNotMatch(source, /id="sr-world-(?:editor|manager-list|advanced-json)"/);
 assert.match(source, /id="sr-world-advanced-file"/);
-assert.match(source, /id="sr-world-selection-mode"/);
+assert.match(source, /id="sr-character-selection-mode"/);
 assert.match(source, /id="sr-scene-position"/);
 assert.doesNotMatch(source, /id="sr-copy-macro"/);
 assert.match(source, /씬로그 사용/);
@@ -167,7 +167,7 @@ assert.match(source, /document\.execCommand\('copy'\)/);
 assert.match(source, /dialog\?\.open \? dialog : document\.body/);
 assert.match(source, /ConnectionManagerRequestService/);
 assert.doesNotMatch(source, /enableCorsProxy/);
-assert.match(css, /\.sr-tabs \{[^\n]*grid-template-columns: repeat\(4/);
+assert.match(css, /\.sr-tabs \{[^\n]*grid-template-columns: repeat\(5/);
 assert.match(css, /@media[\s\S]*\.sr-tabs \{ grid-template-columns: repeat\(2/);
 assert.match(css, /100dvh/);
 assert.match(css, /@media \(max-width: 600px\)/);
@@ -492,7 +492,7 @@ assert.doesNotMatch(source, /id="sr-event-chance"/);
 assert.doesNotMatch(source, /decisions\.advanced_route === 'create' && focus !== 'new_event'/, 'a direct primary must not erase an otherwise compatible advanced event candidate');
 assert.match(source, /진행 중인 사건의 기존 요소 유지/);
 assert.equal((source.match(/id="sr-world-profile"/g) || []).length, 1, 'active world selector must exist only once');
-assert.ok(source.indexOf('id="sr-world-profile"') < source.indexOf('id="sr-tab-advanced"'), 'active world selector must stay in the first tab');
+assert.ok(source.indexOf('id="sr-tab-world"') < source.indexOf('id="sr-world-profile"') && source.indexOf('id="sr-world-profile"') < source.indexOf('id="sr-tab-conflict"'), 'active world selector belongs to the world tab');
 const advancedEvent = rollAdvancedEvent('exploration', { random: () => 0, worldId: 'campus', worldName: '현대 대학·캠퍼스' });
 const advancedPayload = buildInjection({
     settings: { worldDirection: 'natural', relationshipDirection: 'dynamic', progressionMode: 'natural', advancedEnabled: true, relationshipPace: 'medium', resolutionPace: 'medium', roleplayPace: 'medium' },

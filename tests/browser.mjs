@@ -663,7 +663,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const width of [320,390,768,1280]){
         await setViewportSize({width,height:850});
-        for(const tab of ['results','flow','conflict','characters','settings']){
+        for(const tab of ['results','flow','world','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,`${width}/${tab}: overflow`);
             for(const open of [false,true]){
@@ -681,7 +681,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const size of [{width:320,height:480},{width:390,height:667},{width:740,height:360}]){
         await setViewportSize(size);
-        for(const tab of ['results','flow','conflict','characters','settings']){
+        for(const tab of ['results','flow','world','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             await checkPanelBottom(`${size.width}x${size.height}/${tab}`);
         }
@@ -818,7 +818,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('[data-character-view-id="'+rosa.id+'"]').click();
     await page.locator('#sr-character-analysis-result').getByText('Rosa may help or oppose Hunter when her own interests change.',{exact:true}).waitFor();
     assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length,beforeCompilation,'static import never calls Jev');
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4,'no additional tabs');
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5,'world settings have their own tab');
     for(const width of [320,390,768,1280]) {
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'retrieval UI overflow at '+width);
@@ -1067,16 +1067,18 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(errorLog.stage,'save');
     assert.ok(!JSON.stringify(errorLog).includes('Hunter suspects the invitation is a trap.'),'character error report omits source content');
     await page.locator('#sr-character-editor-cancel').click();
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4);
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5);
     await page.locator('#sr-close').click();
     store.settings.global.ownerUnlocked=false;
     await page.reload();
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=true);
     assert.equal(await page.locator('#sr-owner-card').evaluate(e=>e.hidden),true);
     assert.equal(await page.locator('#sr-world-advanced-json').count(),0,'world import has no editor');
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced-copy').click();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/scene-reader-world/);
     const validWorldJson=JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]});
@@ -1101,13 +1103,16 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'advanced world UI overflow at '+width);
     }
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(root,'artifacts','world-editor-desktop.png')});
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=false);
     await page.reload();
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-profile').selectOption(advancedWorld.id);
     worldChoice='yes';
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'At the moonlit garden gate, Hunter waits.'});await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);});
@@ -1138,6 +1143,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.deepEqual(store.chat.lastJudgment.worldSelection.appliedIds,[]);
     worldChoice='no';
     gateScenario=null;
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-profile').selectOption('current');
     await page.locator('.sr-seasonal-options').evaluate(e=>e.open=true);
     await page.locator('#sr-season-us_holidays').check();
@@ -1152,7 +1158,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     const seasonalPayload=await page.evaluate(async()=>await mock.slotText('world'));
     assert.match(seasonalPayload,/college football/);
     assert.match(seasonalPayload,/US university/);
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4,'world tools stay within the existing tabs');
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5,'world and character tools have separate tabs');
     for(const width of [320,390,768,1280]) {
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'seasonal UI overflow at '+width);
@@ -1402,6 +1408,6 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     for(const id of ['sr-analysis-now','sr-evolution-results','sr-continuity-interval','sr-history-now','sr-change-dialog'])assert.equal(await page.locator('#'+id).count(),0,'removed collection UI');
     await checkRecordFiles(page,store,setViewportSize);
     await checkCharacterDeletion(page,store,requests,setViewportSize);
-    console.log('Browser passed: desktop/mobile/landscape × 5 panels, bottom reachability, mouse/touch drag resize, fitting child dialogs, size persistence, character/world save, native vector retrieval, integrated key settings, two Jev calls, seasonal context, NSFW pause/resume, OOC, delete, clipboard.');
+    console.log('Browser passed: desktop/mobile/landscape × 6 panels, bottom reachability, mouse/touch drag resize, fitting child dialogs, size persistence, character/world save, native vector retrieval, integrated key settings, two Jev calls, seasonal context, NSFW pause/resume, OOC, delete, clipboard.');
     }
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

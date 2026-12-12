@@ -1,3 +1,4 @@
+import {normalizeCharacterSelection} from '../character/selection-policy.js';
 import {normalizeSeasonalReferences} from '../world/seasonal.js';
 import {normalizeWorldSelection} from '../world/selection-policy.js';
 import {normalizeProgress} from '../scene/progress-tracking.js';
@@ -28,6 +29,7 @@ function record(create = false) {
         const migratedDevelopment = deps.normalizeDevelopmentPreferences(saved);
         value.preferences = deps.normalizeDevelopmentPreferences({...value.preferences, developmentStyle:migratedDevelopment.developmentStyle});
         value.preferences.advancedStyle = validValue(value.preferences.advancedStyle, deps.ADVANCED_STYLES, deps.CHAT_DEFAULTS.advancedStyle);
+        value.preferences.characterSelectionMode = normalizeCharacterSelection(value.preferences.characterSelectionMode);
         value.preferences.characterVolume = ['basic','generous','detailed'].includes(value.preferences.characterVolume) ? value.preferences.characterVolume : deps.CHAT_DEFAULTS.characterVolume;
         value.preferences.npcRecordLimit = [2,3,4].includes(Number(value.preferences.npcRecordLimit)) ? Number(value.preferences.npcRecordLimit) : deps.CHAT_DEFAULTS.npcRecordLimit;
         for (const key of ['relationshipPace', 'resolutionPace']) value.preferences[key] = validValue(value.preferences[key], deps.PACE_OPTIONS, deps.CHAT_DEFAULTS[key]);

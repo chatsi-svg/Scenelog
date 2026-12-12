@@ -1,3 +1,4 @@
+import {characterSelectionPolicy} from '../character/selection-policy.js';
 import {activityQuestions} from './activity-questions.js';
 import {progressComparison} from '../scene/progress-tracking.js';
 import {selectTurnContinuity} from '../continuity/turn-context.js';
@@ -148,7 +149,7 @@ if (frame.prefs.settingsContract >= 3) {
     };
     if (frame.opportunityOffers) addOpportunityQuestions(frame.questions,frame.opportunityOffers,frame.rec);
     (frame.structuredCharacterContext = frame.liveCharacters.length+frame.futureCast.length ? {
-        policy: deps.CHARACTER_LIVE_SYSTEM,
+        policy: deps.CHARACTER_LIVE_SYSTEM+'\n'+characterSelectionPolicy(frame.prefs.characterSelectionMode),
         npcRolePolicy: 'NPC villain, ally, or mixed is a broad role hint, not a personality or knowledge override. Use the stored records and actual RP to judge this person\'s specific motives and conduct. An ally may disagree; a villain may cooperate for a reason.',
         // Only compiled records and live context may cross the Jev boundary.
         // Keep local sheet, lorebook, bank provenance, and legacy excerpts out.

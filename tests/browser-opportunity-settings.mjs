@@ -51,7 +51,7 @@ export async function checkOpportunitySettings(page,store,requests,setViewportSi
         if(size.width===390||size.width===1280)await page.screenshot({path:path.join(root,'artifacts',`opportunity-${size.width}.png`)});
     }
     assert.equal(count(),before,'changing settings performs no inference, embedding or generation');
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4);
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5);
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-advanced-enabled').check();
     const elements=page.locator('#sr-tab-advanced .sr-chip-grid input');

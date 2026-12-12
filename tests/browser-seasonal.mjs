@@ -4,6 +4,7 @@ export async function checkSeasonal(page,store,requests,setViewportSize) {
     store.chat.preferences={...store.chat.preferences,selectedWorldId:'current',seasonalReferences:['holidays','us_university']};
     store.settings.global.characterReviewPrompt='retired';
     await page.reload();await page.locator('#scene-reader-quick-button').click();
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('.sr-seasonal-options').evaluate(e=>e.open=true);
     assert.equal(await page.locator('#sr-season-holidays').count(),0);
     assert.deepEqual(store.chat.preferences.seasonalReferences,['us_university'],'obsolete selection actually removed from storage');
@@ -14,6 +15,7 @@ export async function checkSeasonal(page,store,requests,setViewportSize) {
     for(let i=0;i<100&&!store.chat.preferences.seasonalReferences.includes('hogwarts');i++)await page.waitForTimeout(50);
     assert.ok(store.chat.preferences.seasonalReferences.includes('hogwarts'));
     await page.reload();await page.locator('#scene-reader-quick-button').click();
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('.sr-seasonal-options').evaluate(e=>e.open=true);
     assert.equal(await hogwarts.isChecked(),true,'explicit selection survives reload');
     await hogwarts.uncheck();

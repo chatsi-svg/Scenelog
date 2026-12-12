@@ -58,7 +58,7 @@ async function prepareGate(run,frame) {
         : {indices:[],status:'plain'});
     requirePreparedIndex(frame.worldRetrieval);
     run.assert();
-    (frame.worldRecordCandidates = addWorldQuestions(frame.gateRequest, frame.world, frame.transcript, frame.worldRetrieval.indices, frame.prefs.worldSelectionMode));
+    (frame.worldRecordCandidates = addWorldQuestions(frame.gateRequest, frame.world, frame.transcript, frame.worldRetrieval.indices));
     if (deps.characterStore.enabled) deps.addCharacterNeedsQuestions(frame.gateRequest, frame.gatePeople);
     (frame.sceneGate = undefined);
     (frame.sceneGateError = '');
@@ -75,7 +75,7 @@ async function prepareGate(run,frame) {
         if(deps.currentInputKey(frame.pendingUserText,frame.cycleSalt)!==frame.inputKey || deps.recentContext(frame.pendingUserText).contextKey!==frame.context.contextKey || deps.sourceRevisionKey(deps.record(),deps.selectedWorld())!==frame.sourceKey)throw new deps.StaleRunError();
         frame.worldRecordAnswers = gateData.answers || {};
         if(frame.npcReferenceCandidates)frame.npcReferences=resolveNpcReferences(frame.npcReferenceCandidates,gateData.answers);
-        frame.worldInvalidCount = frame.worldRecordCandidates.filter((_, index) => !['yes', 'no'].includes(frame.worldRecordAnswers[`world_record_${index}`]?.choice)).length;
+        frame.worldInvalidCount = frame.worldRecordCandidates.filter((_, index) => !['yes', 'texture', 'no'].includes(frame.worldRecordAnswers[`world_record_${index}`]?.choice)).length;
         frame.worldSelectionFailed = frame.worldRecordCandidates.length > 0 && frame.worldInvalidCount === frame.worldRecordCandidates.length;
         frame.sceneGate=resolveSceneGate(gateData.answers,frame.gateRequest,frame.previousSceneRoute);
         frame.sceneAnswerDiagnostics=gateData.answerDiagnostics;
@@ -101,8 +101,9 @@ async function prepareGate(run,frame) {
     frame.rec.sceneIntimacy={contextScope:'latest_turn',route:frame.sceneGate.route,level:frame.sceneGate.level??frame.rec.sceneIntimacy?.level??null,phase:frame.sceneGate.phase,evidence:frame.sceneGate.evidence,participantIds:frame.sceneGate.participantIds,inputKey: frame.inputKey,contextEndIndex:frame.sceneContextEndIndex,...(frame.sceneGate.confirmation?{confirmation:frame.sceneGate.confirmation}:{}),...(frame.sceneGateError?{error:frame.sceneGateError}:{})};
     deps.noteDiagnostic?.('scene_gate',{module:'src/scene/gate-stage.js',contextScope:'latest_turn',sceneInputChars:sceneTranscript.length,displayStage:sceneDisplayState(frame.rec.sceneIntimacy).stage,previousRoute:frame.previousSceneRoute,route:frame.sceneGate.route,transition:frame.sceneGate.transition||'',phase:frame.sceneGate.phase||'',confirmation:frame.sceneGate.confirmation||'',gateFailed:Boolean(frame.sceneGateError),evidenceIndex:frame.sceneGate.evidence===null?null:Number(frame.sceneGate.evidence)});
     (frame.seasonalContext = seasonalWorldNote(frame.prefs, deps.seasonalDate?.read().date, frame.world));
-    (frame.appliedWorldRecords = selectedWorldRecords(frame.world, frame.worldRecordCandidates, frame.worldRecordAnswers, frame.worldSelectionFailed));
-    (frame.selectedWorldPayload = [buildWorldPayload(frame.world, frame.worldRecordCandidates, frame.worldRecordAnswers, frame.worldSelectionFailed), frame.seasonalContext].filter(Boolean).join('\n\n'));
+    frame.worldSelectionOptions={seed:frame.inputKey,allowTexture:frame.sceneGate.route==='normal'};
+    (frame.appliedWorldRecords = selectedWorldRecords(frame.world, frame.worldRecordCandidates, frame.worldRecordAnswers, frame.worldSelectionFailed, frame.worldSelectionOptions));
+    (frame.selectedWorldPayload = [buildWorldPayload(frame.world, frame.worldRecordCandidates, frame.worldRecordAnswers, frame.worldSelectionFailed, frame.worldSelectionOptions), frame.seasonalContext].filter(Boolean).join('\n\n'));
     (frame.worldSelection = { status: !frame.world?.advanced ? 'plain' : frame.worldSelectionFailed ? 'fallback' : frame.worldInvalidCount ? 'partial' : 'selected', invalidCount:frame.worldInvalidCount, retrievalStatus: frame.worldRetrieval.status, retrievalError:frame.worldRetrieval.error || '', candidateIds: frame.worldRecordCandidates.map(record=>record.id), selectedIds: frame.worldRecordCandidates.filter((_,index)=>frame.worldRecordAnswers[`world_record_${index}`]?.choice==='yes').map(record=>record.id), appliedIds: frame.appliedWorldRecords.map(record=>record.id) });
     if (frame.world?.advanced && frame.worldSelectionFailed) notifySceneReaderToast(deps.window, 'warning', '세계관 판정 응답을 확인하지 못해 이번 턴은 고정 규칙만 적용합니다.', '씬판독기');
     (frame.worldGateFrame = { request: frame.gateRequest, answers: frame.worldRecordAnswers });

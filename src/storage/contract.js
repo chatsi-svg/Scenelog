@@ -47,6 +47,7 @@ export const CHAT_DEFAULTS = {
     negativePriority: false,
     settingsContract: 4,
     characterVolume: 'generous',
+    characterSelectionMode: 'balanced',
     npcRecordLimit: 3,
     newGenerationEnabled: true,
     spontaneousMode: 'off',

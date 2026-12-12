@@ -4,7 +4,7 @@ import {allWorlds,INITIAL_CUSTOM_WORLDS} from '../src/world/catalog.js';
 import {BUILTIN_WORLDS} from '../src/world/advanced-library.js';
 import {bundledWorldBank} from '../src/world/bundled.js';
 import {segmentBundledParagraph} from '../src/world/bundled-segments.js';
-import {parseAdvancedWorld,storedWorldToJson,addWorldQuestions,worldPayload,WORLD_COMPILER_PROMPT} from '../src/world/advanced.js';
+import {parseAdvancedWorld,storedWorldToJson,addWorldQuestions,worldPayload,WORLD_COMPILER_PROMPT,WORLD_RECORD_POLICY} from '../src/world/advanced.js';
 import {normalizeWorldSelection,worldSelectionPolicy} from '../src/world/selection-policy.js';
 import {importWorldFile} from '../src/world/import.js';
 import {createSourceRevision} from '../src/context/source-revision.js';
@@ -52,16 +52,16 @@ test('changed or unrecognized sources fall back intact and user-created advanced
     assert.equal(allWorlds([],[edited])[0].prompt,edited.prompt);
 });
 
-test('three relevance modes use one bounded set of questions and retain active-state safeguards',()=>{
+test('legacy world modes share the same bounded single-pass policy and active-state safeguards',()=>{
     const world=worlds.find(w=>w.id==='custom-omegaverse');
     const requests=[];
     for(const mode of ['strict','balanced','rich']){
         const request={state:{scope:''},questions:{}};
         const candidates=addWorldQuestions(request,world,'An Alpha is recovering after rut.',[0,1,2,3,4,5,6,7,8,9],mode);
-        assert.ok(candidates.length<=12);assert.equal(Object.keys(request.questions).length,candidates.length);
-        assert.ok(request.state.scope.includes(worldSelectionPolicy(mode).instruction));
-        assert.match(request.state.scope,/do not invent active states/);
-        assert.match(request.questions.world_record_0.criteria.yes,/established condition holds/);
+        assert.ok(candidates.length<=12);assert.equal(Object.keys(request.questions).length,candidates.length+1);
+        assert.ok(request.state.scope.includes(WORLD_RECORD_POLICY));
+        assert.match(request.state.scope,/Do not invent active states/);
+        assert.match(request.questions.world_record_0.criteria.yes,/condition fits/);
         requests.push(candidates.map(r=>r.id));
     }
     assert.deepEqual(requests[0],requests[1]);assert.deepEqual(requests[1],requests[2]);
@@ -71,7 +71,7 @@ test('three relevance modes use one bounded set of questions and retain active-s
 
 test('selection mode is part of the prepared judgment source identity',()=>{
     const revision=createSourceRevision({settings:{},characterStore:{characters:[],npcs:[]},stableFingerprint:JSON.stringify,getContext:()=>({chat:[]}),window:{}});
-    const keys=['strict','balanced','rich'].map(worldSelectionMode=>revision.sourceRevisionKey({preferences:{worldSelectionMode}},null));
+    const keys=['strict','balanced','rich'].map(characterSelectionMode=>revision.sourceRevisionKey({preferences:{characterSelectionMode}},null));
     assert.equal(new Set(keys).size,3);
 });
 

@@ -1,4 +1,3 @@
-import {worldSelectionPolicy} from './selection-policy.js';
 export const WORLD_BANK_VERSION = 1;
 export const WORLD_CALENDAR_TOPICS = Object.freeze(['holidays','us_holidays','uk_holidays','kr_holidays','college_football','pro_football','us_university','uk_university']);
 export const WORLD_CATEGORIES = ['mechanism', 'active_state', 'society', 'scope', 'knowledge', 'consequence'];
@@ -10,7 +9,7 @@ Create one complete JSON file using the schema below. Example values are format 
 
 ## Schema and limits
 - Required root fields: format, version, name, short_description, fixed_rules, franchise, calendar_topics, records. format is "scene-reader-world"; version is the number 1; franchise is a boolean.
-- name: 1–120 characters; short_description: 1–700; fixed_rules: 1–10,000. Keep universal foundations and authority rules in fixed_rules, not the entire setting.
+- name: 1–120 characters; short_description: 1–700; fixed_rules: 1–10,000. Keep a brief governing premise and indispensable universal foundations in fixed_rules, not the entire setting. Put independently conditional details in records and do not repeat the same rule in both places.
 - records: 0–80 objects, each with id, category, when, keywords, rule, source_quote. IDs are unique, 1–40 characters, start with an English letter, and contain only English letters, digits, underscores or hyphens.
 - category: mechanism/active_state/society/scope/knowledge/consequence.
 - when: a nonempty string up to 500 characters. keywords: up to 16 specific strings of 1–80 characters. rule: 1–2,400 characters. source_quote: 1–1,200 characters.
@@ -20,7 +19,7 @@ Create one complete JSON file using the schema below. Example values are format 
 {"format":"scene-reader-world","version":1,"name":"World name","short_description":"One or two English sentences for a live scene judge","fixed_rules":"Concise English rules that must apply in every relevant scene","franchise":false,"calendar_topics":[],"records":[{"id":"W001","category":"mechanism","when":"Condition, location, time, or state in which this applies","keywords":["specific retrieval terms"],"rule":"A complete English world rule, including its necessary cause, effect, exception, uncertainty, and scope.","source_quote":"A short exact excerpt supporting this rule"}]}
 
 ## Entry organization
-A category is a grouping label, not a single entry. Each category can contain several independently selectable records. Use mechanism for operation/access/limits; active_state for a conditional state or phase; society for customs/law/institutions; scope for era/location/continuity; knowledge for awareness, secrecy or disputed claims; consequence for lasting results. Do not fill category quotas.
+A category is a grouping label, not a single entry. Aim for 150–350 English characters in each rule body, not in the whole category. This is a guideline, not a minimum, hard cap or reason to pad, truncate or split mechanically. Keep necessary conditions, exceptions and distinctions together even when longer; separate independently usable conditions instead of compressing them away. Each category can contain several independently selectable records. Use mechanism for operation/access/limits; active_state for a conditional state or phase; society for customs/law/institutions; scope for era/location/continuity; knowledge for awareness, secrecy or disputed claims; consequence for lasting results. Do not fill category quotas.
 
 Split rules with independent targets, conditions or uses. Keep necessary causes, exceptions, qualifications and uncertainty together. Do not split mechanically by sentence or combine a whole social or biological system into one long entry. Keep concise source wording; remove filler and repetition without sanitizing sexual mechanisms, kinks or explicit terminology. Do not invent sexual details.
 
@@ -95,28 +94,41 @@ export function worldCandidates(world, transcript, limit = 12, semanticIndices =
     return selected;
 }
 
-export function addWorldQuestions(request, world, transcript, semanticIndices = [], selectionMode = 'balanced') {
+export const WORLD_RECORD_POLICY = 'Select directly needed world rules: what governs the current action, state, access, interpretation or consequence. Ordinary contextual evidence counts; do not require literal keywords. Do not invent active states, events or character knowledge. Avoid duplicate explanations. A rule is reference material, not a direction to display it or force an event. Optional texture must already fit the setting, add one distinct useful detail and neither impose a new condition nor interrupt the interaction.';
+
+export function addWorldQuestions(request, world, transcript, semanticIndices = []) {
     const candidates = worldCandidates(world, transcript, 12, semanticIndices);
     if (!candidates.length) return candidates;
-    const policy = worldSelectionPolicy(selectionMode);
     request.state.world_context = { name: String(world.name || ''), short_description: String(world.hint || '') };
     request.state.world_record_candidates = candidates.map(({ id, category, when, rule }) => ({ id, category, when, rule }));
-    request.state.scope += ' Judge each world_record independently. ' + policy.instruction + ' Every mode requires the stated condition: do not invent active states, events or character knowledge. Avoid selecting duplicate explanations. A selected rule is reference material, not a requirement to display it, direct events or initiate intimacy.';
+    request.state.scope += ' Judge each world_record independently. ' + WORLD_RECORD_POLICY;
+    request.questions.world_texture_room = {type:'choice',instructions:'Does this interaction leave room for a small optional setting detail? A focused private exchange, urgent action or unresolved immediate choice takes priority; one-to-one presence alone decides nothing. This is not permission to change events.',criteria:{yes:'There is room without distracting from the current exchange.',no:'Keep the current focus; add no optional setting texture.'}};
     for (const [index, record] of candidates.entries()) request.questions[`world_record_${index}`] = {
         type: 'choice',
-        instructions: `Does stored world rule ${record.id} apply to the CURRENT scene, given its condition and actual evidence? Do not infer a state or event solely because the rule exists.`,
-        criteria: { yes: policy.yes, no: 'The rule has no concrete use here or its condition is not established.' },
+        instructions: `How does stored world rule ${record.id} serve the current scene, within its condition? Its existence alone establishes no state or event.`,
+        criteria: {yes:'Directly needed to govern or interpret this interaction; its condition fits the supplied context.',texture:'A fitting optional background detail; not a necessary constraint, new event, compulsory action or new private knowledge.',no:'No useful present connection, or its condition does not fit.'},
     };
     return candidates;
 }
 
-export function selectedWorldRecords(world, candidates = [], answers = {}, failed = false) {
-    if (!world?.advanced) return [];
-    return failed ? [] : candidates.filter((_, index) => answers[`world_record_${index}`]?.choice === 'yes');
+// Stable variation per input: assembly/retries cannot draw extra or different rules.
+export function selectedWorldRecords(world, candidates = [], answers = {}, failed = false, {seed='',allowTexture=true} = {}) {
+    if (!world?.advanced || failed) return [];
+    const direct=candidates.filter((_,index)=>answers[`world_record_${index}`]?.choice==='yes');
+    if(!allowTexture || answers.world_texture_room?.choice!=='yes')return direct;
+    let hash=2166136261;
+    const rank=text=>{let value=hash;for(const char of text)value=Math.imul(value^char.codePointAt(0),16777619)>>>0;return value;};
+    hash=rank(String(world.id||'')+'|'+String(seed));
+    const seen=new Set([String(world.prompt||'').trim().toLowerCase(),...direct.map(record=>record.rule.trim().toLowerCase())]);
+    const optional=candidates.filter((record,index)=>{
+        if(answers[`world_record_${index}`]?.choice!=='texture')return false;
+        const text=record.rule.trim().toLowerCase();if(seen.has(text))return false;seen.add(text);return true;
+    }).sort((a,b)=>rank(a.id)-rank(b.id));
+    return [...direct,...optional.slice(0,1+(hash%2))];
 }
 
-export function worldPayload(world, candidates = [], answers = {}, failed = false) {
+export function worldPayload(world, candidates = [], answers = {}, failed = false, options = {}) {
     if (!world?.advanced) return String(world?.prompt || '');
-    const selected = selectedWorldRecords(world, candidates, answers, failed);
+    const selected = selectedWorldRecords(world, candidates, answers, failed, options);
     return [String(world.prompt || '').trim(), selected.length ? 'Apply the following world rules only within their stated conditions; their presence does not establish an event or grant character knowledge.' : '', ...selected.map(record => `Scope: ${record.when}\n${record.rule}`)].filter(Boolean).join('\n\n');
 }

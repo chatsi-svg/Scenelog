@@ -2,37 +2,53 @@ import assert from 'node:assert/strict';
 
 export async function checkWorldEntries(page,requests,store,setWorldChoice) {
     await page.locator('#scene-reader-quick-button').click();
-    await page.locator('[data-sr-tab="flow"]').click();
-    assert.equal(await page.locator('#sr-world-manager-list').count(),0);
-    assert.equal(await page.locator('#sr-world-advanced-json').count(),0);
-    assert.equal(await page.locator('#sr-world-new').count(),0);
-    await page.locator('#sr-world-selection-mode').waitFor({state:'visible'});
+    await page.locator('[data-sr-tab="world"]').click();
+    assert.equal(await page.locator('#sr-world-manager-list, #sr-world-advanced-json, #sr-world-new, #sr-world-selection-mode').count(),0);
+    assert.equal(await page.locator('#sr-tab-world #sr-world-profile').count(),1);
     await Promise.all([page.waitForResponse(r=>r.url().endsWith('/chat')||r.url().endsWith('/transaction')),page.locator('#sr-world-profile').selectOption('custom-omegaverse')]);
     setWorldChoice('yes');
-    for(const [mode,phrase] of [['strict','Omit optional setting texture'],['balanced','concretely shape the present interaction'],['rich','Do not fill a quota']]){
-        await Promise.all([page.waitForResponse(r=>r.url().endsWith('/chat')||r.url().endsWith('/transaction')),page.locator('#sr-world-selection-mode').selectOption(mode)]);
-        assert.equal(store.chat.preferences.worldSelectionMode,mode);
+    await page.locator('[data-sr-tab="characters"]').click();
+    assert.equal(await page.locator('#sr-tab-characters #sr-character-selection-mode').count(),1);
+    for(const [mode,phrase] of [['strict','prioritize records that directly shape'],['balanced','concretely shape feelings'],['rich','give this interaction individuality']]){
+        await Promise.all([page.waitForResponse(r=>r.url().endsWith('/chat')||r.url().endsWith('/transaction')),page.locator('#sr-character-selection-mode').selectOption(mode)]);
+        assert.equal(store.chat.preferences.characterSelectionMode,mode);
         const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
         await page.evaluate(async mode=>{
             await mock.emit('GENERATION_ENDED');
-            mock.chat.push({name:'User',is_user:true,mes:'The Alpha rests and recovers after an established rut. We discuss local customs. '+mode});
+            mock.chat.push({name:'User',is_user:true,mes:'The Alpha rests after an established rut and discusses local customs. '+mode});
             await mock.emit('MESSAGE_SENT',mock.chat.length-1);
-            await mock.prepare('normal',{},false);
-            await mock.outbound();
+            await mock.prepare('normal',{},false);await mock.outbound();
         },mode);
         const calls=requests.filter(r=>r.url.endsWith('/systemone')).slice(before);
-        const gates=calls.filter(r=>r.body.state?.world_record_candidates?.length);
-        assert.equal(gates.length,1,'one world gate per request');
-        assert.ok(gates[0].body.state.scope.includes(phrase),mode+' reaches the actual Jev request');
-        assert.match(gates[0].body.state.scope,/do not invent active states/);
-        assert.ok(gates[0].body.state.world_record_candidates.length<=12);
+        assert.equal(calls.length,2,'existing world gate plus character decision only');
+        const gate=calls.find(r=>r.body.state?.world_record_candidates?.length);
+        assert.ok(gate.body.questions.world_texture_room);
+        assert.match(gate.body.state.scope,/Select directly needed world rules/);
+        const decision=calls.find(r=>r.body.state?.character_profiles);
+        assert.ok(decision.body.state.character_profiles.policy.includes(phrase),'chosen scope reaches the existing request');
+        assert.ok(gate.body.state.world_record_candidates.length<=12);
         const outgoing=requests.filter(r=>r.url.endsWith('/api/backends/chat-completions/generate')).at(-1).body;
         assert.match(outgoing.messages.map(m=>m.content).join('\n'),/OMEGAVERSE|Omegaverse/);
     }
+    setWorldChoice('texture');
+    await page.evaluate(async()=>{
+        await mock.emit('GENERATION_ENDED');
+        mock.chat.push({name:'User',is_user:true,mes:'An unhurried public visit leaves room for an ordinary local custom.'});
+        await mock.emit('MESSAGE_SENT',mock.chat.length-1);await mock.prepare('normal',{},false);await mock.outbound();
+    });
+    const optional=store.chat.lastJudgment.worldSelection.appliedIds;
+    assert.ok(optional.length>=1&&optional.length<=2,'real Hub applies only one or two eligible texture records');
+    assert.deepEqual(store.chat.lastJudgment.worldSelection.appliedIds,optional);
+    const savedPayload=store.chat.lastJudgment.worldPayload;
+    await page.evaluate(()=>mock.outbound());
+    assert.equal(store.chat.lastJudgment.worldPayload,savedPayload,'reassembly cannot accumulate or redraw texture');
+    setWorldChoice('yes');
+    await page.locator('[data-sr-tab="world"]').click();
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=true);
     await page.locator('#sr-world-advanced-copy').click();
     const prompt=await page.evaluate(()=>navigator.clipboard.readText());
     assert.match(prompt,/A category is a grouping label/);
+    assert.match(prompt,/150–350 English characters/);
     assert.match(prompt,/"format":"scene-reader-world"/);
     assert.doesNotMatch(prompt,/WORLD SOURCE DATA/);
     const original=JSON.stringify(store.settings.worlds);
@@ -46,7 +62,7 @@ export async function checkWorldEntries(page,requests,store,setWorldChoice) {
     assert.equal(store.settings.worlds.find(w=>w.name===world.name).advanced.records.length,0);
     await page.reload();
     await page.locator('#scene-reader-quick-button').click();
-    await page.locator('[data-sr-tab="flow"]').click();
-    assert.equal(await page.locator('#sr-world-selection-mode').inputValue(),'rich','mode survives reload');
-    console.log('World entry browser passed: three saved modes reach actual Jev requests and outgoing prompts; bounded questions, file-only creator and reload.');
+    await page.locator('[data-sr-tab="characters"]').click();
+    assert.equal(await page.locator('#sr-character-selection-mode').inputValue(),'rich','mode survives reload');
+    console.log('Entry scope browser passed: separate world/character tabs, three character modes, one fixed world policy, existing two calls, outgoing content, file-only creator and reload.');
 }

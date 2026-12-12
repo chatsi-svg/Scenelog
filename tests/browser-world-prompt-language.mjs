@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 export async function checkWorldPromptLanguage(page,requests,setGate) {
     await page.locator('#scene-reader-quick-button').click();
-    await page.locator('[data-sr-tab="flow"]').click();
+    await page.locator('[data-sr-tab="world"]').click();
     const before=requests.filter(r=>r.url.endsWith('/systemone')).length;
     for(const [id,display,title,paused] of [
         ['campus-us','미국 대학·캠퍼스','US university and campus',false],

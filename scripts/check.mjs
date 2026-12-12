@@ -4,7 +4,7 @@ import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
 const vertexProfileChecks=spawnSync(process.execPath,['tests/backlog-vertex-profile.mjs'],{cwd:root,stdio:'inherit'});
 if(vertexProfileChecks.status!==0)process.exit(vertexProfileChecks.status||1);
-for(const test of ['tests/hub-injection-compression.mjs','tests/hub-world-embedding.mjs','tests/hub-entry-efficiency.mjs','tests/hub-world-entries.mjs','tests/hub-room-direct-delete.mjs','tests/hub-world-prompt-language.mjs','tests/hub-request-input.mjs','tests/plugin-install-shadowing.mjs','tests/hub-storage-conflict.mjs','tests/hub-storage-conflict-integration.mjs','tests/backlog-startup.mjs','tests/backlog-startup-network.mjs','tests/backlog-server.mjs','tests/route-diagnostics.mjs','tests/backlog-retention.mjs']){
+for(const test of ['tests/hub-entry-scope.mjs','tests/hub-injection-compression.mjs','tests/hub-world-embedding.mjs','tests/hub-entry-efficiency.mjs','tests/hub-world-entries.mjs','tests/hub-room-direct-delete.mjs','tests/hub-world-prompt-language.mjs','tests/hub-request-input.mjs','tests/plugin-install-shadowing.mjs','tests/hub-storage-conflict.mjs','tests/hub-storage-conflict-integration.mjs','tests/backlog-startup.mjs','tests/backlog-startup-network.mjs','tests/backlog-server.mjs','tests/route-diagnostics.mjs','tests/backlog-retention.mjs']){
     const result=spawnSync(process.execPath,[test],{cwd:root,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);
 }
