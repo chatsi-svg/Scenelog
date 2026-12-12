@@ -1,7 +1,7 @@
 import {DECISION_CONTRACT_VERSION} from '../decision/policy.js';
 import {sceneDisplayState} from './display-state.js';
 import {inheritedStates, CONTINUATION_POLICY, storylineInjection, storylineRetrievalCue} from '../context/storyline-reference.js';
-import {bankIdentity} from '../retrieval/bank-identity.js';
+import {worldEmbeddingBankId} from '../world/shared-library.js';
 import {requirePreparedIndex} from '../retrieval/record-hashes.js';
 import {notifySceneReaderToast} from "../ui/toasts.js";
 import {MEMORY_REFERENCE_ENABLED} from "../context/memory.js";
@@ -54,11 +54,11 @@ async function prepareGate(run,frame) {
     frame.retrievalTranscript=[frame.transcript,storylineRetrievalCue(frame.storylineReference)].filter(Boolean).join('\n');
     (frame.worldRecords = frame.world?.advanced?.records || []);
     (frame.worldRetrieval = frame.world?.advanced && frame.worldRecords.length
-        ? await deps.vectorRetrieval.search({kind:'world',bankId:bankIdentity('world',frame.world.id,frame.worldRecords,Boolean(frame.rec.sharedSource)),items:frame.worldRecords,transcript: frame.retrievalTranscript,sharedTranscript:frame.retrievalTranscript,limit:10,signal:run.controller.signal})
+        ? await deps.vectorRetrieval.search({kind:'world',bankId:await worldEmbeddingBankId(frame.world,deps.vectorRetrieval.config?.()||{},Boolean(frame.rec.sharedSource),{signal:run.controller.signal}),items:frame.worldRecords,transcript: frame.retrievalTranscript,sharedTranscript:frame.retrievalTranscript,limit:10,signal:run.controller.signal})
         : {indices:[],status:'plain'});
     requirePreparedIndex(frame.worldRetrieval);
     run.assert();
-    (frame.worldRecordCandidates = addWorldQuestions(frame.gateRequest, frame.world, frame.transcript, frame.worldRetrieval.indices));
+    (frame.worldRecordCandidates = addWorldQuestions(frame.gateRequest, frame.world, frame.transcript, frame.worldRetrieval.indices, frame.prefs.worldSelectionMode));
     if (deps.characterStore.enabled) deps.addCharacterNeedsQuestions(frame.gateRequest, frame.gatePeople);
     (frame.sceneGate = undefined);
     (frame.sceneGateError = '');

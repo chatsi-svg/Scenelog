@@ -1,4 +1,5 @@
-// Curated paragraph bundles preserve the supplied world prompts verbatim.
+import {segmentBundledParagraph} from './bundled-segments.js';
+// Curated bundles preserve source wording and keep fixed instructions intact.
 const SPECS = {
     'custom-harry-potter': {
         fixed: [0, 1, 9, 11, 12, 13],
@@ -54,9 +55,12 @@ export function bundledWorldBank(world) {
     if (spec && new Set([...fixed, ...entries.map(entry => entry[0])]).size !== paragraphs.length) return world;
     return { ...world, prompt: fixed.map(index => paragraphs[index]).join('\n\n'), advanced: {
         version: 1, calendar_topics: world.calendarTopics || [],
-        records: entries.map(([index, category, when, keywords]) => ({
-            id: `W${String(index + 1).padStart(3, '0')}`, category, when,
-            keywords: keywords.split(','), rule: paragraphs[index], source_quote: paragraphs[index].slice(0, 1200),
-        })),
+        records: entries.flatMap(([index, category, when, keywords]) => {
+            const id = `W${String(index + 1).padStart(3, '0')}`;
+            const parts = segmentBundledParagraph(world.id, index, paragraphs[index])
+                || [{category, when, keywords: keywords.split(','), rule: paragraphs[index]}];
+            return parts.map((part, at) => ({id: at ? `${id}_${String(at + 1).padStart(2, '0')}` : id,
+                ...part, source_quote: part.rule.slice(0, 1200)}));
+        }),
     } };
 }

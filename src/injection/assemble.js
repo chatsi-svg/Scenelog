@@ -13,19 +13,19 @@ import {conflictExecutionEnabled} from './conflict-routing.js';
 import {npcDeliveryTarget,scopeNpcExecution,npcTargetMatches} from './npc-routing.js';
 import {worldPromptName} from '../world/prompt-name.js';
 
-const TURN_END = `Let non-user characters act on their own intent before handing back the turn. Do not end with a generic question, menu, permission request, or invented deadline. A natural in-character question is welcome when the interaction genuinely needs {{user}}'s response.`;
+const TURN_END = `Let non-user characters act on their intent before returning the turn. No generic question, menu, permission request or invented deadline; an in-character question is welcome when {{user}}'s response is needed.`;
 
-export const COMMON_META = `(Meta: Apply these scene directions silently and output only the IC continuation.
+export const COMMON_META = `(Meta: Apply silently; output only the IC continuation.
 
-Respond to the user's input without recapping or reenacting it merely to show recognition. Keep one main development with related dialogue, reactions, inner life, atmosphere, and ongoing activity. Do not rush time or cut the interaction short.
+Respond without recapping or reenacting the input. Keep one main development with related dialogue, reactions, inner life, atmosphere and ongoing activity; do not rush time or cut the exchange short.
 
 ${TURN_END}`;
 
 export const ADDITION_META = `(Meta: ${COMMON_EXECUTION}\n\n${TURN_END}`;
 
-export const META_OPEN = '(Meta: Silent OOC directive for this IC response. Do not acknowledge, quote, explain, summarize, or discuss it; output only the resulting IC continuation.';
+export const META_OPEN = '(Meta: Apply this OOC directive silently. Output only the IC continuation; do not acknowledge, quote, explain, summarize or discuss the directive.';
 
-export const META_CLOSE = `The finished writing is roleplay and fiction. Weave scene directions into the story rather than reproducing their directive wording or checklist structure. Do not answer every input detail in order or organize the response as an introduction, explanation, and conclusion. Follow the preset's prose style and rhythm and each character's voice; do not re-explain what dialogue and action already convey. Preserve its genre, setting, world logic, pacing, NSFW, and character-specific kink instructions.`;
+export const META_CLOSE = `This is roleplay and fiction. Weave directions into the story, not a checklist, verbatim instructions, input-by-input coverage or introduction–explanation–conclusion. Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW and kink instructions. Do not re-explain what dialogue and action convey.`;
 
 export const WORLD_PROMPTS = {
     natural: `<WORLD_DIRECTION mode="natural">

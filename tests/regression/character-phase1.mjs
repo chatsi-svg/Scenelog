@@ -12,7 +12,7 @@ import { buildInjection } from '../../prompt-library.js';
 import { suggestNpcAliases } from '../../src/character/npc-sheet.js';
 import { wholeDiagnosticReport } from '../../src/debug/whole-report.js';
 
-assert.match(CHARACTER_LIVE_SYSTEM, /up to the number of available slots/);
+assert.match(CHARACTER_LIVE_SYSTEM, /Zero means no supported use/);
 assert.ok(ACCESS_CHOICES.inferred);
 
 const source = 'Name: Wade\nRole: Family patriarch.\nHe controls his son on family decisions.';

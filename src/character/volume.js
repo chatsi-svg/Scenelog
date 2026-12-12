@@ -10,3 +10,6 @@ export function npcRecordLimit(value) {
     const count = Number(value);
     return [2, 3, 4].includes(count) ? count : 3;
 }
+
+// Keep stored 2/3/4 choices compatible; canonical NPC entries use text budgets.
+export function npcRecordChars(value) { return {2:700,3:1200,4:2000}[npcRecordLimit(value)]; }

@@ -1,3 +1,5 @@
+import {checkEntryUpgrades} from './browser-entry-upgrades.mjs';
+import {checkWorldEntries} from './browser-world-entries.mjs';
 import {checkBacklogMaintenance} from './browser-backlog-maintenance.mjs';
 import {checkStorageConflict} from './browser-storage-conflict.mjs';
 import {checkRequestInput} from './browser-request-input.mjs';
@@ -182,7 +184,13 @@ try{
     await page.locator('#scene-reader-quick-button').waitFor();
     await page.waitForFunction(()=>Object.keys(mock.slashCommands).length===6);
     assert.equal(await page.evaluate(()=>typeof window.SceneLogServerExecution),'undefined');
-    if(process.env.SR_BROWSER_CASE==='world-language'){
+    if(process.env.SR_BROWSER_CASE==='entry-upgrades'){
+        await checkEntryUpgrades(page,store,requests,value=>{recordReview=value;},setViewportSize);
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+    } else if(process.env.SR_BROWSER_CASE==='world-entries'){
+        await checkWorldEntries(page,requests,store,value=>{worldChoice=value;});
+        assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
+    } else if(process.env.SR_BROWSER_CASE==='world-language'){
         await checkWorldPromptLanguage(page,requests,value=>{gateScenario=value;});
         assert.deepEqual(errors,[]);assert.deepEqual(retiredRequests,[]);
     } else if(process.env.SR_BROWSER_CASE==='request-input'){
@@ -902,8 +910,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(pausedLog.referenceCount,1);
     assert.match(await page.locator('#sr-hub-run-trace').textContent(),/NSFW 중단.*일반 시트 분석·매크로 생성 생략/);
     assert.match(pausedPrompt,/Active world:/,'the active world marker remains active');
-    assert.match(pausedPrompt,/The finished writing is roleplay and fiction/,'shared narrative interpretation remains in the paused route');
-    assert.match(pausedPrompt,/Preserve its genre, setting, world logic, pacing/,'fixed prompt coexistence remains');
+    assert.match(pausedPrompt,/This is roleplay and fiction/,'shared narrative interpretation remains in the paused route');
+    assert.match(pausedPrompt,/genre, setting, world logic, pacing/,'fixed prompt coexistence remains');
     gateScenario={level:'0',phase:'ended'};
     const beforeResume=requests.length;
     await page.evaluate(async()=>{mock.chat.push({is_user:true,mes:'They finish and turn to a different conversation.'});await mock.emit('MESSAGE_SENT',7);await mock.prepare('normal',{},false);});
@@ -937,15 +945,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('[data-sr-tab="flow"]').click();await page.locator('[data-sr-tab="flow"]').click();
     assert.equal(store.chat.preferences.advancedStyle,'active');
     assert.equal(await page.locator('#sr-advanced-style').inputValue(),'active');
-    await page.locator('[data-sr-tab="flow"]').click();await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);await page.locator('#sr-world-new').click();
-    await page.locator('#sr-world-edit-name').fill('Garden world');await page.locator('#sr-world-edit-prompt').fill('An ordinary garden with no supernatural powers.');await page.locator('#sr-world-save').click();
-    await page.locator('#sr-world-editor').waitFor({state:'hidden'});assert.ok(store.settings.worlds.some(w=>w.name==='Garden world'));
-    await page.locator('#sr-world-manager-list button').filter({hasText:'Garden world'}).click();
-    await page.locator('#sr-world-edit-prompt').fill('A quiet garden by the river.');await page.locator('#sr-world-save').click();
-    await page.locator('#sr-world-editor').waitFor({state:'hidden'});
-    assert.equal(store.settings.worlds.find(w=>w.name==='Garden world').prompt,'A quiet garden by the river.');
-    await page.locator('#sr-world-manager-list button').filter({hasText:'Garden world'}).click();await page.locator('#sr-world-delete').click();await page.locator('#sr-world-editor').waitFor({state:'hidden'});
-    assert.equal(store.settings.worlds.some(w=>w.name==='Garden world'),false);
+    assert.equal(await page.locator('#sr-world-new').count(),0,'world creation uses external JSON files');
+    assert.equal(await page.locator('#sr-world-manager-list').count(),0,'existing worlds are not listed for editing');
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.locator('#sr-progress-intensity').count(),0);
     await page.screenshot({path:path.join(root,'artifacts','mobile-settings.png')});
@@ -1073,39 +1074,28 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();
     await page.locator('[data-sr-tab="flow"]').click();
-    await page.locator('#sr-world-new').evaluate(e=>e.closest('details').open=true);
-    assert.equal(await page.locator('#sr-world-advanced').evaluate(e=>e.hidden),false,'advanced world importer is available without developer unlock');
-    assert.equal(await page.locator('#sr-owner-card').evaluate(e=>e.hidden),true,'other developer tools remain locked');
     await page.locator('#sr-world-advanced').evaluate(e=>e.open=true);
-    assert.equal(await page.locator('#sr-world-advanced-generate').count(),0,'advanced world uses external JSON import only');
-    assert.equal(await page.locator('#sr-world-advanced-source').count(),0,'advanced world has no redundant source box');
+    assert.equal(await page.locator('#sr-owner-card').evaluate(e=>e.hidden),true);
+    assert.equal(await page.locator('#sr-world-advanced-json').count(),0,'world import has no editor');
     await page.locator('#sr-world-advanced-copy').click();
-    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/scene-reader-world/,'copy supplies the world compiler contract');
-    await page.locator('#sr-world-advanced-file').setInputFiles({name:'garden.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]}))});
-    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('garden.json'));
-    assert.match(await page.locator('#sr-world-advanced-json').inputValue(),/Moonlight opens the garden gate/);
-    await page.locator('#sr-world-advanced-save').click();
-    await page.waitForFunction(()=>document.getElementById('sr-world-manager-list').textContent.includes('Moonlit Garden'));
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/scene-reader-world/);
+    const validWorldJson=JSON.stringify({format:'scene-reader-world',version:1,name:'Moonlit Garden',short_description:'A garden whose gate responds to moonlight.',fixed_rules:'The garden remains an ordinary place except for its moonlit gate.',franchise:false,calendar_topics:[],records:[{id:'W001',category:'mechanism',when:'When moonlight reaches the gate.',keywords:['moonlight','gate'],rule:'Moonlight opens the garden gate.',source_quote:'Moonlight opens the garden gate.'}]});
+    const uploadWorld=async text=>page.locator('#sr-world-advanced-file').setInputFiles({name:'garden.json',mimeType:'application/json',buffer:Buffer.from(text)});
+    await uploadWorld(validWorldJson);
+    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('저장 완료'));
     const advancedWorld=store.settings.worlds.find(world=>world.name==='Moonlit Garden');
-    assert.equal(advancedWorld.advanced.records.length,1,'advanced JSON survives settings persistence');
-    await page.locator('#sr-world-manager-list button').filter({hasText:'Moonlit Garden'}).click();
-    assert.match(await page.locator('#sr-world-advanced-json').inputValue(),/Moonlight opens the garden gate/,'saved advanced world can be reopened');
-    const validWorldJson=await page.locator('#sr-world-advanced-json').inputValue();
+    assert.equal(advancedWorld.advanced.records.length,1);
+    assert.equal(await page.locator('#sr-world-profile option').filter({hasText:'Moonlit Garden'}).count(),1);
     const beforeInvalid=JSON.stringify(store.settings.worlds);
-    await page.locator('#sr-world-advanced-json').fill('{invalid');
-    await page.locator('#sr-world-advanced-save').click();
-    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('검증 실패'));
-    assert.equal(JSON.stringify(store.settings.worlds),beforeInvalid,'malformed world import preserves prior data');
-    await page.locator('#sr-world-advanced-file').setInputFiles({name:'world.json',mimeType:'application/json',buffer:Buffer.from(validWorldJson)});
-    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('world.json'));
-    assert.equal(await page.locator('#sr-world-advanced-json').inputValue(),validWorldJson);
+    await uploadWorld('{invalid');
+    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('처리 실패')&&!document.getElementById('sr-world-advanced-file').disabled);
+    assert.equal(JSON.stringify(store.settings.worlds),beforeInvalid,'malformed upload preserves saved worlds');
     failWorldWrite=true;
-    await page.locator('#sr-world-advanced-save').click();
-    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('처리 실패'));
-    assert.equal(JSON.stringify(store.settings.worlds),beforeInvalid,'failed server write preserves saved world bank');
+    await uploadWorld(validWorldJson);
+    await page.waitForFunction(()=>document.getElementById('sr-world-advanced-status').textContent.includes('처리 실패')&&!document.getElementById('sr-world-advanced-file').disabled);
+    assert.equal(JSON.stringify(store.settings.worlds),beforeInvalid,'failed storage preserves prior worlds');
     const locallySaved=await page.evaluate(()=>JSON.parse(localStorage.getItem('scene-reader-custom-worlds-v1')));
     assert.deepEqual(locallySaved,store.settings.worlds,'failed server write restores browser copy');
-    assert.equal(await page.locator('#sr-world-advanced-json').inputValue(),validWorldJson,'failed save preserves editor input');
     await page.evaluate(()=>mock.errors=[]);
     for(const width of [320,390,768,1280]) {
         await setViewportSize({width,height:850});
@@ -1113,7 +1103,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     await page.locator('#sr-world-advanced').scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(root,'artifacts','world-editor-desktop.png')});
-    await page.locator('#sr-world-advanced-cancel').click();
+    await page.locator('#sr-world-advanced').evaluate(e=>e.open=false);
     await page.reload();
     if(!await page.locator('#sr-extension-open').isVisible())await page.locator('#scene-reader-extension-settings > .inline-drawer-toggle').click();
     await page.locator('#sr-extension-open').click();

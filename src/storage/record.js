@@ -1,4 +1,5 @@
 import {normalizeSeasonalReferences} from '../world/seasonal.js';
+import {normalizeWorldSelection} from '../world/selection-policy.js';
 import {normalizeProgress} from '../scene/progress-tracking.js';
 import {normalizeOpportunities} from '../scene/opportunities.js';
 import {restoreOpportunityPreferences,normalizeChance} from '../scene/opportunity-settings.js';
@@ -34,6 +35,7 @@ function record(create = false) {
         for (const key of ['injectionMode', 'worldInjectionMode']) value.preferences[key] = value.preferences[key]==='macro' ? 'preset' : ['depth', 'preset'].includes(value.preferences[key]) ? value.preferences[key] : deps.CHAT_DEFAULTS[key];
         for(const key of ['scenePresetSlot','worldPresetSlot'])value.preferences[key]=normalizePresetSlot(value.preferences[key]);
         value.preferences.selectedWorldId = typeof value.preferences.selectedWorldId === 'string' && value.preferences.selectedWorldId ? value.preferences.selectedWorldId : deps.CHAT_DEFAULTS.selectedWorldId;
+        value.preferences.worldSelectionMode = normalizeWorldSelection(value.preferences.worldSelectionMode);
         value.preferences.seasonalReferences = normalizeSeasonalReferences(value.preferences.seasonalReferences);
         value.preferences.advancedElements = [...new Set((Array.isArray(value.preferences.advancedElements) ? value.preferences.advancedElements : deps.ADVANCED_DEFAULT_ELEMENTS).filter((key) => deps.ADVANCED_ELEMENTS[key]))];
         for (const key of ['worldAgencyEnabled', 'charmMemory', 'lorebookMemory', 'advancedEnabled', 'negativePriority', 'fightSustain', 'villainEnabled', 'socialEnabled', 'worldHostility', 'privatePromptEnabled', 'npcToUser', 'userMisfortune', 'allowUserImpersonation', 'profileEmotionJudgment']) value.preferences[key] = Boolean(value.preferences[key]);

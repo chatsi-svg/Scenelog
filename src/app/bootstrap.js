@@ -506,6 +506,7 @@ const vectorRetrieval = createVectorRetrieval({ fetch: (...args) => fetch(...arg
     onProgress: progress => renderRetrievalProgress({document,updateActivity},progress),
 });
 const embeddingMaintenance = createEmbeddingMaintenance({
+    selectedWorldId:()=>preferences().selectedWorldId,
     shared:()=>Boolean(record()?.sharedSource),
     get characterStore() { return runtime.characterStore; },
     get chatReadyKey() { return runtime.chatReadyKey; },
@@ -876,7 +877,7 @@ visibility=createVisibilityLifecycle({
     notify:(message,level='info')=>notifySceneReaderToast(window,level,message,'씬판독기',{timeOut:1800}),
 });
 const visibilityAdapter=createVisibilityAdapter({window,document,eventSource,event_types,check:async()=>{await visibility.check();seasonalDate.refresh();}});
-let {setFormValues, renderWorldControls, showWorldEditor, showWorldList, characterEntries, showCharacterEditor, closeCharacterEditor, saveCharacterEntry, analyzeAndSaveCharacter, deleteCharacterEntry, downloadJson, saveGlobal, savePreference, saveInjectionMode, saveWorldInjectionMode, endActiveEvent, bindForm} = createUiController({
+let {setFormValues, renderWorldControls, characterEntries, showCharacterEditor, closeCharacterEditor, saveCharacterEntry, analyzeAndSaveCharacter, deleteCharacterEntry, downloadJson, saveGlobal, savePreference, saveInjectionMode, saveWorldInjectionMode, endActiveEvent, bindForm} = createUiController({
     get emotionStorage(){return emotionStorage;},
     placement,presetEntries,
     seasonalDate,

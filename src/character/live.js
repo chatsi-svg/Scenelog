@@ -4,7 +4,7 @@ import {splitOocText} from "../context/messages.js";
 import {currentProfileItems, profileIsCurrent, buildCore} from "./profile.js";
 import {selectRelevantChunks} from "./selection.js";
 import {CHARACTER_LIVE_SYSTEM, PROFILE_SELECT, CONTEXT_SELECT, DIRECTION_SELECT, ACCESS_INSTRUCTION, ACCESS_CHOICES} from "./prompts.js";
-import {characterVolume, npcRecordLimit} from "./volume.js";
+import {characterVolume, npcRecordLimit, npcRecordChars} from "./volume.js";
 import {supplementRecordCandidates} from './record-protection.js';
 import {prepareProtectionQuestions, characterRecordQuestion} from './record-questions.js';
 import {allocateRecordIds, protectionTrace} from './record-allocation.js';
@@ -90,7 +90,7 @@ export function buildLiveCharacterPlan(entries = [], { selected = [], transcript
         prefilterStats.retrievalStatus = retrieved.status;
         prefilterStats.retrievalCode = retrieved.code || '';
         if (retrieved.error) prefilterStats.retrievalError = retrieved.error;
-        return { index, id: entry.id, name: entry.name, kind: entry.kind, ...(entry.cardCast ? {cardCast:entry.cardCast} : {}), volume, profileSlotLimit:slots, storedRecordCount:entry.recordBank?.pagedRecords?.count || entry.recordBank?.records?.length || 0, prefilterStats, npcRole: entry.kind === 'npc' ? entry.npcRole || (entry.antagonist ? 'villain' : 'mixed') : '', antagonist: Boolean(entry.antagonist), trackArousal: entry.trackArousal === true, sourceVisibleToMain: entry.sourceVisibleToMain,
+        return { index, id: entry.id, name: entry.name, kind: entry.kind, ...(entry.cardCast ? {cardCast:entry.cardCast} : {}), volume, profileSlotLimit:slots, ...(recordMode?{profileBudgetChars:entry.kind==='npc'?npcRecordChars(npcSlots):bounds.chars}:{}), storedRecordCount:entry.recordBank?.pagedRecords?.count || entry.recordBank?.records?.length || 0, prefilterStats, npcRole: entry.kind === 'npc' ? entry.npcRole || (entry.antagonist ? 'villain' : 'mixed') : '', antagonist: Boolean(entry.antagonist), trackArousal: entry.trackArousal === true, sourceVisibleToMain: entry.sourceVisibleToMain,
             intimacyReference: recordBankIsCurrent(entry) ? String(entry.recordBank?.intimacy_reference?.text || '').trim() : '',
             core: recordMode ? { name:entry.name, aliases:entry.aliases || [], excerpts:[] } : buildCore(entry), coreEnglish: recordMode ? '' : entry.coreEnglish || '',
             recordStatus: recordMode ? (recordBankIsCurrent(entry) ? 'current' : entry.recordBank ? 'stale' : entry.profile || entry.legacyProfile ? 'legacy' : 'missing') : 'legacy',
@@ -246,7 +246,8 @@ export function buildCharacterInjection(plan = [], { conflictActive = false, vol
         trace.omittedRuleIds = trace.profileIds.filter(id => !includedRules.has(id));
         const person = plan.find(item => item.index === trace.index);
         trace.jevSelectedRuleIds = person.jevSelectedRuleIds || trace.profileIds;
-        trace.omittedBySlotRuleIds = trace.presence === 'active' ? trace.jevSelectedRuleIds.filter(id => !trace.profileIds.includes(id)) : [];
+        trace.omittedBySlotRuleIds = !Number.isFinite(person.profileBudgetChars) && trace.presence === 'active' ? trace.jevSelectedRuleIds.filter(id => !trace.profileIds.includes(id)) : [];
+        trace.omittedByBudgetRuleIds = Number.isFinite(person.profileBudgetChars) && trace.presence === 'active' ? trace.jevSelectedRuleIds.filter(id => !trace.profileIds.includes(id)) : [];
         trace.excludedByPresenceRuleIds = trace.presence === 'active' ? [] : trace.jevSelectedRuleIds;
         trace.protection = protectionTrace(person, trace);
         trace.omittedReason = trace.omittedRuleIds.length ? '인물 주입 길이 한도' : '';

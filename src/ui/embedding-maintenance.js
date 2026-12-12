@@ -33,6 +33,13 @@ export function bindEmbeddingMaintenance(deps) {
             if(deps.updateActivity)deps.updateActivity(message+' · 판독을 실행해 주세요.',{done:true});
             else notifySceneReaderToast(deps.window,'success',message+' · 판독을 실행해 주세요.','씬판독기');
         } catch(error) {
+            if(error?.code==='EMBEDDING_NO_TARGETS'){
+                const message='임베딩할 인물·세계관 기록이 없습니다.';
+                if(el('sr-embedding-progress'))el('sr-embedding-progress').textContent=message;
+                if(deps.updateActivity)deps.updateActivity(message,{done:true});
+                else notifySceneReaderToast(deps.window,'info',message,'씬판독기');
+                return;
+            }
             if(!['AbortError','StaleRunError'].includes(error?.name)){
                 deps.updateActivity?.('임베딩 작업 실패 · 저장된 원본은 유지했습니다. 전체 진단 로그를 확인해 주세요.',{error:true});
                 throw error;

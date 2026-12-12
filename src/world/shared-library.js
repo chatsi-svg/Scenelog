@@ -1,10 +1,45 @@
 import {digest,fail} from '../storage/shared-document.js';
 import {loadCustomWorlds,saveCustomWorlds,CUSTOM_WORLD_STORAGE} from './catalog.js';
+import {bankIdentity} from '../retrieval/bank-identity.js';
 const KEY='world:catalog';
 let active;
 // The public list contains descriptions; only the selected or edited world is loaded.
 export function createWorldLibrary({paged,post,noteDiagnostic}){
  let catalogRevision=null,epoch=0;
+ const embeddingBanks=new Map();
+ async function embeddingBank(world,config,shared,{signal}={}) {
+  const fallback=bankIdentity('world',world.id,world.advanced?.records||[],shared);
+  if((await paged.capabilities())?.schemaVersion!==2)return fallback;
+  const owner=digest(world.id),cacheKey=digest([world.id,config]);
+  if(embeddingBanks.has(cacheKey))return embeddingBanks.get(cacheKey);
+  const key='world:embedding-index:'+digest(config),started=epoch;
+  const assert=()=>{signal?.throwIfAborted();if(started!==epoch)throw fail('STORAGE_STALE_CHAT','세계관 자료 연결이 바뀌었습니다.');};
+  let recovered=null;
+  const finish=bankId=>{
+   assert();embeddingBanks.set(cacheKey,bankId);
+   if(recovered)noteDiagnostic?.('storage_resolution',{module:'src/world/shared-library.js',phase:'world_embedding_index',storageScope:recovered.storageScope||'',status:'succeeded',code:'WORLD_EMBEDDING_INDEX_REUSED'});
+   return bankId;
+  };
+  // One small model-scoped registry preserves installed index IDs and prevents
+  // two initially identical worlds from sharing a mutable index after edits.
+  for(let attempt=0;attempt<2;attempt++){
+   const stored=await paged.read(key,{signal});assert();
+   const worlds=stored?.worlds||{};
+   const valid=value=>value&&typeof value==='object'&&!Array.isArray(value);
+   if(stored&&(!valid(stored)||stored.version!==1||!valid(stored.worlds)||Object.entries(worlds).some(([id,row])=>!/^([a-f0-9]{64})$/.test(id)||!valid(row)||typeof row.bankId!=='string'||!row.bankId)))throw fail('EMBEDDING_WORLD_INDEX_INVALID','세계관 임베딩 연결 정보를 확인하지 못했습니다. 기존 색인은 유지했습니다.');
+   if(worlds[owner]){
+    const id=worlds[owner].bankId;
+    if(id!==world.id&&!/^shared-world-[a-f0-9]{64}$/.test(id))throw fail('EMBEDDING_WORLD_INDEX_INVALID','세계관 임베딩 연결 정보가 올바르지 않습니다.');
+    return finish(id);
+   }
+   const used=new Set(Object.values(worlds).map(row=>row.bankId));
+   let bankId=used.has(fallback)?world.id:fallback;
+   if(used.has(bankId))bankId='shared-world-'+digest(['world-index',world.id,config]);
+   try{await paged.write(key,{version:1,worlds:{...worlds,[owner]:{bankId}}},{signal});return finish(bankId);}
+   catch(error){if(attempt||!['STORAGE_CONFLICT','STORAGE_REVISION_CONFLICT'].includes(error.code))throw error;recovered=error;}
+  }
+ }
+
  async function catalog({signal}={}){const value=await paged.read(KEY,{signal});return value?{...value,entries:value.items?Object.values(value.items):value.entries}:null;}
  function rows(value,loaded){const prior=new Map(loadCustomWorlds().map(world=>[world.id,world]));return value.entries.filter(row=>!row.tombstone).map(row=>{const cached=prior.get(row.id);if(loaded?.id===row.id)return {...loaded,worldRef:row.activeVersion};if(cached?.worldRef===row.activeVersion&&!cached.worldStub)return cached;return {id:row.id,name:row.name,hint:row.hint,franchise:row.franchise,prompt:'',worldRef:row.activeVersion,worldStub:true,advancedStub:row.advanced};});}
  async function hydrate(settings,selectedId,{signal}={}){
@@ -47,7 +82,8 @@ export function createWorldLibrary({paged,post,noteDiagnostic}){
   }
   signal?.throwIfAborted();if(imported)await save({...settings,worlds:combined},{signal});signal?.throwIfAborted();await paged.write(receipt,{imported,originalPreserved:true},{signal});return {imported};
  }
- const library={hydrate,ensure,save,importLegacyBrowser,clear(){epoch++;catalogRevision=null;}};active=library;return library;
+ const library={hydrate,ensure,save,importLegacyBrowser,embeddingBank,clear(){epoch++;catalogRevision=null;embeddingBanks.clear();}};active=library;return library;
 }
 export async function ensureSharedWorld(id,options){return active?.ensure(id,options);}
+export async function worldEmbeddingBankId(world,config,shared,options){return active?active.embeddingBank(world,config,shared,options):bankIdentity('world',world.id,world.advanced?.records||[],shared);}
 export async function importLegacyBrowserWorlds(options){return active?.importLegacyBrowser(options);}

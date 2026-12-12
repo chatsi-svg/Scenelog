@@ -20,7 +20,7 @@ for(const kind of ['character','persona','npc']){
 const bundle=castCompilerPrompt({kind:'character',name:'Pair',castNames:'Morgan,Riley',importMode:'multi',source:'Morgan is quiet. Riley is outgoing.',selectedLore:[]});
 assert.equal(bundle.split('## HUB RECORD SELECTION').length-1,1);
 const turn=characterTurnContext({transcript:'Morgan refuses the old demand.',pendingUserText:'I have already called the doctor. (OOC: HIDDEN)',categoryHints:['relationship','reaction']});
-assert.ok(turn.query.indexOf('already called')<turn.query.indexOf('old demand'));assert.ok(!turn.query.includes('HIDDEN'));
+assert.ok(turn.query.indexOf('already called')>turn.query.indexOf('old demand'));assert.ok(!turn.query.includes('HIDDEN'));
 const person={kind:'character',name:'Morgan',id:'m',source:'Morgan cares about family.',selectedLore:[]};person.recordBank=createRecordBank({entity_type:'character',entity_name:'Morgan',records:[{type:'value',target:'',when:['family discussion'],rule:'Morgan values family.',modality:'tendency',basis:'explicit',source_ids:['S001'],knowledge_domain:'none',knowledge_state:'none'}]},person,'test');
 let sent;
 await searchCharacterRecords({entries:[person],priorStates:new Map(),transcript:turn.query,identity:'test',retrieval:{search:async options=>{sent=options;return {status:'ready',indices:[0],sharedVector:true};}}});

@@ -1,7 +1,9 @@
+import {readFileSync} from 'node:fs';
+import {LANGUAGE_SCOPE} from '../src/injection/language-scope.js';
 import assert from 'node:assert/strict';
 import {characterBehaviorPrompt} from '../src/injection/character-behavior.js';
 import {createHash} from 'node:crypto';
-import {buildInjection,antagonistPrompt,genreNpcPrompt,RELATIONSHIP_PROMPTS,NPC_KNOWLEDGE_PROMPTS,NPC_DISCLOSURE_PROMPTS,AUXILIARY_EXECUTION_CORRECTIONS,META_CLOSE} from '../src/injection/assemble.js';
+import {buildInjection,antagonistPrompt,genreNpcPrompt,RELATIONSHIP_PROMPTS,NPC_KNOWLEDGE_PROMPTS,NPC_DISCLOSURE_PROMPTS,AUXILIARY_EXECUTION_CORRECTIONS,META_CLOSE,COMMON_META} from '../src/injection/assemble.js';
 import {LEGACY_PROMPTS as L} from '../src/decision/legacy-prompts.js';
 import {INITIATIVE,NPC_ACTIVITY,PHYSICAL_OPPOSITION,PROGRESS_BOOST} from '../src/injection/world-agency.js';
 import {CHARACTER_MACRO,CHARACTER_GUIDANCE,characterEnvelope,routeCharacterMacro} from '../src/injection/character-macro.js';
@@ -140,6 +142,7 @@ for(const kind of ['missing','legacy','empty','scene_missing','disabled']) {
 }
 // Recorded after byte-for-byte comparison with pre-split 638f83e assembly.
 {
+    const compressionBefore=JSON.parse(readFileSync(new URL('./fixtures/injection-compression-before.json',import.meta.url),'utf8'));
     const hashes={
         dynamic:['bdb0f915cf1cb9889a6aed7f5a1d8abd0f36e4f2610cf31cd5588932b4ae2880','daf717f463fede3912b432cffc88c8a5586ab9d89b10f3ef3a5ea8c3c816e597'],
         positive:['da1bbd5c10f2a2995f1e331281d950ee96ad0e8ea5e3e47d82bef358fa905dac','c119b15d557c2f2d00f118a6ddaf95dc15167fc9edeff573731554f154a0f031'],
@@ -150,6 +153,8 @@ for(const kind of ['missing','legacy','empty','scene_missing','disabled']) {
         // Normalize only the intentionally revised interpretation wrapper;
         // keep the historical digest protecting every other assembled part.
         const withoutBehavior=buildInjection(fixture).replace(characterBehaviorPrompt('glm')+'\n\n','')
+            .replace(COMMON_META,compressionBefore.constants.commonMeta)
+            .replace(LANGUAGE_SCOPE,compressionBefore.constants.language)
             .replace(META_CLOSE,"These directions govern scene developments, not writing style. Follow the main prompt's narrative voice, rhythm, imagery, and interiority, and each character's speech. Preserve its genre, setting, world logic, pacing, NSFW, and character-specific kink instructions.")
             .replace('Do not rush time or cut the interaction short.','Do not turn these directions into a checklist, rush time, or cut the interaction short.');
         assert.equal(createHash('sha256').update(withoutBehavior).digest('hex'),hashes[relationshipDirection][characters?1:0],'assembly outside the behavior and interpretation wrapper stays byte-identical');

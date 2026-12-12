@@ -54,6 +54,6 @@ test('assembly contract invalidates old cached judgments without changing settin
     const before=structuredClone({record,world});let snapshot;
     const {sourceRevisionKey}=createSourceRevision({settings:{},characterStore:{enabled:false,characters:[],npcs:[]},stableFingerprint:value=>{snapshot=value;return JSON.stringify(value);},getContext:()=>({chat:[]})});
     sourceRevisionKey(record,world);
-    assert.equal(snapshot.injectionAssemblyContract,24);
+    assert.equal(snapshot.injectionAssemblyContract,26);
     assert.deepEqual({record,world},before);
 });

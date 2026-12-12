@@ -1,6 +1,7 @@
+import {scopedRecordLine} from '../src/character/record-selection.js';
 import assert from 'node:assert/strict';
 import { createRecordBank, currentRecords } from '../src/character/records.js';
-import { buildLiveCharacterPlan, buildCharacterTurnQuestions, resolveLiveCharacterPlan, buildCharacterInjection } from '../src/character/live.js';
+import { buildLiveCharacterPlan, buildCharacterTurnQuestions, resolveLiveCharacterPlan, buildCharacterInjection, CHARACTER_LIVE_SYSTEM } from '../src/character/live.js';
 import { budgetProtectionQuestions, recordCandidateMetadata } from '../src/character/record-questions.js';
 import { supplementRecordCandidates } from '../src/character/record-protection.js';
 
@@ -51,7 +52,7 @@ for(const volume of ['basic','generous','detailed']) for(const indices of [[],Ar
         for(const id of after.traces[0].profileIds.filter(id=>baselineIds.has(id)))assert.ok(before.traces[0].profileIds.includes(id),'no unselected baseline record is introduced');
         for(const id of after.traces[0].injectedRuleIds.filter(id=>baselineIds.has(id)))assert.ok(before.traces[0].injectedRuleIds.includes(id),'no unselected baseline content is injected');
         for(const id of after.traces[0].injectedRuleIds.filter(id=>baselineIds.has(id)))assert.ok(after.text.includes(base[0].profileCandidates.find(record=>record.id===id).rule),'selected record content remains intact');
-        assert.ok(after.traces[0].profileIds.length<=plan[0].profileSlotLimit,'protected and baseline records share the same slot budget');
+        assert.ok(after.traces[0].profileIds.reduce((n,id)=>n+scopedRecordLine(plan[0].name,plan[0].profileCandidates.find(r=>r.id===id)).length+1,0)<=plan[0].profileBudgetChars,'protected and baseline records share the same text budget');
         if(presence!=='active')assert.equal(after.text,'');
         assert.ok(after.charCount<=after.charLimit); comparisons++;
     }
@@ -64,7 +65,7 @@ for(const volume of ['basic','generous','detailed']) for(const indices of [[],Ar
     assert.equal(currentRecords(e).length,28);
     assert.deepEqual(buildCharacterTurnQuestions(plan),q,'budgeting is idempotent');
     const extraQ=q[`character_0_record_${base[0].profileCandidates.length}`].instructions;
-    assert.match(extraQ,/present usefulness/);assert.match(extraQ,/later learning/);assert.match(extraQ,/target, condition, time and belief scope/);
+    assert.match(extraQ,/present usefulness/);assert.match(extraQ,/character_profiles.policy/);assert.match(CHARACTER_LIVE_SYSTEM,/later learning/);assert.match(CHARACTER_LIVE_SYSTEM,/target, condition.*time.*knowledge state/);
 }
 
 // Six actors share the whole request cap, without one actor monopolizing it.
@@ -92,8 +93,9 @@ assert.equal(kp[0].protectedCandidateIds.length,2);
 for(const slots of [2,3,4]) {
     const npc=buildLiveCharacterPlan([entry('n','npc')],{...options,npcSlots:slots});buildCharacterTurnQuestions(npc);
     const a=answer(npc,20), resolved=resolveLiveCharacterPlan(npc,a.decisions,a.details), injection=buildCharacterInjection(resolved);
-    assert.equal(resolved[0].profileIds.length,slots);
-    assert.ok(injection.traces[0].protection.omittedBySlots>=0,'knowledge and boundary records share the relevance-ranked NPC slot cap');
+    assert.ok(resolved[0].profileIds.length>0);
+    assert.ok(resolved[0].profileItems.reduce((n,r)=>n+scopedRecordLine(resolved[0].name,r).length+1,0)<=resolved[0].profileBudgetChars);
+    assert.ok(injection.traces[0].protection.omittedBySlots>=0,'knowledge and boundary records share the relevance-ranked NPC text budget');
     assert.ok(resolved[0].profileIds.every(id=>resolved[0].profileCandidates.some(r=>r.id===id)));
 }
 

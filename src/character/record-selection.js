@@ -2,11 +2,16 @@ import { currentRecords, recordBankIsCurrent } from "./records.js";
 
 const words = text => new Set(String(text || '').toLocaleLowerCase().match(/[\p{L}\p{N}_]{2,}/gu) || []);
 const generic = value => /^(?:none|self|all|any|general|others|everyone|always|unconditional|n\/a|)$/i.test(String(value || '').trim());
+// A soft retrieval preference, never an exclusion or a substitute for Jev.
+const appearanceOnly = record => ['fact','core'].includes(record.type) &&
+    /\b(?:hair|eyes?|skin|height|weight|handsome|beautiful|clothing|complexion)\b|외모|눈동자|머리카락|피부색/iu.test([record.when,record.rule].join(' ')) &&
+    !/\b(?:blind|deaf|pain|injur|disab|mobility|recognition|identify|conceal|sexual|arousal|pregnan|illness|scar|uniform)\w*\b|부상|장애|통증|임신|성적|인식|식별/iu.test(record.rule);
+const appearanceRequested = text => /\b(?:appearance|describe|recogniz|identify|hair|clothing|complexion|eye color|height|weight)\w*\b|외모|묘사|눈동자|머리카락|인상착의|식별/iu.test(text);
 export function selectRecordCandidates(entry, transcript, {limit=20,maxChars=16000,stats=null,semanticIndices=[],categoryHints=[]}={}) {
     if (!recordBankIsCurrent(entry)) return [];
     const query=words(transcript), own=words([entry.name,...(entry.aliases || [])].join(' '));
     const semanticRank=new Map(semanticIndices.map((index,rank)=>[index,rank]));
-    const hinted=new Set(categoryHints);
+    const hinted=new Set(categoryHints),allowAppearance=appearanceRequested(transcript);
     const rank=currentRecords(entry).map((record,localIndex)=>{
         const index=entry.recordBank?.recordIndices?.[localIndex] ?? localIndex;
         const terms=words([record.target,record.when,record.rule,record.knowledge_domain,record.type].join(' '));
@@ -18,7 +23,7 @@ export function selectRecordCandidates(entry, transcript, {limit=20,maxChars=160
         const conditionMatch=[...words(record.when)].some(term=>query.has(term) && !own.has(term));
         const lexical=overlap*3+(targetMatch?4:0)+(conditionMatch?3:0)+(broad?2:0)+(ownTarget?1:0);
         const semantic=semanticRank.has(index) ? 16-Math.min(12,semanticRank.get(index)) : 0;
-        return {record,index,score:lexical+semantic+(hinted.has(record.type)?3:0),lexical,semantic};
+        return {record,index,score:lexical+semantic+(hinted.has(record.type)?3:0)-(appearanceOnly(record)&&!allowAppearance?12:0),lexical,semantic};
     });
     const sorted=rank.sort((a,b)=>b.score-a.score || a.index-b.index);
     // Semantic hits lead, while a few lexical and broad anchors prevent one topic

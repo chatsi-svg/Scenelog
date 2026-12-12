@@ -51,9 +51,9 @@ export async function checkCompilerCopies(page,requests,store) {
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption(chosen);
     await page.locator('[data-sr-tab="flow"]').click();
-    assert.match(await page.locator('#sr-world-copy-note').textContent(),/세계관 원문.*포함/);
+    assert.equal(await page.locator('#sr-world-copy-note').count(),0);
     await page.locator('#sr-world-advanced-copy').click();
-    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/WORLD SOURCE DATA/);
+    assert.doesNotMatch(await page.evaluate(()=>navigator.clipboard.readText()),/WORLD SOURCE DATA/,'selected bundled world is not copied into the creator prompt');
     await page.locator('[data-sr-tab="flow"]').click();
     await page.locator('#sr-world-profile').selectOption('current');
     await page.locator('[data-sr-tab="characters"]').click();

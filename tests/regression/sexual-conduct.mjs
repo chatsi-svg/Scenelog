@@ -62,7 +62,7 @@ assert.ok(full.includes(META_CLOSE));
 assert.ok(full.indexOf('<SEXUAL_CONDUCT')<full.indexOf(META_CLOSE));
 const paused=buildPausedInjection({settings:{...settings,worldHostility:true,negativePriority:true},activeWorldName:'Test World'});
 assert.doesNotMatch(paused,/SEXUAL_CONDUCT/);
-assert.match(paused,/Preserve its genre, setting, world logic, pacing, NSFW, and character-specific kink instructions/);
+assert.match(paused,/Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW and kink instructions/);
 assert.match(paused,/Active world: Test World\./);
 assert.match(paused,/<FIXED_SCENE_SETTINGS>/);
 assert.match(paused,/enabled original negative-bias directives with priority/);

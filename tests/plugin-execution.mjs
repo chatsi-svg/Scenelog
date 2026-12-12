@@ -38,11 +38,13 @@ test('collection, injection and review share the packaged memory rules', async (
     assert.equal(review.value.uncertain, 0);
 });
 import {buildChecks} from '../src/vendor/100log/core.js';
-import {buildPausedInjection} from '../src/injection/paused.js';
-import {buildInjection} from '../src/injection/assemble.js';
+// The optional server runtime is a separately packaged compatibility snapshot.
+// Browser-only prompt updates must not silently rewrite that shipped runtime.
+import {buildPausedInjection} from '../server-plugin/runtime/injection/paused.js';
+import {buildInjection} from '../server-plugin/runtime/injection/assemble.js';
 import {correctionPrompt} from '../src/vendor/100log/review-prompt.js';
 
-test('server scene assembly preserves the complete prompt and character delivery', async () => {
+test('server scene assembly preserves its packaged prompt and character delivery', async () => {
     const input = {settings: {}, decisions: {}, privatePrompt: 'owner instruction', characterBlock: 'Dana', activeWorldName: 'Library'};
     const delivery = {};
     const expected = buildInjection({...input, delivery});

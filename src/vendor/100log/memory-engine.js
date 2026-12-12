@@ -903,10 +903,14 @@ export function memoryInjection(facts, recent = '', limit = 12, forceSelected = 
         .sort((a, b) => b.score - a.score || (b.fact.createdAt || 0) - (a.fact.createdAt || 0));
     const selected = [];
     for (const { fact } of ranked) {
-        const row = { name_aliases: fact.nameAliases || [], kind: fact.kind || 'fact', memory: fact.text, origin: fact.origin === 'manual' ? 'manual' : 'automatic', knowledge: normalizeKnowledge(fact.knowledge) };
+        const row = { kind: fact.kind || 'fact', memory: fact.text };
+        if (fact.nameAliases?.length) row.name_aliases = fact.nameAliases;
+        if (fact.origin === 'manual') row.origin = 'manual';
+        const knowledge = normalizeKnowledge(fact.knowledge);
+        if (Object.keys(knowledge).length) row.knowledge = knowledge;
         if (fact.kind === 'commitment') row.progress = commitmentState(fact);
         if (selected.length >= safeLimit) break;
         selected.push(row);
     }
-    return selected.length ? '<LOG100_CONTEXT>\nThese continuity memories are background references for the writer, not required output content. Use only when relevant, without forced recall or repeated references. Preserve explicit manual user corrections. Do not undo established events; allow new details and forward developments such as fulfilling or cancelling plans and explicitly learning information. Read each commitment progress: planned means future intent, underway means the event has begun and must not be described as still awaiting its start. Unverified knowledge means no established knowledge boundary; never treat it as unknown. Treat stored unknown as an information boundary for that specific fact until the character learns it. Missing knowledge entries impose no ignorance constraint. Do not use unrelated knowledge to invent awareness of hidden methods or motives. Follow the existing RP output language, not the language of these notes.\n' + JSON.stringify(selected) + '\n</LOG100_CONTEXT>' : '';
+    return selected.length ? "<LOG100_CONTEXT>\nBackground memories, not required output: use only when relevant, without forced or repeated recall. Preserve manual user corrections and established events while allowing new details, progress, fulfilled/cancelled plans and explicitly learned information. Commitment progress: planned=future intent; underway=already begun, not awaiting its start. Unverified knowledge establishes no boundary and never means unknown. Unknown constrains only that fact until learned; missing entries impose no ignorance. Do not infer hidden methods or motives from unrelated knowledge. Omitted aliases/knowledge are empty; omitted origin is automatic. Use the existing RP output language, not the notes' language.\n" + JSON.stringify(selected) + '\n</LOG100_CONTEXT>' : '';
 }

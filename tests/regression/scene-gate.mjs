@@ -21,7 +21,7 @@ assert.equal(judge('invalid','2','paused').route,'paused');
 assert.equal(judge('ended','none','paused').confirmation,'unresolved');
 const prompt=buildPausedInjection({settings:{},referenceLines:['<CHARACTER_REFERENCE>Stored reference.</CHARACTER_REFERENCE>']});
 assert.match(prompt,/Stored reference/);
-assert.match(prompt,/NSFW, and character-specific kink instructions/);
+assert.match(prompt,/NSFW and kink instructions/);
 assert.ok(!prompt.includes('CHARACTER_EXECUTION'));
 console.log('Scene gate transitions and paused injection passed.');
 

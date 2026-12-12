@@ -88,16 +88,16 @@ if (frame.prefs.settingsContract >= 3) {
         .filter((item,index,all)=>item&&item.status!=='retired'&&all.findIndex(other=>other?.id===item.id)===index).slice(0,8)
         .map(item=>villainIds.has(item.id)?{...item,antagonist:true}:item);
     (frame.categoryHints = deps.characterCategoryHints(frame.worldRecordAnswers));
-    frame.characterTurn=characterTurnContext({transcript:frame.retrievalTranscript||frame.transcript,pendingUserText:frame.pendingUserText,selected:frame.context.selected,categoryHints:frame.categoryHints});
+    frame.characterTurn=characterTurnContext({transcript:frame.retrievalTranscript||frame.transcript,pendingUserText:frame.pendingUserText,selected:frame.context.selected,categoryHints:frame.categoryHints,sceneGate:frame.sceneGate,worldRecords:frame.appliedWorldRecords});
     frame.retrievalResults = await searchCharacterRecords({entries:deps.characterStore.enabled ? [...frame.activeCharacters,...future] : [],
         transcripts:new Map(frame.castSheets.map(entry=>[entry.id,`${frame.characterTurn.query}\n${castQuery}`])),
         shared:Boolean(frame.rec.sharedSource),recovery:frame.recoveryAttempt,priorStates:frame.priorStates,transcript:frame.characterTurn.query,identity:run.identity,retrieval:deps.vectorRetrieval,signal:run.controller.signal});
     run.assert();
     (frame.liveCharacters = deps.characterStore.enabled ? deps.buildLiveCharacterPlan(frame.activeCharacters, {
         selected: frame.context.selected.map((message) => ({ ...message, _sceneReaderIndex: frame.context.sourceIndex?.(message) ?? deps.getContext().chat?.indexOf(message) ?? -1 })),
-        transcript: frame.transcript, knowledge: frame.continuityContext.knowledge, memory: frame.memory, persona: deps.characterStore.persona, canonicalOnly: true, volume:frame.prefs.characterVolume, npcSlots:frame.prefs.npcRecordLimit, retrievalResults: frame.retrievalResults, categoryHints: frame.categoryHints,
+        transcript: frame.characterTurn.query, knowledge: frame.continuityContext.knowledge, memory: frame.memory, persona: deps.characterStore.persona, canonicalOnly: true, volume:frame.prefs.characterVolume, npcSlots:frame.prefs.npcRecordLimit, retrievalResults: frame.retrievalResults, categoryHints: frame.categoryHints,
     }) : []);
-    frame.futureCast=deps.buildLiveCharacterPlan(future,{transcript:`${castQuery}\n${frame.transcript}`,canonicalOnly:true,volume:frame.prefs.characterVolume,npcSlots:frame.prefs.npcRecordLimit,retrievalResults:frame.retrievalResults,protection:false})
+    frame.futureCast=deps.buildLiveCharacterPlan(future,{transcript:`${castQuery}\n${frame.characterTurn.query}`,canonicalOnly:true,volume:frame.prefs.characterVolume,npcSlots:frame.prefs.npcRecordLimit,retrievalResults:frame.retrievalResults,protection:false})
         .map((person,index)=>({...person,index:frame.liveCharacters.length+index,profileCandidates:person.profileCandidates.slice(0,(person.profileSlotLimit||3)+3),contextCandidates:[],priorState:null,plannedOnly:true}));
     for (const person of frame.liveCharacters) person.priorState = frame.priorStates.get(person.id) || null;
     for (const person of frame.liveCharacters) person.sexualConductManaged = sexualEligible(person);
@@ -156,6 +156,8 @@ if (frame.prefs.settingsContract >= 3) {
             ({ index, id, name, kind, npcRole, recordStatus, recordMode,plannedOnly:Boolean(plannedOnly),
                 profileCandidates: profileCandidates.map(item => ({id:item.id,type:item.type||item.kind,target:item.target})), contextCandidates })),
     } : null);
+
+    if(frame.structuredCharacterContext)for(const question of Object.values(frame.questions))if(question.policy===deps.CHARACTER_LIVE_SYSTEM)delete question.policy;
 
     deps.judgeInFlight = true;
     deps.judgeCompletionPromise = new Promise((resolve) => { deps.resolveJudgeCompletion = resolve; run.resolveDecision = resolve; });

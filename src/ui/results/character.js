@@ -60,6 +60,7 @@ function renderCharacterTurnResults() {
                 ['보강 미적용',`Jev 미선택 ${person.protection.notApproved}개${person.protection.invalidAnswers ? ` (응답 오류 ${person.protection.invalidAnswers}개)` : ''} · 참여 제외 ${person.protection.excludedByPresence}개 · 선택 칸 부족 ${person.protection.omittedBySlots}개 · 주입 길이 ${person.protection.omittedByInjectionChars}개`],
                 ...(person.protection.fallback ? [['보강 상태','보강 준비 실패 · 기존 판독 유지']] : [])] : []),
             ['사용한 시트 기준', profileNames.join(' / ') || '특별히 강조한 항목 없음'],
+            ...((person.omittedByBudgetRuleIds || []).length ? [['자료 분량·중복 정리로 제외', `${person.omittedByBudgetRuleIds.length}개 규칙 · 문장을 자르지 않고 독립 기록 단위로 선택`]] : []),
             ...((person.omittedBySlotRuleIds || []).length ? [['선택 개수 한도로 제외', `${person.omittedBySlotRuleIds.length}개 규칙 · 관련성 순위와 주입 한도에 따라 배분`]] : []),
             ...((person.excludedByPresenceRuleIds || []).length ? [['참여 판정으로 제외', `${person.excludedByPresenceRuleIds.length}개 규칙 · 이번 응답에 참여하지 않아 미적용`]] : []),
             ...((person.omittedRuleIds || []).length ? [['길이 제한으로 제외', `${person.omittedRuleIds.length}개 규칙 · 문장 중간을 자르지 않고 항목 전체 제외`]] : []),

@@ -30,6 +30,7 @@ function setFormValues() {
     setValue('sr-character-volume', prefs.characterVolume || 'generous');
     setValue('sr-npc-record-limit', prefs.npcRecordLimit || 3);
     setValue('sr-world-profile', prefs.selectedWorldId);
+    setValue('sr-world-selection-mode', prefs.worldSelectionMode || 'balanced');
     for (const key of Object.keys(SEASONAL_OPTIONS)) setChecked(`sr-season-${key}`, prefs.seasonalReferences?.includes(key));
     deps.seasonalDate?.refresh();
     setChecked('sr-advanced-enabled', prefs.advancedEnabled);

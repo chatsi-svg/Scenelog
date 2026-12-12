@@ -1,3 +1,4 @@
+import {scopedRecordLine} from '../../src/character/record-selection.js';
 import assert from 'node:assert/strict';
 import { selectExecutionCorrectionKeys, EXECUTION_CORRECTION_LIMIT } from '../../src/scene/correction-selection.js';
 import { selectExecutionCorrections, buildInjection } from '../../prompt-library.js';
@@ -42,9 +43,10 @@ for(const volume of ['basic','generous','detailed'])for(const npcSlots of [2,3,4
     const decisions={};
     for(const p of plan){decisions[`character_${p.index}_presence`]='active';p.profileCandidates.forEach((_,i)=>decisions[`character_${p.index}_record_${i}`]='yes');}
     const resolved=resolveLiveCharacterPlan(plan,decisions);
-    assert.deepEqual(resolved.map(p=>p.profileIds.length),[expected,expected,npcSlots]);
+    for(const p of resolved)assert.ok(p.profileItems.reduce((n,r)=>n+scopedRecordLine(p.name,r).length+1,0)<=p.profileBudgetChars);
     const injection=buildCharacterInjection(resolved,{volume});
-    assert.equal(injection.traces[2].omittedBySlotRuleIds.length,8);
+    assert.equal(injection.traces[2].omittedBySlotRuleIds.length,0);
+    assert.equal(injection.traces[2].omittedByBudgetRuleIds.length,plan[2].profileCandidates.length-resolved[2].profileItems.length);
     assert.equal(injection.traces[2].jevSelectedRuleIds.length,npcSlots+8);
     assert.ok(injection.text.length<=injection.charLimit);
 }
@@ -57,8 +59,7 @@ plan[0].profileCandidates.at(-2).type='knowledge';plan[0].profileCandidates.at(-
 const decisions={character_0_presence:'active'},details={};
 plan[0].profileCandidates.forEach((_,i)=>{decisions[`character_0_record_${i}`]='yes';details[`character_0_record_${i}`]={certainty:i<4?0.99:0.6};});
 const resolved=resolveLiveCharacterPlan(plan,decisions);
-assert.ok(!resolved[0].profileIds.includes(plan[0].profileCandidates.at(-1).id));
-assert.ok(!resolved[0].profileIds.includes(plan[0].profileCandidates.at(-2).id));
+assert.deepEqual(resolved[0].profileIds.slice(0,4),plan[0].profileCandidates.slice(0,4).map(r=>r.id),'record type does not promote a later candidate ahead of relevance order');
 for(const ordinal of [plan[0].profileCandidates.length-1,plan[0].profileCandidates.length-2])details[`character_0_record_${ordinal}`].certainty=1;
 const usefulLimits=resolveLiveCharacterPlan(plan,decisions,details);
 assert.ok(usefulLimits[0].profileIds.includes(plan[0].profileCandidates.at(-1).id));

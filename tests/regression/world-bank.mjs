@@ -32,7 +32,7 @@ for (const source of [...INITIAL_CUSTOM_WORLDS,...BUILTIN_WORLDS]) {
     const bank=worlds.find(w=>w.id===source.id);
     if(!bank.advanced)continue;
     const combined=[bank.prompt,...bank.advanced.records.map(r=>r.rule)].join('\n\n');
-    for(const paragraph of source.prompt.replace(/^<[A-Z_]+>\s*|\s*<\/[A-Z_]+>$/g,'').split(/\n\s*\n/).map(p=>p.trim()).filter(p=>p&&!p.startsWith('#')&&!p.startsWith('{{//'))) assert.ok(combined.includes(paragraph),`${source.id}: source paragraph lost`);
+    for(const paragraph of source.prompt.replace(/^<[A-Z_]+>\s*|\s*<\/[A-Z_]+>$/g,'').split(/\n\s*\n/).map(p=>p.trim()).filter(p=>p&&!p.startsWith('#')&&!p.startsWith('{{//'))) assert.ok(combined.replaceAll(/\s+/g,' ').includes(paragraph.replaceAll(/\s+/g,' ')),`${source.id}: source paragraph lost`);
 }
 for(const id of ['custom-harry-potter','custom-omegaverse','custom-werewolf']) assert.ok(worlds.find(w=>w.id===id).advanced?.records.length>0,id);
 const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-harry-potter'),prompt:'My edited canon.'};

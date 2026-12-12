@@ -1,7 +1,7 @@
 import {STATE_MOODS,stateForEntry} from './state-contract.js';
 
 const labels={a:'sexual arousal',c:'self-control',...Object.fromEntries(STATE_MOODS.map(field=>[field,field]))};
-const guidance='Observed feelings from the previous completed reply, not fixed current reactions. Let the new input change them naturally. Interpret them with each person\'s records and the active relationship, behavior and progression instructions. Intensity does not dictate outward expression, action, consent or relationship change; existing physical-conduct settings still apply.';
+const guidance="Feelings observed in the previous completed reply may change with new input. Interpret them with the person's records and active relationship, behavior and progression instructions. Intensity dictates neither outward expression, action, consent nor relationship change; existing physical-conduct settings still apply.";
 
 // Observations are delivered independently of record selection and its length budget.
 // No model permission, ranking, invented defaults or expression commands.

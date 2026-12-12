@@ -24,11 +24,12 @@ export async function checkRecordProtection(page, store, requests, setReview) {
         const decision=requests.filter(r=>r.url.endsWith('/systemone')).at(-1).body;
         const guardKeys=Object.keys(decision.questions).filter(key=>/character_\d+_record_/.test(key)&&/Does not know the sealed archive password|Never discloses a sealed archive seal/.test(decision.questions[key].instructions||''));
         const supplementalCount=store.chat.lastJudgment.characterTrace.reduce((sum,p)=>sum+p.protection.candidates,0);
-        assert.ok(supplementalCount>=2&&supplementalCount<=4,'supplement only guards omitted by the real lexical/vector baseline');
+        assert.ok(supplementalCount>=0&&supplementalCount<=4,'supplement only guards not already reached by resolved-scene retrieval');
+        assert.equal(guardKeys.length,4,'both knowledge and boundary guards are evaluated for each actor, via baseline or supplement');
         assert.equal(guardKeys.length,decision.state.character_profiles.people.reduce((sum,p)=>sum+p.profileCandidates.filter(r=>['knowledge','boundary'].includes(r.type)).length,0),'baseline and supplemental records use the same relevance question');
         for(const p of decision.state.character_profiles.people)for(const [i,item] of p.profileCandidates.entries())assert.ok(decision.questions[`character_${p.index}_record_${i}`]);
-        assert.ok(store.chat.lastJudgment.characterTrace.every(p=>p.protection.candidates>=1 && p.protection.injected===p.protection.candidates));
-        assert.match(await page.locator('#sr-character-turn-results').textContent(),/인물 근거 보강/);
+        assert.ok(store.chat.lastJudgment.characterTrace.every(p=>p.protection.injected===p.protection.candidates && p.recordSelections.filter(r=>['knowledge','boundary'].includes(r.type)).length===2));
+        if(supplementalCount)assert.match(await page.locator('#sr-character-turn-results').textContent(),/인물 근거 보강/);
         assert.match(await page.locator('#sr-character-turn-results').textContent(),/주입문 준비됨/,'assembled character records do not claim actual delivery');
         assert.doesNotMatch(await page.locator('#sr-character-turn-results').textContent(),/이번 응답에 주입/);
         const outbound=await page.evaluate(()=>mock.outbound());

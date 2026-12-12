@@ -1,3 +1,4 @@
+import {COMMON_EXECUTION} from '../src/injection/opportunity-prompts.js';
 import assert from 'node:assert/strict';
 import {makeOpportunities,rememberOpportunity} from '../src/scene/opportunities.js';
 import {resolveOpportunities,opportunityDetail} from '../src/scene/opportunity-policy.js';
@@ -202,7 +203,7 @@ for(const mode of ['off','event','person','both'])for(const enabled of [false,tr
     assert.equal(Boolean(f.run('record().npcProfile')),false);
     assert.equal(Boolean(f.run('record().eventProfile')),false);
     for(const item of judgment.additionBlocks)assert.ok(judgment.payload.includes(item.text));
-    if(judgment.additionBlocks.length)assert.equal((judgment.payload.match(/Silent scene directions for this IC response/g)||[]).length,1);
+    if(judgment.additionBlocks.length)assert.equal(judgment.payload.split(COMMON_EXECUTION).length-1,1);
     await f.run('runJudge({force:true})');
     assert.equal(f.run('record().pendingPlan.additions.find(x=>x.feature==="person")?.profile.id'),plan.additions.find(x=>x.feature==='person')?.profile.id);
     if(enabled) {
