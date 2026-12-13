@@ -29,6 +29,11 @@ export async function checkWorldEntries(page,requests,store,setWorldChoice) {
         assert.ok(gate.body.state.world_record_candidates.length<=12);
         const outgoing=requests.filter(r=>r.url.endsWith('/api/backends/chat-completions/generate')).at(-1).body;
         assert.match(outgoing.messages.map(m=>m.content).join('\n'),/OMEGAVERSE|Omegaverse/);
+        const worldResult=await page.locator('#sr-world-turn-results').textContent();
+        assert.match(worldResult,/현재 세계관/,'world result identifies the selected world');
+        assert.match(worldResult,/실제 전송문 포함 확인/,'world result distinguishes prepared content from the sent request');
+        assert.match(worldResult,/개 후보 → .*개 적용/,'world result displays candidate and applied counts');
+        assert.match(await page.locator('#sr-world-turn-results').textContent(),/Jev 직접 관련 · 확신도 .* → 주입/,'world result exposes each selected Jev choice and confidence');
     }
     setWorldChoice('texture');
     await page.evaluate(async()=>{

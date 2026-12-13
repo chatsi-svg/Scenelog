@@ -32,6 +32,8 @@ export async function checkRecordProtection(page, store, requests, setReview) {
         if(supplementalCount)assert.match(await page.locator('#sr-character-turn-results').textContent(),/인물 근거 보강/);
         assert.match(await page.locator('#sr-character-turn-results').textContent(),/주입문 준비됨/,'assembled character records do not claim actual delivery');
         assert.doesNotMatch(await page.locator('#sr-character-turn-results').textContent(),/이번 응답에 주입/);
+        assert.ok(await page.locator('#sr-character-turn-results .sr-decision-row').filter({hasText:'엔트리'}).count()>=2,'injected character lines are split into readable entries');
+        assert.doesNotMatch(await page.locator('#sr-character-emotion-results').textContent(),/Uses established habit/,'top character result contains emotion values only');
         const outbound=await page.evaluate(()=>mock.outbound());
         const text=outbound.messages.map(m=>m.content).join('\n');
         assert.match(text,/Does not know the sealed archive password/);assert.match(text,/Never discloses a sealed archive seal/);

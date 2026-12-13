@@ -81,7 +81,7 @@ assert.match(source, /장면·관계 판독/);
 assert.match(source, /사건·NPC 진행/);
 assert.match(source, /갈등·실행 점검/);
 assert.match(source, /저장 상태·주입 준비본/);
-assert.equal((source.match(/<details class="sr-details"/g) || []).length, 5, 'automatic progression result UI must group results into five accordions');
+assert.equal((source.match(/<details class="sr-details"/g) || []).length, 7, 'result UI groups world and character delivery ahead of five existing accordions');
 assert.match(source, /id="sr-ooc-policy"/);
 assert.doesNotMatch(source, /id="sr-continuity-enabled"/);
 for (const id of ['sr-reasoner-profile', 'sr-reasoner-refresh', 'sr-reasoner-test', 'sr-continuity-results']) assert.match(source, new RegExp(`id="${id}"`));

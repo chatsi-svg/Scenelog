@@ -186,6 +186,7 @@
 #scene-reader-dialog .sr-character-analysis-head strong { overflow-wrap: anywhere; }
 #scene-reader-dialog .sr-character-analysis-head .menu_button { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; }
 #scene-reader-dialog #sr-character-turn-results { display: grid; gap: 9px; }
+#scene-reader-dialog #sr-character-emotion-results { display: grid; gap: 9px; }
 #scene-reader-dialog .sr-character-turn-card { display: grid; gap: 4px; padding: 9px; border: 1px solid var(--SmartThemeBorderColor); border-radius: 8px; background: color-mix(in srgb, var(--SmartThemeBodyColor) 3%, transparent); }
 #scene-reader-dialog .sr-character-turn-card h4 { display: flex; align-items: baseline; gap: 7px; margin: 0 0 3px; color: var(--SmartThemeBodyColor); }
 #scene-reader-dialog .sr-character-turn-card h4 small { color: var(--SmartThemeEmColor); font-size: .76em; font-weight: 500; }

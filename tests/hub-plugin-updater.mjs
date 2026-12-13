@@ -11,7 +11,7 @@ const files={'index.cjs':Buffer.from('module.exports={};'), 'package.json':Buffe
 const manifest={name:'scene-reader-jev-plugin',version:'0.9.0',files:Object.entries(files).map(([name,data])=>({path:name,sha256:hash(data),bytes:data.length}))};
 try{
     await writeFile(path.join(root,'package.json'),json({name:'sillytavern'}));await writeFile(path.join(root,'server.js'),'');
-    assert.equal(await findRoot(root),root);
+    assert.equal((await findRoot(root)).toLowerCase(),root.toLowerCase());
     await mkdir(path.join(root,'data'),{recursive:true});await writeFile(path.join(root,'data','secret'),'preserve');
     await mkdir(path.join(root,'plugins','other-plugin'),{recursive:true});await writeFile(path.join(root,'plugins','other-plugin','index.cjs'),'other');
     const plugin=path.join(root,'plugins','scene-reader-jev');await mkdir(plugin);

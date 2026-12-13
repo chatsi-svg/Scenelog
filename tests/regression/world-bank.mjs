@@ -20,9 +20,9 @@ const candidates=addWorldQuestions(request,world,'Moonlight falls on the gate.')
 assert.equal(candidates.length,1);assert.equal(request.state.world_record_candidates[0].source_quote,undefined);
 assert.deepEqual(request.state.world_context,{name:world.name,short_description:world.hint});
 assert.ok(!JSON.stringify(request.state).includes('Physical limits apply.'),'the gate receives the short description, not the full world source');
-assert.equal(worldPayload(world,candidates,{world_record_0:{choice:'no'}}),'Physical limits apply.');
+assert.equal(worldPayload(world,candidates,{world_record_0:{choice:'no'}}),'World context: A garden with a moonlit gate.\n\nPhysical limits apply.');
 assert.match(worldPayload(world,candidates,{world_record_0:{choice:'yes'}}),/Scope: Moonlight reaches the gate\.\nThe gate opens\./);
-assert.equal(worldPayload(world,[],{},true),'Physical limits apply.','failed selection applies fixed world rules only');
+assert.equal(worldPayload(world,[],{},true),'World context: A garden with a moonlit gate.\n\nPhysical limits apply.','failed selection applies context and fixed world rules without unverified entries');
 const many={advanced:{version:1,records:Array.from({length:30},(_,i)=>({...raw.records[0],id:`W${i}`,keywords:[i===29?'needle':'other']}))}};
 assert.equal(worldCandidates(many,'needle').length,12);assert.equal(worldCandidates(many,'needle')[0].id,'W29');
 assert.equal(worldCandidates(many,'unrelated scene',12,[29])[0].id,'W29','embedding hit reaches world applicability check even without matching words');

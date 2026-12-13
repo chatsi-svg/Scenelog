@@ -558,8 +558,22 @@ const embeddingMaintenance = createEmbeddingMaintenance({
 
 
 const {prepareProfiles, prepareStandardProfiles, prepareConflictProfiles} = createDraws(selectedWorld);
-let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults, renderJudgment, renderProfiles, renderStoredState, renderCharacterStore, renderCharacterAnalysisBrowser, renderBackups, renderReasonerProfiles, renderContinuity, renderAll} = createResults({
+let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults, renderJudgment, renderWorldTurnResults, renderProfiles, renderStoredState, renderCharacterStore, renderCharacterAnalysisBrowser, renderBackups, renderReasonerProfiles, renderContinuity, renderAll} = createResults({
     emotionStorage:{view:(...args)=>emotionStorage.view(...args)},getAnalysisState:()=>analysis?.state,document, getContext, stateChatKey, record, ownerPrompt, escapeHtml,window,
+    getWorldReceipt:judgment=>{
+        const injection=runtime.activeGenerationCycle?.injection;
+        if(!injection||injection.chatKey!==stateChatKey()||injection.worldPayload!==judgment.worldPayload||injection.judgmentPayload!==judgment.payload)return null;
+        const snapshot=hub.snapshot();
+        return snapshot.events.findLast(event=>event.code==='PROMPT_OBSERVED'&&event.phase==='request'&&event.cycleId===snapshot.state.cycleId&&event.worldChars===judgment.worldPayload.length)||null;
+    },
+    getWorldRecords:judgment=>{
+        const world=selectedWorld(record());
+        return world?.id===judgment.worldId?world.advanced?.records||[]:[];
+    },
+    getWorldName:judgment=>{
+        const world=selectedWorld(record());
+        return world?.id===judgment.worldId?world.name||world.id:judgment.worldId||'';
+    },
     isRoomReady:()=>runtime.chatReadyKey===null||runtime.chatReadyKey===stateChatKey(),
     onBeforeRender: () => { sharedStorageUi.refresh();if (!record()?.lastJudgment && runtime.activeInjectionPayload) runEventTask(reconcileInjection,'남은 주입문을 정리하지 못했습니다.'); },
     stableFingerprint,
@@ -568,6 +582,7 @@ let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults,
     readState: () => ({settings: runtime.settings, backlogEnabled:backlogTurnEnabled(), backlogPreview, characterStore: runtime.characterStore, backupList: runtime.backupList, reasonerProfiles: runtime.reasonerProfiles, reasonerProfileError: runtime.reasonerProfileError, characterAnalysisSelection: runtime.characterAnalysisSelection, activeInjectionPayload: runtime.activeInjectionPayload}),
     selectCharacter: value => {runtime.characterAnalysisSelection = value;},
 });
+hub.subscribe(()=>{const last=hub.snapshot().events.at(-1);if(last?.code==='PROMPT_OBSERVED'&&last.phase==='request')renderWorldTurnResults();});
 
 
 

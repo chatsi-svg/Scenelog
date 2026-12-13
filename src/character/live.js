@@ -255,6 +255,7 @@ export function buildCharacterInjection(plan = [], { conflictActive = false, vol
         trace.reviewStatus=trace.unreviewedRecordCount?(trace.unreviewedRecordCount===trace.candidateCount?'failed':'partial'):trace.candidateCount?'completed':trace.prefilterStats.retrievalStatus==='failed'?'failed':'not_requested';
         trace.zeroReason = trace.profileIds.length ? '' : trace.presence !== 'active' ? `참여 판정: ${trace.presence}` : trace.unreviewedRecordCount?'인물 기록 판정 누락·형식 오류':trace.candidateCount ? '검토 완료 · 관련 기록 없음' : trace.prefilterStats.retrievalStatus==='failed'?'기록 본문 읽기 실패':trace.recordStatus !== 'current' ? `저장 기록 상태: ${trace.recordStatus}` : '관련 후보 없음';
         trace.blockChars = includedItems.filter(item=>item.personIndex===trace.index).map(item=>item.text).join('\n').length;
+        trace.injectedLines = includedItems.filter(item=>item.personIndex===trace.index).map(item=>({id:item.ruleId||'',text:item.text}));
         trace.identityFallback = includedItems.some(item=>item.personIndex===trace.index && item.identityFallback);
         trace.omittedMandatoryCount = mandatory.filter(item=>item.personIndex===trace.index && !includedItems.includes(item)).length;
     }

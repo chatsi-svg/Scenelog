@@ -14,10 +14,10 @@ import {memoryStatusText} from "../context/memory.js";
 
 
 
-export function createResults({emotionStorage,readState:readRawState, document, getContext, stateChatKey, record:readRecord, isRoomReady = () => true, ownerPrompt, escapeHtml, selectCharacter, stableFingerprint, getAnalysisState = () => null, isStateCapturePending = () => true, isStateCaptureSaving = () => false, onBeforeRender = () => {},window}) {
+export function createResults({emotionStorage,readState:readRawState, document, getContext, stateChatKey, record:readRecord, isRoomReady = () => true, ownerPrompt, escapeHtml, selectCharacter, stableFingerprint, getAnalysisState = () => null, getWorldReceipt = () => null, getWorldRecords = () => [], isStateCapturePending = () => true, isStateCaptureSaving = () => false, onBeforeRender = () => {},window}) {
 const record=()=>isRoomReady()?readRecord():null;
 const readState=()=>{const state=readRawState();return isRoomReady()?state:{...state,characterStore:{enabled:false,characters:[],npcs:[],persona:null,recordGroups:[]},activeInjectionPayload:''};};
-const services={emotionStorage,getAnalysisState,readState,document,getContext,stateChatKey,record,ownerPrompt,escapeHtml,selectCharacter,stableFingerprint,isStateCapturePending,isStateCaptureSaving,onBeforeRender,window};
+const services={emotionStorage,getAnalysisState,getWorldReceipt,getWorldRecords,readState,document,getContext,stateChatKey,record,ownerPrompt,escapeHtml,selectCharacter,stableFingerprint,isStateCapturePending,isStateCaptureSaving,onBeforeRender,window};
 Object.defineProperty(services,'decisionTitle',{configurable:true,get:()=>decisionTitle});
 Object.defineProperty(services,'resultLabel',{configurable:true,get:()=>resultLabel});
 Object.defineProperty(services,'characterTurnLabel',{configurable:true,get:()=>characterTurnLabel});
@@ -38,7 +38,7 @@ Object.defineProperty(services,'CHARACTER_TURN_LABELS',{configurable:true,get:()
 Object.defineProperty(services,'SEXUAL_TURN_LABELS',{configurable:true,get:()=>SEXUAL_TURN_LABELS,set:value=>{SEXUAL_TURN_LABELS=value}});
 Object.defineProperty(services,'continuityLabels',{configurable:true,get:()=>continuityLabels,set:value=>{continuityLabels=value}});
 Object.defineProperty(services,'continuityLabel',{configurable:true,get:()=>continuityLabel,set:value=>{continuityLabel=value}});
-const {decisionTitle,resultLabel,renderJudgment,renderProfiles} = createJudgmentView(selectCapabilities(services,["RESULT_GROUPS","document","escapeHtml","getContext","ownerPrompt","readState","record"]));
+const {decisionTitle,resultLabel,renderJudgment,renderProfiles,renderWorldTurnResults} = createJudgmentView(selectCapabilities(services,["RESULT_GROUPS","document","escapeHtml","getContext","getWorldReceipt","getWorldRecords","getWorldName","ownerPrompt","readState","record"]));
 const {characterTurnLabel,renderCharacterTurnResults,renderCharacterStore,renderCharacterAnalysisBrowser} = createCharacterView(selectCapabilities(services,["emotionStorage","CHARACTER_TURN_LABELS","SEXUAL_TURN_LABELS","characterCardOpen","characterCardViews","document","escapeHtml","getContext","isStateCapturePending","isStateCaptureSaving","readState","record","selectCharacter","stableFingerprint"]));
 const {renderStoredState,renderBackups} = createStorageView(selectCapabilities(services,["document","escapeHtml","getContext","readState","record"]));
 const {renderReasonerProfiles,renderContinuity} = createContinuityView(selectCapabilities(services,["getAnalysisState","window","continuityLabel","document","escapeHtml","readState","record","resultLabel","stateChatKey","getContext","stableFingerprint"]));
@@ -103,6 +103,7 @@ function renderAll() {
     if (memoryNode) memoryNode.textContent = MEMORY_REFERENCE_ENABLED ? memoryStatusText(record()?.preferences, record()?.lastJudgment?.memoryStatus) : '준비 중 · 현재 RP 판독에서는 사용하지 않습니다.';
     const {settings, characterStore, backupList, reasonerProfiles, reasonerProfileError, characterAnalysisSelection, activeInjectionPayload} = readState();
     renderJudgment();
+    renderWorldTurnResults();
     renderProfiles();
     renderStoredState();
     renderCharacterStore();
@@ -114,5 +115,5 @@ function renderAll() {
 }
 
 
-return {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults, renderJudgment, renderProfiles, renderStoredState, renderCharacterStore, renderCharacterAnalysisBrowser, renderBackups, renderReasonerProfiles, renderContinuity, renderAll};
+return {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults, renderJudgment, renderWorldTurnResults, renderProfiles, renderStoredState, renderCharacterStore, renderCharacterAnalysisBrowser, renderBackups, renderReasonerProfiles, renderContinuity, renderAll};
 }

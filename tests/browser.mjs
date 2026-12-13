@@ -663,7 +663,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const width of [320,390,768,1280]){
         await setViewportSize({width,height:850});
-        for(const tab of ['results','flow','world','conflict','characters','settings']){
+        for(const tab of ['results','flow','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,`${width}/${tab}: overflow`);
             for(const open of [false,true]){
@@ -681,7 +681,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     }
     for(const size of [{width:320,height:480},{width:390,height:667},{width:740,height:360}]){
         await setViewportSize(size);
-        for(const tab of ['results','flow','world','conflict','characters','settings']){
+        for(const tab of ['results','flow','conflict','characters','settings']){
             await page.locator(tab==='settings'?'#sr-settings-button':`[data-sr-tab="${tab}"]`).click();
             await checkPanelBottom(`${size.width}x${size.height}/${tab}`);
         }
@@ -818,7 +818,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('[data-character-view-id="'+rosa.id+'"]').click();
     await page.locator('#sr-character-analysis-result').getByText('Rosa may help or oppose Hunter when her own interests change.',{exact:true}).waitFor();
     assert.equal(requests.filter(r=>r.url.endsWith('/systemone')).length,beforeCompilation,'static import never calls Jev');
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5,'world settings have their own tab');
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4,'world settings share existing tabs');
     for(const width of [320,390,768,1280]) {
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'retrieval UI overflow at '+width);
@@ -852,13 +852,11 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter opens the door.\n[[SR_STATE]]\nc0 | a:38% | c=60 | anger25\n[[/SR_STATE]]\n<Scene_Info>Time: 14:08</Scene_Info>'});await mock.emit('MESSAGE_RECEIVED',1);mock.chat.push({is_user:true,mes:'(oOc: Explain.)',extra:{ooc_chat:true,ooc_instruction:'fixed wrapper'}});await mock.emit('MESSAGE_SENT',2);await mock.prepare('normal',{},false);});
     assert.equal(await page.evaluate(()=>mock.chat[1].mes),'Hunter opens the door.\n<Scene_Info>Time: 14:08</Scene_Info>','state notation is normalized and metadata removed while preset info remains intact');
     assert.equal(store.chat.characterStateEvents?.[0]?.states?.[0]?.values?.a,38,'state stored outside the chat message');
-    assert.equal(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open),false,'person results start collapsed');
+    assert.equal(await page.locator('#sr-character-turn-results .sr-character-turn-card').first().evaluate(card=>card.open),false,'person injection entries start collapsed');
     await page.locator('[data-sr-tab="characters"]').click();
     await page.locator('[data-sr-tab="results"]').click();
-    if (!(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open))) await page.locator('.sr-character-turn-card > summary').first().click();
-    await page.locator('.sr-character-card-tabs [data-character-card-view="emotion"]').first().click();
-    assert.match(await page.locator('.sr-character-card-body:visible').first().textContent(),/충동\s*38%/,'current output emotion is visible without another Jev judgment');
-    await page.locator('.sr-character-turn-card').first().screenshot({path:path.join(root,'artifacts','character-emotion-mobile.png')});
+    assert.match(await page.locator('#sr-character-emotion-results').textContent(),/충동\s*38%/,'current output emotion is visible without another Jev judgment');
+    await page.locator('#sr-character-emotion-results').screenshot({path:path.join(root,'artifacts','character-emotion-mobile.png')});
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.evaluate(()=>mock.prompts['scene-reader-router']), '');
     await page.locator('#sr-settings-button').click();await page.locator('#sr-settings-tab-scene').click();await page.locator('#sr-injection-mode').evaluate(element=>element.closest('details').open=true);await page.evaluate(()=>mock.emit('GENERATION_ENDED'));await page.locator('#sr-injection-mode').selectOption('entry');await page.locator('[data-sr-kind="scene"][data-sr-gap="0"]').click();await page.waitForFunction(()=>document.getElementById('sr-injection-mode').value==='entry'&&!document.getElementById('sr-injection-mode').disabled);
@@ -1067,7 +1065,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(errorLog.stage,'save');
     assert.ok(!JSON.stringify(errorLog).includes('Hunter suspects the invitation is a trap.'),'character error report omits source content');
     await page.locator('#sr-character-editor-cancel').click();
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5);
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4);
     await page.locator('#sr-close').click();
     store.settings.global.ownerUnlocked=false;
     await page.reload();
@@ -1154,7 +1152,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     const seasonalPayload=await page.evaluate(async()=>await mock.slotText('world'));
     assert.match(seasonalPayload,/college football/);
     assert.match(seasonalPayload,/US university/);
-    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),5,'world and character tools have separate tabs');
+    assert.equal(await page.locator('.sr-tabs [data-sr-tab]').count(),4,'world settings share the flow and advanced progression tabs');
     for(const width of [320,390,768,1280]) {
         await setViewportSize({width,height:850});
         assert.equal(await page.locator('#scene-reader-dialog').evaluate(e=>e.scrollWidth>e.clientWidth+2),false,'seasonal UI overflow at '+width);
@@ -1215,9 +1213,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.locator('[data-sr-tab="characters"]').click();
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter pauses.\n[[SR_STATE]]C0|a38[[/SR_STATE]]\n<Scene_Info>Time: 14:09</Scene_Info>'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     await page.locator('[data-sr-tab="results"]').click();
-    if (!(await page.locator('.sr-character-turn-card').first().evaluate(card=>card.open))) await page.locator('.sr-character-turn-card > summary').first().click();
-    await page.locator('.sr-character-card-tabs [data-character-card-view="emotion"]').first().click();
-    assert.match(await page.locator('.sr-character-card-body:visible').first().textContent(),/충동\s*38%/,'one missing field cannot erase a valid main-output value');
+    assert.match(await page.locator('#sr-character-emotion-results').textContent(),/충동\s*38%/,'one missing field cannot erase a valid main-output value');
     assert.ok(store.chat.characterStateCapture.diagnostics.reasons.includes('missing_fields_ignored'));
     assert.ok(store.chat.characterStateCapture.diagnostics.reasons.includes('missing_moods'));
     assert.equal(await page.evaluate(()=>mock.chat.at(-1).mes),'Hunter pauses.\n<Scene_Info>Time: 14:09</Scene_Info>','failed metadata does not erase the preset info block');
@@ -1231,7 +1227,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     await page.evaluate(async()=>{mock.chat.push({is_user:false,mes:'Hunter closes the door, angry about the delay.'});await mock.emit('MESSAGE_RECEIVED',mock.chat.length-1);});
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),1);
     assert.ok(await page.evaluate(()=>mock.toasts.some(item=>item.message==='감정 수집 중…')),'automatic collection shows its start toast');
-    assert.match(await page.locator('#sr-character-turn-results').textContent(),/감정 응답 대기/,'output hook identifies the request stage before the profile model replies');
+    assert.match(await page.locator('#sr-character-emotion-results').textContent(),/감정 응답 대기/,'output hook identifies the request stage before the profile model replies');
     const profileRequest=await page.evaluate(()=>{const {messages,maxTokens,options}=mock.profileStateRequests[0];return {messages,maxTokens,options}});
     assert.equal(profileRequest.messages.length,2);
     assert.equal(JSON.parse(profileRequest.messages[1].content).output,'Hunter closes the door, angry about the delay.');
@@ -1239,7 +1235,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(profileRequest.maxTokens,1200);
     const profileOutputIndex=await page.evaluate(()=>mock.chat.length-1);
     await page.evaluate(()=>mock.profileStateRequests[0].resolve({content:JSON.stringify({states:[{code:'C0',a:20,c:80,anger:45,joy:0,fear:0,sadness:0,shame:0,interest:0}]})}));
-    await page.waitForFunction(()=>document.querySelector('#sr-character-turn-results')?.textContent.includes('45%'));
+    await page.waitForFunction(()=>document.querySelector('#sr-character-emotion-results')?.textContent.includes('45%'));
     assert.equal(store.chat.characterStateCapture.status,'incomplete','unreturned registered actors remain visible as incomplete');
     assert.ok(await page.evaluate(()=>mock.toasts.some(item=>item.level==='warning' && item.message.includes('일부가 반환되지'))),'partial actor response does not announce full completion');
     assert.ok(store.chat.characterStateEvents.some(event=>event.outputIndex===profileOutputIndex&&event.states[0].values.anger===45));
@@ -1257,7 +1253,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     assert.equal(await page.evaluate(()=>mock.profileStateRequests.length),2,'double clicks never duplicate collection');
     await page.evaluate(()=>{const people=JSON.parse(mock.profileStateRequests[1].messages[1].content).people;mock.profileStateRequests[1].resolve({content:JSON.stringify({states:people.map(person=>({code:person.code,anger:0,joy:0,fear:0,sadness:0,shame:0,interest:0,...(person.trackArousal?{a:0,c:90}:{})}))})});});
     await page.waitForFunction(()=>!document.querySelector('#sr-emotion-now').disabled);
-    assert.match(await page.locator('#sr-character-turn-results').textContent(),/45%/,'the original saved emotion is unchanged');
+    assert.match(await page.locator('#sr-character-emotion-results').textContent(),/45%/,'the original saved emotion is unchanged');
     assert.equal(requests.filter(request=>request.url.endsWith('/systemone')).length,jevBeforeEmotion,'manual emotion collection makes no Jev call');
     assert.equal(store.chat.characterStateEvents.filter(event=>event.outputIndex===profileOutputIndex).length,1,'manual recheck replaces rather than appends');
     await page.locator('#sr-emotion-now').click();
@@ -1266,9 +1262,8 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     const neutralNpc=manualRequest.people.find(person=>!person.trackArousal);
     assert.ok(neutralNpc,'browser scenario includes a moods-only NPC');
     await page.locator('[data-sr-tab="results"]').click();
-    const neutralCard=page.locator('.sr-character-turn-card').filter({has:page.locator('summary', {hasText:neutralNpc.name})}).first();
+    const neutralCard=page.locator('#sr-character-emotion-results .sr-character-turn-card').filter({has:page.locator('summary', {hasText:neutralNpc.name})}).first();
     if(!(await neutralCard.evaluate(card=>card.open)))await neutralCard.locator(':scope > summary').click();
-    await neutralCard.locator('[data-character-card-view=emotion]').click();
     assert.equal(await neutralCard.locator('.sr-emotion-row').count(),6,'neutral NPC displays all six evaluated zero mood bars');
     assert.ok((await neutralCard.locator('.sr-emotion-row strong').allTextContents()).every(text=>text==='0%'));
     await neutralCard.locator(':scope > summary').click();
@@ -1383,7 +1378,7 @@ await mkdir(path.join(root,'artifacts'),{recursive:true});await page.screenshot(
     });
     assert.equal(requestAudit.assembled.scene,'confirmed');assert.equal(requestAudit.assembled.phase,'assembly');
     assert.equal(requestAudit.included.scene,'confirmed');assert.equal(requestAudit.included.phase,'request');
-    assert.equal(requestAudit.missing.scene,'unconfirmed');assert.match(requestAudit.lastToast,/전송문 포함 미확인/);
+    assert.equal(requestAudit.missing.scene,'confirmed','send boundary restores the owned injection after a later modifier removes it');assert.match(requestAudit.lastToast,/주입문 포함 확인/);
     assert.deepEqual(errors,[]);
     assert.deepEqual(retiredRequests,[],'browser generation must never delegate to the server executor');
     await checkPresetSlots(page,store,requests);

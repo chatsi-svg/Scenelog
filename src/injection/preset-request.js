@@ -60,9 +60,22 @@ export function createPresetRequest(deps) {
         if(value.sceneSuppressed&&!value.independentDelivery){cycle().stateRoster=[];cycle().stateCaptureEnabled=false;}
         const character=value.independentDelivery?routeIndependentCharacter(body,value,{marker:characterMacro.marker,render:names}):routeCharacterMacro(body,value,{marker:characterMacro.marker,enabled:characterMacro.enabled&&!value.sceneSuppressed,render:names});
         report.changed ||= character.changed;
+        // A removed or unresolvable preset anchor must not silently discard a
+        // prepared section. An explicitly disabled entry remains disabled.
+        for(const item of report.results.filter(item=>item.status==='missing')){
+            const block=all.find(block=>block.kind===item.kind);
+            if(!block?.content)continue;
+            const at=body.messages.findLastIndex(message=>message.role==='user');
+            body.messages.splice(at<0?body.messages.length:at,0,{role:'system',content:block.content});
+            item.status='fallback';report.changed=true;
+            if(item.kind==='character'){
+                value.characterRoute='fallback';value.characterPayload=value.independentCharacter;
+                character.status='fallback';character.characterChars=value.independentCharacter.length;
+            }
+        }
         if(phase==='send'||character.status!=='disabled'||character.changed)deps.report('injection.character','CHARACTER_MACRO_ROUTE',{module:'src/injection/character-macro.js',phase,resultStatus:character.status,count:character.occurrences,characterChars:character.characterChars,sceneSuppressed:value.sceneSuppressed,scenePaused:!value.characterDelivery&&cycle()?.stateCollectionPaused===true});
         value.slotResults=report.results;
-        if(value.scenePreset && value.capturePayload&&!value.captureStandalone)cycle().stateCaptureEnabled=report.results.some(item=>item.kind==='scene' && ['present','inserted'].includes(item.status));
+        if(value.scenePreset && value.capturePayload&&!value.captureStandalone)cycle().stateCaptureEnabled=report.results.some(item=>item.kind==='scene' && ['present','inserted','fallback'].includes(item.status));
         for(const item of report.results)deps.report('injection.slot','PRESET_SLOT_RESULT',{phase,kind:item.kind,identifier:item.identifier,side:item.side,resultStatus:item.status,reason:item.reason || '',status:item.status==='missing'?'warning':'info',module:item.side==='inside'?'src/injection/hub-macro.js':'src/injection/preset-position.js'});
         return report;
     }

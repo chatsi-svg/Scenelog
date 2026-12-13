@@ -41,6 +41,7 @@ test('rut phases and recovery are independently selectable while uncertainty rem
     assert.match(disputed.rule,/No reliable scientific test/);
     assert.match(disputed.rule,/Those who claim/);
     const payload=worldPayload(world,parts,Object.fromEntries(parts.map((r,i)=>['world_record_'+i,{choice:r.rule.startsWith('The aftermath')?'yes':'no'}])));
+    assert.match(payload,/World context:/,'the short world context reaches the RP injection');
     assert.match(payload,/dehydrated/);assert.doesNotMatch(payload,/At full peak/);
 });
 

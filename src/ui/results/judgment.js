@@ -7,6 +7,29 @@ import {opportunityRows} from '../opportunity-results.js';
 import {ADVANCED_ELEMENTS} from '../../world/advanced-library.js';
 
 export function createJudgmentView(deps) {
+function renderWorldTurnResults() {
+    const root=deps.document.getElementById('sr-world-turn-results');
+    if(!root)return;
+    const judgment=deps.record()?.lastJudgment;
+    if(!judgment){root.innerHTML='<div class="sr-empty-small">아직 판독 결과가 없습니다.</div>';return;}
+    const selection=judgment.worldSelection||{};
+    const body=String(judgment.worldPayload||'');
+    const candidateCount=selection.candidateIds?.length||0;
+    const appliedCount=selection.appliedIds?.length||0;
+    const records=new Map((deps.getWorldRecords?.(judgment)||[]).map(record=>[record.id,record]));
+    const receipt=deps.getWorldReceipt?.(judgment);
+    const delivery=receipt?.world==='confirmed'?'실제 전송문 포함 확인':receipt?.world==='unconfirmed'?'실제 전송문 포함 미확인':receipt?.world==='not_expected'?'이번 요청에 세계관 본문 없음':'전송 전 또는 확인 기록 없음';
+    const status=selection.status==='fallback'?'세계관 판정 실패 · 고정 규칙만 준비':selection.status==='partial'?'일부 판정 응답 누락':selection.status==='plain'?'장면별 세계관 기록 없음':'세계관 기록 판정 완료';
+    const reason=body?'':candidateCount? '후보가 있었지만 이번 장면에 적용된 세계관 문장이 없습니다.':'선택된 세계관에 전송할 규칙이 없습니다.';
+    const rows=(selection.candidateIds||[]).map((id,index)=>{
+        const record=records.get(id),answer=judgment.rawChoices?.[`world_record_${index}`]||{};
+        const choice=({yes:'직접 관련',texture:'선택적 배경',no:'이번 장면 제외'})[answer.choice]||'응답 확인 필요';
+        const confidence=typeof answer.confidence==='number'&&Number.isFinite(answer.confidence)?`${Math.round(answer.confidence*100)}%`:'미제공';
+        const applied=(selection.appliedIds||[]).includes(id);
+        return `<div class="sr-decision-row"><span>${deps.escapeHtml(id)} · ${deps.escapeHtml(record?.category||'기록')}</span><strong>Jev ${choice} · 확신도 ${confidence} → ${applied?'주입':'제외'}</strong>${record?`<small>${deps.escapeHtml(record.when||'')}<br>${deps.escapeHtml(record.rule||'')}</small>`:''}</div>`;
+    }).join('');
+    root.innerHTML=`<div class="sr-decision-row"><span>현재 세계관</span><strong>${deps.escapeHtml(deps.getWorldName?.(judgment)||judgment.worldId||'선택 없음')}</strong></div><div class="sr-decision-row"><span>기록 선택</span><strong>${candidateCount}개 후보 → ${appliedCount}개 적용</strong></div><div class="sr-decision-row"><span>판독 상태</span><strong>${deps.escapeHtml(status)}</strong></div><div class="sr-decision-row"><span>전송 상태</span><strong>${deps.escapeHtml(delivery)}</strong></div>${rows?`<details class="sr-trace"><summary>기록별 Jev 판정</summary>${rows}</details>`:''}${body?`<details class="sr-trace"><summary>이번 턴 세계관 주입문 · ${body.length}자</summary><pre class="sr-preview">${deps.escapeHtml(body)}</pre></details>`:`<p class="sr-empty-small">${deps.escapeHtml(reason)}</p>`}`;
+}
 function decisionTitle(key) {
     if(key==='story_element')return '이번 전개 방향';
     const {settings, characterStore, backupList, reasonerProfiles, reasonerProfileError, characterAnalysisSelection, activeInjectionPayload} = deps.readState();
@@ -132,5 +155,5 @@ function renderProfiles() {
     if(draws)rows.push(`<div class="sr-roll-card"><strong>이번 사건·인물 등장 기회</strong><span>사건: ${deps.escapeHtml(drawStatusText(draws.event))}</span><span>인물: ${deps.escapeHtml(drawStatusText(draws.person))}</span><span>${deps.escapeHtml(draws.retry)}</span></div>`);
     root.innerHTML = rows.length ? rows.join('') : '<div class="sr-empty-small">저장된 사건·인물 추첨 결과 없음</div>';
 }
-return {decisionTitle,resultLabel,renderJudgment,renderProfiles};
+return {decisionTitle,resultLabel,renderJudgment,renderProfiles,renderWorldTurnResults};
 }

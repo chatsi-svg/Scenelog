@@ -11,8 +11,9 @@ function characterTurnLabel(field, value) { return deps.CHARACTER_TURN_LABELS[fi
 function renderCharacterTurnResults() {
     const {settings, characterStore} = deps.readState();
     const root = deps.document.getElementById('sr-character-turn-results');
-    if (!root) return;
-    if (!characterStore.enabled) { root.innerHTML = '<div class="sr-empty-small">인물 판정을 켜면 이번 턴 결과를 표시합니다.</div>'; return; }
+    const emotionRoot = deps.document.getElementById('sr-character-emotion-results');
+    if (!root || !emotionRoot) return;
+    if (!characterStore.enabled) { root.innerHTML = '<div class="sr-empty-small">인물 판정을 켜면 이번 턴 결과를 표시합니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">감정 수집 대상이 없습니다.</div>'; return; }
     for (const card of root.querySelectorAll?.('[data-character-card-key]') || []) deps.characterCardOpen.set(card.dataset.characterCardKey,card.open);
     const currentRecord=deps.emotionStorage?.view(deps.record())||deps.record();
     const judgment = currentRecord?.lastJudgment || {};
@@ -28,19 +29,14 @@ function renderCharacterTurnResults() {
     const latestStates=latestStateForChat(currentRecord,chat,deps.stableFingerprint);
     const stateById=new Map(latestStates.map(state=>[state.id,state]));
     const moodNames={a:'충동',c:'자제',...MOOD_LABELS};
-    root.onclick=event=>{
-        const button=event.target.closest?.('[data-character-card-view]');
-        if(!button||!root.contains(button))return;
-        deps.characterCardViews.set(button.dataset.characterId,button.dataset.characterCardView);
-        renderCharacterTurnResults();
-    };
     const trace = [...(judgment?.characterTrace || [])];
     for(const id of new Set([...latestStates.map(state=>state.id),...(capture?.participantIds||[])])) {
         if(trace.some(person=>person.id===id))continue;
         const entry=[...characterStore.characters,...characterStore.npcs,characterStore.persona].filter(Boolean).find(item=>item.id===id);
         if(entry)trace.push({id:entry.id,name:entry.name,kind:entry.kind,index:trace.length,presence:'active',profileIds:[],emotionOnly:true});
     }
-    if (!trace.length) { root.innerHTML = '<div class="sr-empty-small">이번 판독 범위에서 개별 판정할 저장 인물이 없었습니다.</div>'; return; }
+    if (!trace.length) { root.innerHTML = '<div class="sr-empty-small">이번 판독 범위에서 개별 판정할 저장 인물이 없었습니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>'; return; }
+    const emotionCards=[];
     root.innerHTML = `<p class="sr-help">인물 기록 ${Number(judgment.characterInjectionChars)||0} / ${Number(judgment.characterInjectionLimit)||5000}자 · 감정 자료 ${Number(judgment.characterStateChars)||0}자 · 육체 판정 ${Number(judgment.sexualInjectionChars)||0}자 · 갈등·세계관은 별도</p>` + trace.map((person) => {
         const prefix = 'character_' + person.index + '_';
         const presence = judgment.details?.[prefix + 'presence'];
@@ -49,7 +45,6 @@ function renderCharacterTurnResults() {
         const audit = [presence && ['장면 역할',presence],direction && ['반응 방향',direction]].filter(Boolean).map(([label,detail]) =>
             '<div class="sr-decision-row"><span>' + label + '</span><small>Jev ' + deps.escapeHtml(String(detail.selected || '응답 없음')) + ' → 확신 ' + Math.round((Number(detail.certainty)||0)*100) + '% / 기준 ' + Math.round((Number(detail.threshold)||0)*100) + '% → 최종 ' + deps.escapeHtml(String(detail.effective || '없음')) + ' · ' + deps.escapeHtml(detail.rule || (detail.fallbackApplied ? '확신도 부족 · 기본값 적용' : '선택 유지')) + '</small></div>').join('');
         const entry = [...characterStore.characters,...characterStore.npcs,characterStore.persona].filter(Boolean).find((item) => item.id === person.id);
-        const profileNames = (person.injectedRuleIds || []).map((id) => (person.recordMode ? person.recordSelections || [] : currentProfileItems(entry)).find((item) => item.id === id)?.rule).filter(Boolean);
         const sexual = person.sexualConduct || judgment.sexualTrace?.find(item => item.id === person.id) || null;
         const rows = [
             ['이번 역할', person.presenceUncertain?'참여 불확실 · 부재로 확정하지 않음':characterTurnLabel('presence',person.presence)],
@@ -59,7 +54,7 @@ function renderCharacterTurnResults() {
                 ['보강 미판독',`후보 개수 ${person.protection.omittedByCandidateLimit}개 · 후보 길이 ${person.protection.omittedByCandidateChars}개 · 전체 판독 길이 ${person.protection.omittedByRequest}개`],
                 ['보강 미적용',`Jev 미선택 ${person.protection.notApproved}개${person.protection.invalidAnswers ? ` (응답 오류 ${person.protection.invalidAnswers}개)` : ''} · 참여 제외 ${person.protection.excludedByPresence}개 · 선택 칸 부족 ${person.protection.omittedBySlots}개 · 주입 길이 ${person.protection.omittedByInjectionChars}개`],
                 ...(person.protection.fallback ? [['보강 상태','보강 준비 실패 · 기존 판독 유지']] : [])] : []),
-            ['사용한 시트 기준', profileNames.join(' / ') || '특별히 강조한 항목 없음'],
+            ['주입 엔트리', `${(person.injectedLines||[]).length}개`],
             ...((person.omittedByBudgetRuleIds || []).length ? [['자료 분량·중복 정리로 제외', `${person.omittedByBudgetRuleIds.length}개 규칙 · 문장을 자르지 않고 독립 기록 단위로 선택`]] : []),
             ...((person.omittedBySlotRuleIds || []).length ? [['선택 개수 한도로 제외', `${person.omittedBySlotRuleIds.length}개 규칙 · 관련성 순위와 주입 한도에 따라 배분`]] : []),
             ...((person.excludedByPresenceRuleIds || []).length ? [['참여 판정으로 제외', `${person.excludedByPresenceRuleIds.length}개 규칙 · 이번 응답에 참여하지 않아 미적용`]] : []),
@@ -72,7 +67,6 @@ function renderCharacterTurnResults() {
         ].map(([label,value]) => '<div class="sr-decision-row"><span>' + label + '</span><strong>' + deps.escapeHtml(value) + '</strong></div>').join('');
         const relevance = (person.relevance || []).map(item => `<div class="sr-decision-row"><span>${deps.escapeHtml(item.type || '기록')}</span><small>${deps.escapeHtml(item.id)} · 관련성 ${Math.round((Number(item.score)||0)*100)}% → ${item.selected?'선택':'제외'}${item.valid?'':' · 응답 오류'}</small></div>`).join('');
         const cardKey=String(deps.getContext().chatId || '')+':'+person.id;
-        const view=deps.characterCardViews.get(person.id) || (person.emotionOnly?'emotion':'judgment');
         const saved=stateForEntry(stateById.get(person.id),entry)?.values || {};
         const neutral=stateById.get(person.id)?.coverageVersion>=1 || (Object.keys(saved).length>0&&!Object.values(saved).some(value=>value>0));
         const bars=Object.entries(moodNames).filter(([key])=>Number.isInteger(saved[key])&&(neutral||['a','c'].includes(key)||saved[key]>0)).map(([key,name])=>`<div class="sr-emotion-row"><span>${name}</span><div class="sr-emotion-track"><span style="width:${Math.max(0,Math.min(100,saved[key]))}%"></span></div><strong>${saved[key]}%</strong></div>`).join('');
@@ -83,9 +77,15 @@ function renderCharacterTurnResults() {
         const emotionMessage=actorReasons||captureNote||(['collected','empty','partial'].includes(captureCurrent?.status)?'이번 응답에서 이 인물의 감정값이 반환되지 않음':'수집된 값 없음');
         const notes=[...new Set([actorReasons,captureNote].filter(Boolean))].join(' · ');
         const emotion=bars ? bars+(notes?`<p class="sr-help">${deps.escapeHtml(notes)}</p>`:'') : `<p class="sr-empty-small">${deps.escapeHtml(emotionMessage)}</p>`;
-        const tabs=`<div class="sr-character-card-tabs" role="tablist" aria-label="${deps.escapeHtml(person.name)} 결과"><button type="button" role="tab" data-character-id="${deps.escapeHtml(person.id)}" data-character-card-view="judgment" aria-selected="${view==='judgment'}" class="${view==='judgment'?'active':''}">판정</button><button type="button" role="tab" data-character-id="${deps.escapeHtml(person.id)}" data-character-card-view="emotion" aria-selected="${view==='emotion'}" class="${view==='emotion'?'active':''}">감정값</button></div>`;
-        return `<details class="sr-character-turn-card" data-character-card-key="${deps.escapeHtml(cardKey)}" ${deps.characterCardOpen.get(cardKey)?'open':''}><summary class="sr-character-card-heading"><span>` + deps.escapeHtml(person.name) + ' <small>' + deps.escapeHtml(person.kind === 'npc' ? 'NPC' : person.kind === 'persona' ? '페르소나' : '캐릭터') + ' · ' + status + '</small></span></summary>' + tabs + `<div class="sr-character-card-body" role="tabpanel" ${view==='emotion'?'hidden':''}>` + (person.emotionOnly?'<p class="sr-empty-small">감정값만 판독했습니다. 인물 기록 선택은 다음 장면 판독에서 확인하세요.</p>':rows) + (person.excludedReason ? '<p class="sr-help">' + deps.escapeHtml(person.excludedReason) + '</p>' : '') + (settings.showConfidence ? '<details class="sr-trace"><summary>판정 경로·확신도</summary>' + audit + relevance + '</details>' : '') + `</div><div class="sr-character-card-body" role="tabpanel" ${view==='judgment'?'hidden':''}>${emotion}</div></details>`;
+        emotionCards.push(`<details class="sr-character-emotion-card sr-character-turn-card" ${bars?'open':''}><summary class="sr-character-card-heading">${deps.escapeHtml(person.name)} · 감정값</summary><div class="sr-character-card-body">${emotion}</div></details>`);
+        if(person.emotionOnly)return '';
+        const lines=(person.injectedLines||[]).map((line,index)=>`<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(line.text)}</strong></div>`).join('');
+        const entries=lines||'<p class="sr-empty-small">이번 인물의 별도 주입 엔트리가 없습니다.</p>';
+        return `<details class="sr-character-turn-card" data-character-card-key="${deps.escapeHtml(cardKey)}" ${deps.characterCardOpen.get(cardKey)?'open':''}><summary class="sr-character-card-heading"><span>` + deps.escapeHtml(person.name) + ' <small>' + deps.escapeHtml(person.kind === 'npc' ? 'NPC' : person.kind === 'persona' ? '페르소나' : '캐릭터') + ' · ' + status + '</small></span></summary><div class="sr-character-card-body">' + entries + '<details class="sr-trace"><summary>선택·제외 판정</summary>' + rows + (person.excludedReason ? '<p class="sr-help">' + deps.escapeHtml(person.excludedReason) + '</p>' : '') + (settings.showConfidence ? audit + relevance : '') + '</details></div></details>';
     }).join('');
+    const fullCharacterText=String(judgment.characterDelivery?.text||'');
+    if(fullCharacterText)root.insertAdjacentHTML('beforeend',`<details class="sr-trace"><summary>전체 인물 주입문 · ${fullCharacterText.length}자</summary><pre class="sr-preview">${deps.escapeHtml(fullCharacterText)}</pre></details>`);
+    emotionRoot.innerHTML=emotionCards.join('')||'<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>';
 }
 
 function renderCharacterStore() {

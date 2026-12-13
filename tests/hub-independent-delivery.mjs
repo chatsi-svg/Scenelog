@@ -38,6 +38,21 @@ for(const scenePreset of [false,true])for(const worldPreset of [false,true])for(
     assert.ok(!sent.at(-1).messages.map(m=>m.content).join('\n').includes('_ONLY'),'stale room removes every owned section');
 }
 assert.ok(!JSON.stringify(events).includes('PERSON_ONLY'));
+{
+    const args={payload:'SCENE_ONLY\nPERSON_ONLY',characterDelivery:{version:1,scenePayload:'SCENE_ONLY',text:'PERSON_ONLY'},worldPayload:'WORLD_ONLY',scenePreset:false,worldPreset:true,characterMode:'entry'};
+    const parts=deliveryParts(args);
+    chatKey='room';
+    for(const prompt of prompts)prompt.enabled=true;
+    cycle={injection:{...args,chatKey:'room',presetKey:'A',independentDelivery:true,deliveryPayload:parts.scene,independentScene:parts.scene,independentCharacter:parts.character,basePayload:parts.base,baseWithoutCharacter:parts.withoutCharacter,sceneNative:false,worldNative:true,characterNative:true}};
+    runtime.start('normal');
+    const body={type:'normal',messages:[{role:'system',content:parts.base},{role:'user',content:'USER_UNCHANGED'}]};
+    runtime.observeAssembly({prompt:body.messages});runtime.observeRequest(body);
+    await sendGenerationRequest(body);
+    const output=sent.at(-1).messages.map(message=>message.content).join('\n');
+    for(const token of ['SCENE_ONLY','WORLD_ONLY','PERSON_ONLY'])assert.equal(output.split(token).length-1,1,'missing preset anchors fall back once');
+    assert.ok(events.some(([,code,detail])=>code==='PRESET_SLOT_RESULT'&&detail.kind==='world'&&detail.resultStatus==='fallback'));
+    assert.ok(events.some(([,code,detail])=>code==='PRESET_SLOT_RESULT'&&detail.kind==='character'&&detail.resultStatus==='fallback'));
+}
 // A later host pass can retain the placed block while substituting another marker.
 // Only the extension's system content is deduplicated; user content is untouched.
 for(const scenePreset of [false,true]){

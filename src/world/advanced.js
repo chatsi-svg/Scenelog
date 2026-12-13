@@ -130,5 +130,6 @@ export function selectedWorldRecords(world, candidates = [], answers = {}, faile
 export function worldPayload(world, candidates = [], answers = {}, failed = false, options = {}) {
     if (!world?.advanced) return String(world?.prompt || '');
     const selected = selectedWorldRecords(world, candidates, answers, failed, options);
-    return [String(world.prompt || '').trim(), selected.length ? 'Apply the following world rules only within their stated conditions; their presence does not establish an event or grant character knowledge.' : '', ...selected.map(record => `Scope: ${record.when}\n${record.rule}`)].filter(Boolean).join('\n\n');
+    const fixed=String(world.prompt || '').trim(),summary=String(world.hint || '').trim();
+    return [summary&&!fixed.includes(summary)?`World context: ${summary}`:'', fixed, selected.length ? 'Apply the following world rules only within their stated conditions; their presence does not establish an event or grant character knowledge.' : '', ...selected.map(record => `Scope: ${record.when}\n${record.rule}`)].filter(Boolean).join('\n\n');
 }

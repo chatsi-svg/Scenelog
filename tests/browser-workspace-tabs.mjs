@@ -36,7 +36,8 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await page.locator('#sr-turn-summary').isVisible(), true);
     assert.ok(await page.locator('#sr-tab-results > :first-child #sr-run').isVisible());
     assert.equal(await page.locator('#sr-tab-results > section:nth-child(2) > h3').innerText(), '이번 턴 인물 판정');
-    assert.ok(await page.locator('#sr-tab-results > :nth-child(2) #sr-character-turn-results').isVisible());
+    assert.ok(await page.locator('#sr-tab-results > :nth-child(2) #sr-character-emotion-results').isVisible());
+    assert.deepEqual(await page.locator('#sr-world-turn-results, #sr-character-turn-results').evaluateAll(nodes=>nodes.map(node=>node.parentElement.querySelector('summary span')?.textContent)),['세계관 주입 결과','인물 판독 주입문']);
     const position = await page.evaluate(() => ({
         top: document.querySelector('.sr-workspace-tabs').getBoundingClientRect().bottom,
         child: document.querySelector('.sr-tabs').getBoundingClientRect().top,

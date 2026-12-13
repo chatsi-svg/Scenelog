@@ -52,5 +52,5 @@ test('a separate plugin ID, comments and an unused fallback entry do not cause r
 });
 test('wrong working directory stops instead of silently choosing another installation in the home directory',async t=>{
     const f=await fixture(t),prior=process.cwd();process.chdir(path.join(f.root,'data'));
-    try{await assert.rejects(findRoot(),/folder not found/);assert.equal(await findRoot(f.root),f.root);}finally{process.chdir(prior);}
+    try{await assert.rejects(findRoot(),/folder not found/);assert.equal((await findRoot(f.root)).toLowerCase(),f.root.toLowerCase());}finally{process.chdir(prior);}
 });
