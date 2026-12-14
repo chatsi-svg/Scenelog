@@ -136,20 +136,20 @@ https://github.com/chatsi-svg/Scenelog.git
 
 **[서버 플러그인 1.1.13 ZIP 다운로드](https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/scenelog-server-plugin-v1.1.13.zip)**
 
-아래 명령은 **처음 설치와 기존 플러그인 교체에 공통**으로 사용합니다. 먼저 실행 중인 SillyTavern을 종료하고, 터미널에서 **본인의 SillyTavern 설치 폴더로 이동**하세요. 폴더 이름과 위치는 환경마다 다릅니다. Linux·macOS·Termux에서는 `ls server.js config.yaml`, Windows에서는 `dir server.js config.yaml`을 실행해 두 파일이 보이는지 확인한 다음 설치 명령을 실행하세요. 파일이 보이지 않으면 현재 위치가 설치 폴더가 아닙니다.
+아래 명령은 **처음 설치와 기존 플러그인 교체에 공통**으로 사용하며, 파일 설치만 진행합니다. 먼저 실행 중인 SillyTavern을 종료하고, 터미널에서 **본인의 SillyTavern 설치 폴더로 이동**하세요. 폴더 이름과 위치는 환경마다 다릅니다. Linux·macOS·Termux에서는 `ls server.js config.yaml`, Windows에서는 `dir server.js config.yaml`을 실행해 두 파일이 보이는지 확인한 다음 설치 명령을 실행하세요. 파일이 보이지 않으면 현재 위치가 설치 폴더가 아닙니다.
 
-아래 명령의 마지막 `node server.js`는 설치 성공 후 **직접 Node로 실행하던 서버를 다시 켜는 단계**입니다. 서버 실행 창은 열린 상태로 유지됩니다. 처음 설치할 때는 `config.yaml`의 `enableServerPlugins: true`를 먼저 설정하세요. systemd·PM2 등 서비스 관리자가 서버를 실행한다면 `node server.js`를 덧붙이지 말고, 설치 후 해당 관리자의 재시작 명령을 사용하세요.
+설치 후에는 **기존에 사용하던 방식으로 SillyTavern을 다시 시작**하세요. 이미 서버가 실행 중인데 `node server.js`를 추가로 입력하면 같은 포트를 쓰는 두 번째 서버가 시작되지 않습니다. 직접 Node로 실행한다면 기존 서버를 종료한 뒤 평소의 실행 명령을 사용하고, systemd·PM2 등 서비스 관리자를 사용한다면 해당 관리자의 재시작 명령을 사용하세요. 처음 설치할 때는 `config.yaml`의 `enableServerPlugins: true`를 먼저 설정하세요. 확장 안의 플러그인 업데이트 버튼은 아래 터미널 명령과 별도로 동작합니다.
 
 **휴대전화 · Termux**
 
 ```bash
-curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node server.js
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
 ```
 
 **컴퓨터 · Windows CMD**
 
 ```bat
-curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs" && node server.js
+curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs"
 ```
 
 **맥북 · macOS 터미널**
@@ -157,22 +157,22 @@ curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloa
 터미널에서 `cd `를 입력한 뒤 Finder의 SillyTavern 폴더를 끌어다 놓고 Enter를 누릅니다. `ls server.js config.yaml`으로 위치를 확인한 뒤 아래 명령을 실행하세요.
 
 ```bash
-curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node server.js
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
 ```
 
-**오라클 등 Linux 서버 · 직접 Node로 실행하는 경우**
+**오라클 등 Linux 서버**
 
 ```bash
-curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node server.js
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
 ```
 
 **Windows PowerShell**
 
 ```powershell
-curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '다운로드 실패' }; node "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '설치 실패' }; node server.js
+curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '다운로드 실패' }; node "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '설치 실패' }
 ```
 
-`Installed SceneLog server plugin 1.1.13.` 다음에 SillyTavern의 시작 로그가 나오면 설치와 재실행이 완료된 것입니다. 설치만 성공하고 서버가 시작되지 않으면 설치 경로와 `enableServerPlugins` 설정을 확인하세요. 브라우저 새로고침만으로 새 플러그인이 적용되지는 않습니다.
+`Installed SceneLog server plugin 1.1.13.`이 표시되면 **파일 설치가 완료된 것**입니다. 실행 중인 서버의 새 플러그인 적용은 별개이므로, 서버를 재시작한 뒤 확인하세요. 브라우저 새로고침만으로 새 플러그인이 적용되지는 않습니다.
 
 `node: command not found`가 나오면 SillyTavern을 실행할 때 사용하는 Node.js 환경의 터미널에서 실행해야 합니다.
 
