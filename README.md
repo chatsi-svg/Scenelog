@@ -136,7 +136,9 @@ https://github.com/chatsi-svg/Scenelog.git
 
 **[서버 플러그인 1.1.13 ZIP 다운로드](https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/scenelog-server-plugin-v1.1.13.zip)**
 
-아래 명령은 **처음 설치와 기존 플러그인 교체에 공통**으로 사용합니다. 먼저 실행 중인 SillyTavern을 종료하고, `server.js`와 `config.yaml`이 있는 **SillyTavern 폴더**에서 실행하세요. 설치가 성공하면 같은 명령이 서버를 다시 시작합니다. 서버 실행 창은 열린 상태로 유지됩니다. 처음 설치할 때는 `config.yaml`의 `enableServerPlugins: true`를 먼저 설정하세요. 서비스 관리자로 실행하는 서버는 해당 관리자의 재시작 명령을 사용해야 합니다.
+아래 명령은 **처음 설치와 기존 플러그인 교체에 공통**으로 사용합니다. 먼저 실행 중인 SillyTavern을 종료하고, 터미널에서 **본인의 SillyTavern 설치 폴더로 이동**하세요. 폴더 이름과 위치는 환경마다 다릅니다. Linux·macOS·Termux에서는 `ls server.js config.yaml`, Windows에서는 `dir server.js config.yaml`을 실행해 두 파일이 보이는지 확인한 다음 설치 명령을 실행하세요. 파일이 보이지 않으면 현재 위치가 설치 폴더가 아닙니다.
+
+아래 명령의 마지막 `node server.js`는 설치 성공 후 **직접 Node로 실행하던 서버를 다시 켜는 단계**입니다. 서버 실행 창은 열린 상태로 유지됩니다. 처음 설치할 때는 `config.yaml`의 `enableServerPlugins: true`를 먼저 설정하세요. systemd·PM2 등 서비스 관리자가 서버를 실행한다면 `node server.js`를 덧붙이지 말고, 설치 후 해당 관리자의 재시작 명령을 사용하세요.
 
 **휴대전화 · Termux**
 
@@ -152,7 +154,7 @@ curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloa
 
 **맥북 · macOS 터미널**
 
-터미널에서 `cd `를 입력한 뒤 Finder의 SillyTavern 폴더를 끌어다 놓고 Enter를 누릅니다. 이어서 아래 명령을 실행하세요.
+터미널에서 `cd `를 입력한 뒤 Finder의 SillyTavern 폴더를 끌어다 놓고 Enter를 누릅니다. `ls server.js config.yaml`으로 위치를 확인한 뒤 아래 명령을 실행하세요.
 
 ```bash
 curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node server.js
