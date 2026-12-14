@@ -574,6 +574,10 @@ let {decisionTitle, resultLabel, characterTurnLabel, renderCharacterTurnResults,
         const world=selectedWorld(record());
         return world?.id===judgment.worldId?world.name||world.id:judgment.worldId||'';
     },
+    getWorldBase:judgment=>{
+        const world=selectedWorld(record());
+        return world?.id===judgment.worldId?{prompt:world.prompt||'',hint:world.hint||''}:null;
+    },
     isRoomReady:()=>runtime.chatReadyKey===null||runtime.chatReadyKey===stateChatKey(),
     onBeforeRender: () => { sharedStorageUi.refresh();if (!record()?.lastJudgment && runtime.activeInjectionPayload) runEventTask(reconcileInjection,'남은 주입문을 정리하지 못했습니다.'); },
     stableFingerprint,

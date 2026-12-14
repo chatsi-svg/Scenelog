@@ -97,6 +97,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                         <button id="sr-settings-tab-backlog" type="button" role="tab" data-sr-settings-tab="backlog" aria-selected="false" aria-controls="sr-settings-backlog" tabindex="-1">100로그설정</button>
                     </nav>
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
+                        <div class="sr-plugin-update-control"><button id="sr-plugin-update-button" type="button" class="menu_button">플러그인 업데이트</button><div id="sr-plugin-update-progress" class="sr-settings-card" role="status" hidden></div></div>
                         <section class="sr-settings-card"><h3>확장 사용</h3>
                             <label class="checkbox_label"><input id="sr-master-enabled" type="checkbox"><span>씬로그 사용</span></label>
                             <p id="sr-turn-execution-status" class="sr-help" role="status">서버 실행 상태 확인 중</p>

@@ -62,6 +62,7 @@ export const CHAT_DEFAULTS = {
     selectedWorldId: 'current',
     worldSelectionMode: 'balanced',
     seasonalReferences: [],
+    worldOccasions: [],
     advancedEnabled: false,
     advancedStyle: 'balanced',
     advancedElements: ADVANCED_DEFAULT_ELEMENTS,

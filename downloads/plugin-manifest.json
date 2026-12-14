@@ -1,6 +1,6 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.1.12",
+  "version": "1.1.13",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -25,7 +25,7 @@
     {
       "path": "diagnostic-build.json",
       "bytes": 687,
-      "sha256": "83cc967d77bacc6d6c17d50e2ea8707a8c93e22ad7a48186651ab4c995e25d44"
+      "sha256": "95becc0100497170f9e5d41bfaba2d729f25848d8d9ef4a01fc2af68f343cfac"
     },
     {
       "path": "execution.cjs",
@@ -34,8 +34,8 @@
     },
     {
       "path": "index.cjs",
-      "bytes": 21394,
-      "sha256": "aa574a8b8a155129769f60ab4c714f8068baf295f23f84147c10dd2a40cf4b74"
+      "bytes": 21495,
+      "sha256": "c390b7392b5f70805ad0b611a841202b7ca904231f5c581604262059f6d75ac2"
     },
     {
       "path": "model-requests.cjs",
@@ -46,6 +46,21 @@
       "path": "nanogpt-jev.cjs",
       "bytes": 5564,
       "sha256": "6fe206b6a85645414b91b21678dd2f1cec420d839d1316951e787297a611e3dd"
+    },
+    {
+      "path": "native-config.cjs",
+      "bytes": 1238,
+      "sha256": "2945cb5894867de1d11975096b0ff385c94a67f13c2a1b5de974e3da6ffdb2ad"
+    },
+    {
+      "path": "native-health.cjs",
+      "bytes": 2582,
+      "sha256": "5c013e01767f4347cb2012f3a86837ccd0f906a9046d5f07c7f6ddb7581813c8"
+    },
+    {
+      "path": "native-host.cjs",
+      "bytes": 24471,
+      "sha256": "3d400a7884e7a48d21e5dc765b947e8dff457f79c6398007f92be94fa042d2a8"
     },
     {
       "path": "native/application.mjs",
@@ -73,21 +88,6 @@
       "sha256": "ef88d4048477ee6c8d36c4c1938779b4d4d1e372adfa41a206d989856926ee49"
     },
     {
-      "path": "native-config.cjs",
-      "bytes": 1238,
-      "sha256": "2945cb5894867de1d11975096b0ff385c94a67f13c2a1b5de974e3da6ffdb2ad"
-    },
-    {
-      "path": "native-health.cjs",
-      "bytes": 2582,
-      "sha256": "5c013e01767f4347cb2012f3a86837ccd0f906a9046d5f07c7f6ddb7581813c8"
-    },
-    {
-      "path": "native-host.cjs",
-      "bytes": 24471,
-      "sha256": "3d400a7884e7a48d21e5dc765b947e8dff457f79c6398007f92be94fa042d2a8"
-    },
-    {
       "path": "official-jev.cjs",
       "bytes": 1113,
       "sha256": "3128c7ca86b7363990f42576252ea7a082db99f66a8fbeaaf165eb1d846e5009"
@@ -100,7 +100,17 @@
     {
       "path": "package.json",
       "bytes": 157,
-      "sha256": "7dbb47e0091a72ae4d13b183e7bad91ce477c5ffa468cc021e3830cd619e9136"
+      "sha256": "c02aa7a6d9d58acf6fa4567e6efecdf7bded079952e882d0b00b3ca181680055"
+    },
+    {
+      "path": "plugin-update.cjs",
+      "bytes": 4371,
+      "sha256": "63902412a13422e030b2d5ec652279bc7787f0a16c290ac935f5dba643830079"
+    },
+    {
+      "path": "retrieval-cache.cjs",
+      "bytes": 3847,
+      "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
     },
     {
       "path": "retrieval/host.cjs",
@@ -121,11 +131,6 @@
       "path": "retrieval/scene-cache.cjs",
       "bytes": 2105,
       "sha256": "ebd7e179b607b20805766ea8a5d6e54d5d3a1eb2bb3ee4d6744349ae6e86d986"
-    },
-    {
-      "path": "retrieval-cache.cjs",
-      "bytes": 3847,
-      "sha256": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066"
     },
     {
       "path": "room-storage.cjs",
@@ -1523,6 +1528,11 @@
       "sha256": "d5dcc187e2540ab4c001b8db9e4a58fddee6121d665f0db2fabe15321cbb812b"
     },
     {
+      "path": "runtime/ui/results.js",
+      "bytes": 9038,
+      "sha256": "193164750c8295883306b47fedaf411e67c744d1464681790c88227783c25541"
+    },
+    {
       "path": "runtime/ui/results/character.js",
       "bytes": 22611,
       "sha256": "2443f633e64d383df8f0215c748bff00d1978f3530fb77286c899f09eea211c7"
@@ -1541,11 +1551,6 @@
       "path": "runtime/ui/results/storage.js",
       "bytes": 4776,
       "sha256": "5dbad85d76c199409bf6689c4c1f711c6db0d3a65ce9583ab93ad2d7986c9d17"
-    },
-    {
-      "path": "runtime/ui/results.js",
-      "bytes": 9038,
-      "sha256": "193164750c8295883306b47fedaf411e67c744d1464681790c88227783c25541"
     },
     {
       "path": "runtime/ui/retrieval-settings.js",
@@ -1793,6 +1798,11 @@
       "sha256": "b33218daf83ed09bb24e70bf276e1dd8f520c15efa13843ba56bf3a30eae7708"
     },
     {
+      "path": "storage.cjs",
+      "bytes": 6702,
+      "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
+    },
+    {
       "path": "storage/backup-archive.cjs",
       "bytes": 5948,
       "sha256": "b1009d846086c2e352f61ef69d7f971058d3b15bca022ff6f47282f9a99f19a8"
@@ -1933,11 +1943,6 @@
       "sha256": "7ff6af39cbad208a277cebae247be542a865914f7d100f411cc9fc102ab0d1b5"
     },
     {
-      "path": "storage.cjs",
-      "bytes": 6702,
-      "sha256": "7186b2e83838ed9a45290a73e26460cfbe774132737ea4554fc5bb509b0f9873"
-    },
-    {
       "path": "THIRD_PARTY_NOTICES.md",
       "bytes": 1546,
       "sha256": "dcda31dc4bb378222e369bf088ad6946c3d9679197e6bdf4b43835151a1160ea"
@@ -1966,6 +1971,11 @@
       "path": "turn-worker.cjs",
       "bytes": 8090,
       "sha256": "3ef7d24a47794111540f8fb85905a52ccaed2acb05b834aa80812ce44d708504"
+    },
+    {
+      "path": "update-installer.cjs",
+      "bytes": 10825,
+      "sha256": "d1b8d1f9a1f218afc1f4cb3e0f29ac8f23394d1c2ef17713fd1c122ca9551437"
     },
     {
       "path": "user-settings.cjs",

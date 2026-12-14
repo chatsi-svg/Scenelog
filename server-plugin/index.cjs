@@ -141,6 +141,7 @@ async function migrateChatIdentity(request, chatKey, legacyChatKey) {
 }
 async function init(router) {
     routeDiagnostics.attach(router);
+    require('./plugin-update.cjs').register(router);
     require('./room-storage.cjs').observe(router,safeRoot);
     require('./100log-store.cjs').registerBacklogStore(router,{safeRoot,storageHandler});
     require('./execution.cjs').register(router, safeRoot);
@@ -154,7 +155,7 @@ async function init(router) {
     registerRetrieval(router,{getNanoKey:getNanoEmbeddingKey});
     storageV2.register(router,{safeRoot,serialize});
     router.get('/health', (request, response) => {
-        const body={ok:true,service:'scene-reader-jev',model:MODEL,storage:true};
+        const body={ok:true,service:'scene-reader-jev',model:MODEL,storage:true,pluginVersion:require('./package.json').version};
         if(/^[a-f0-9]{24}$/.test(request.query?.scenelog_diagnostics||'')){response.set?.('Cache-Control','no-store');body.diagnostics=routeDiagnostics.report(request);}
         return response.json(body);
     });

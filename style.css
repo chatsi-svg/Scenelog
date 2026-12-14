@@ -77,6 +77,7 @@
 #scene-reader-dialog .sr-settings-section .hundredlog-panel :is(input, select, textarea) { max-width: 100%; box-sizing: border-box; }
 #scene-reader-dialog .sr-settings-section .hundredlog-settings-block { min-width: 0; padding: 12px; margin-bottom: 10px; border: 1px solid var(--SmartThemeBorderColor); border-radius: 11px; }
 @media (max-width: 600px) {
+    #scene-reader-dialog .sr-world-status-grid { grid-template-columns:1fr; }
     #scene-reader-dialog .sr-settings-tabs { top: -9px; margin: -9px -9px 9px; padding: 8px 9px; }
     #scene-reader-dialog .sr-settings-tabs button { font-size: max(var(--sr-text-min, 10px), calc(.78rem * var(--sr-text-scale, 1))); }
 }
@@ -186,6 +187,21 @@
 #scene-reader-dialog .sr-character-analysis-head strong { overflow-wrap: anywhere; }
 #scene-reader-dialog .sr-character-analysis-head .menu_button { flex: 0 0 auto; min-height: 36px; padding-inline: 8px; }
 #scene-reader-dialog #sr-character-turn-results { display: grid; gap: 9px; }
+#scene-reader-dialog #sr-world-turn-results { display:grid; gap:10px; }
+#scene-reader-dialog .sr-plugin-update-control { display:grid; justify-items:center; gap:8px; }
+#scene-reader-dialog .sr-plugin-update-control > .menu_button { min-width:min(220px,100%); }
+#scene-reader-dialog #sr-plugin-update-progress { width:100%; box-sizing:border-box; text-align:center; }
+#scene-reader-dialog .sr-world-result-status { gap:8px; }
+#scene-reader-dialog .sr-world-status-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+#scene-reader-dialog .sr-world-status-grid > div { display:grid; gap:3px; padding:7px; border:1px solid var(--SmartThemeBorderColor); border-radius:6px; min-width:0; }
+#scene-reader-dialog .sr-world-status-grid span { opacity:.7; }
+#scene-reader-dialog .sr-world-status-grid strong { font-weight:600; overflow-wrap:anywhere; }
+#scene-reader-dialog .sr-world-result-group { display:grid; gap:7px; min-width:0; }
+#scene-reader-dialog .sr-world-result-group h4 { margin:2px 0 0; }
+#scene-reader-dialog .sr-world-result-entry { gap:5px; }
+#scene-reader-dialog .sr-world-result-entry > span,#scene-reader-dialog .sr-world-result-entry > small { opacity:.75; }
+#scene-reader-dialog .sr-world-result-text { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.5; }
+#scene-reader-dialog .sr-world-result-group.sr-trace > summary { cursor:pointer; }
 #scene-reader-dialog #sr-character-emotion-results { display: grid; gap: 9px; }
 #scene-reader-dialog .sr-character-turn-card { display: grid; gap: 4px; padding: 9px; border: 1px solid var(--SmartThemeBorderColor); border-radius: 8px; background: color-mix(in srgb, var(--SmartThemeBodyColor) 3%, transparent); }
 #scene-reader-dialog .sr-character-turn-card h4 { display: flex; align-items: baseline; gap: 7px; margin: 0 0 3px; color: var(--SmartThemeBodyColor); }
@@ -690,6 +706,15 @@
 .sr-date-actions, .sr-season-date-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .sr-date-actions { justify-content:flex-end; }
 .sr-season-date-row small { flex:1; min-width:150px; }
+.sr-season-date-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; }
+.sr-season-date-buttons button { min-width:0; }
+.sr-occasion-row { display:grid; gap:7px; padding:10px 0; border-bottom:1px solid var(--SmartThemeBorderColor,#666); }
+.sr-occasion-row input, .sr-occasion-row select { width:100%; box-sizing:border-box; }
+.sr-occasion-row .sr-occasion-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:7px; }
+.sr-occasion-row .sr-occasion-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
+.sr-occasion-repeat { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.sr-occasion-repeat label { display:flex; align-items:center; gap:4px; white-space:nowrap; }
+.sr-occasion-expired { text-decoration:line-through; opacity:.65; }
 .sr-date-actions button, #scene-reader-dialog .sr-season-date-row button { font-size: max(var(--sr-text-min, 10px), calc(12px * var(--sr-text-scale, 1))); padding:4px 8px; }
 
 .sr-date-confirm .sr-help { font-size: max(var(--sr-text-min, 10px), calc(13px * var(--sr-text-scale, 1))); line-height:1.5; }

@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url);
+const {register,compareVersions}=require('../server-plugin/plugin-update.cjs');
+assert.equal(compareVersions('1.1.13','1.1.12')>0,true);
+assert.equal(compareVersions('1.1.12','1.1.13')<0,true);
+assert.equal(compareVersions('1.1.13','1.1.13'),0);
+
+const routes=new Map();
+register({post:(path,handler)=>routes.set('POST '+path,handler),get:(path,handler)=>routes.set('GET '+path,handler)});
+const response=()=>({statusCode:200,body:null,status(value){this.statusCode=value;return this;},set(){return this;},json(value){this.body=value;return this;}});
+let out=response();
+await routes.get('POST /plugin-update/start')({user:{profile:{admin:false},directories:{root:'synthetic'}}},out);
+assert.equal(out.statusCode,403);
+assert.equal(out.body.code,'ADMIN_REQUIRED');
+out=response();
+routes.get('GET /plugin-update/status')({user:{profile:{admin:true},directories:{root:'synthetic'}}},out);
+assert.equal(out.body.stage,'idle');
+assert.equal(out.body.currentVersion,'1.1.13');
+console.log('plugin update authorization and idle status passed');

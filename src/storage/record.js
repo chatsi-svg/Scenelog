@@ -1,5 +1,6 @@
 import {normalizeCharacterSelection} from '../character/selection-policy.js';
 import {normalizeSeasonalReferences} from '../world/seasonal.js';
+import {normalizeOccasions} from '../world/occasions.js';
 import {normalizeWorldSelection} from '../world/selection-policy.js';
 import {normalizeProgress} from '../scene/progress-tracking.js';
 import {normalizeOpportunities} from '../scene/opportunities.js';
@@ -39,6 +40,7 @@ function record(create = false) {
         value.preferences.selectedWorldId = typeof value.preferences.selectedWorldId === 'string' && value.preferences.selectedWorldId ? value.preferences.selectedWorldId : deps.CHAT_DEFAULTS.selectedWorldId;
         value.preferences.worldSelectionMode = normalizeWorldSelection(value.preferences.worldSelectionMode);
         value.preferences.seasonalReferences = normalizeSeasonalReferences(value.preferences.seasonalReferences);
+        value.preferences.worldOccasions = normalizeOccasions(value.preferences.worldOccasions);
         value.preferences.advancedElements = [...new Set((Array.isArray(value.preferences.advancedElements) ? value.preferences.advancedElements : deps.ADVANCED_DEFAULT_ELEMENTS).filter((key) => deps.ADVANCED_ELEMENTS[key]))];
         for (const key of ['worldAgencyEnabled', 'charmMemory', 'lorebookMemory', 'advancedEnabled', 'negativePriority', 'fightSustain', 'villainEnabled', 'socialEnabled', 'worldHostility', 'privatePromptEnabled', 'npcToUser', 'userMisfortune', 'allowUserImpersonation', 'profileEmotionJudgment']) value.preferences[key] = Boolean(value.preferences[key]);
         value.preferences.appearanceChance = normalizeChance(value.preferences.appearanceChance,deps.CHAT_DEFAULTS.appearanceChance);

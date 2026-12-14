@@ -26,6 +26,8 @@ import {worldCompilerPrompt} from "../../world/advanced.js";
 import {characterCopyNotice} from '../compiler-copy.js';
 import {ensureSharedWorld} from '../../world/shared-library.js';
 import {SEASONAL_OPTIONS} from "../../world/seasonal.js";
+import {bindOccasionEditor} from '../occasions.js';
+import {bindPluginUpdate} from '../plugin-update.js';
 
 export function createFormBindings(deps) {
 function bindForm() {
@@ -33,6 +35,8 @@ function bindForm() {
     bindSettingsTabs(deps);
     bindBehaviorToggle(deps);
     deps.document.getElementById('sr-season-date-check')?.addEventListener('click',()=>deps.runUiTask(deps.seasonalDate.recheck(),'날짜를 다시 확인하지 못했습니다.'));
+    bindOccasionEditor(deps);
+    bindPluginUpdate(deps);
     bindPresetSlots(deps);
     bindOpportunitySettings(deps);
 

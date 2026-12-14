@@ -17,6 +17,7 @@ function renderWorldTurnResults() {
     const candidateCount=selection.candidateIds?.length||0;
     const appliedCount=selection.appliedIds?.length||0;
     const records=new Map((deps.getWorldRecords?.(judgment)||[]).map(record=>[record.id,record]));
+    const base=deps.getWorldBase?.(judgment);
     const receipt=deps.getWorldReceipt?.(judgment);
     const delivery=receipt?.world==='confirmed'?'실제 전송문 포함 확인':receipt?.world==='unconfirmed'?'실제 전송문 포함 미확인':receipt?.world==='not_expected'?'이번 요청에 세계관 본문 없음':'전송 전 또는 확인 기록 없음';
     const status=selection.status==='fallback'?'세계관 판정 실패 · 고정 규칙만 준비':selection.status==='partial'?'일부 판정 응답 누락':selection.status==='plain'?'장면별 세계관 기록 없음':'세계관 기록 판정 완료';
@@ -26,9 +27,17 @@ function renderWorldTurnResults() {
         const choice=({yes:'직접 관련',texture:'선택적 배경',no:'이번 장면 제외'})[answer.choice]||'응답 확인 필요';
         const confidence=typeof answer.confidence==='number'&&Number.isFinite(answer.confidence)?`${Math.round(answer.confidence*100)}%`:'미제공';
         const applied=(selection.appliedIds||[]).includes(id);
-        return `<div class="sr-decision-row"><span>${deps.escapeHtml(id)} · ${deps.escapeHtml(record?.category||'기록')}</span><strong>Jev ${choice} · 확신도 ${confidence} → ${applied?'주입':'제외'}</strong>${record?`<small>${deps.escapeHtml(record.when||'')}<br>${deps.escapeHtml(record.rule||'')}</small>`:''}</div>`;
-    }).join('');
-    root.innerHTML=`<div class="sr-decision-row"><span>현재 세계관</span><strong>${deps.escapeHtml(deps.getWorldName?.(judgment)||judgment.worldId||'선택 없음')}</strong></div><div class="sr-decision-row"><span>기록 선택</span><strong>${candidateCount}개 후보 → ${appliedCount}개 적용</strong></div><div class="sr-decision-row"><span>판독 상태</span><strong>${deps.escapeHtml(status)}</strong></div><div class="sr-decision-row"><span>전송 상태</span><strong>${deps.escapeHtml(delivery)}</strong></div>${rows?`<details class="sr-trace"><summary>기록별 Jev 판정</summary>${rows}</details>`:''}${body?`<details class="sr-trace"><summary>이번 턴 세계관 주입문 · ${body.length}자</summary><pre class="sr-preview">${deps.escapeHtml(body)}</pre></details>`:`<p class="sr-empty-small">${deps.escapeHtml(reason)}</p>`}`;
+        const title=deps.escapeHtml(record?.category||'기록')+' · '+deps.escapeHtml(id);
+        const detail=record?`<div class="sr-world-result-text">${deps.escapeHtml(record.rule||'')}</div>${record.when?`<small>조건: ${deps.escapeHtml(record.when)}</small>`:''}`:'<small>현재 세계관에서 기록 원문을 찾지 못했습니다.</small>';
+        return {applied,html:`<article class="sr-character-turn-card sr-world-result-entry"><strong>${title}</strong><span>Jev ${choice} · 확신도 ${confidence} → ${applied?'주입':'제외'}</span>${detail}</article>`};
+    });
+    const fixed=String(base?.prompt||'').trim(),hint=String(base?.hint||'').trim();
+    const seasonal=body.match(/\[SEASONAL_REFERENCE[^\]]*\]\n([\s\S]*?)\n\[\/SEASONAL_REFERENCE\]/)?.[1]?.split('\n').slice(1).join('\n').trim()||'';
+    const card=(title,text)=>`<article class="sr-character-turn-card sr-world-result-entry"><strong>${title}</strong><div class="sr-world-result-text">${deps.escapeHtml(text)}</div></article>`;
+    const baseCards=[hint&&body.includes(`World context: ${hint}`)?card('세계관 개요',hint):'',fixed&&body.includes(fixed)?card('고정 세계관',fixed):''].filter(Boolean).join('');
+    const appliedRows=rows.filter(row=>row.applied).map(row=>row.html).join('');
+    const excludedRows=rows.filter(row=>!row.applied).map(row=>row.html).join('');
+    root.innerHTML=`<section class="sr-character-turn-card sr-world-result-status"><strong>${deps.escapeHtml(deps.getWorldName?.(judgment)||judgment.worldId||'선택 없음')}</strong><div class="sr-world-status-grid"><div><span>기록</span><strong>${candidateCount}개 후보 → ${appliedCount}개 적용</strong></div><div><span>판독</span><strong>${deps.escapeHtml(status)}</strong></div><div><span>전송</span><strong>${deps.escapeHtml(delivery)}</strong></div></div></section>${baseCards?`<section class="sr-world-result-group"><h4>기본 세계관</h4>${baseCards}</section>`:''}${appliedRows?`<section class="sr-world-result-group"><h4>통과한 기록 · ${appliedCount}개</h4>${appliedRows}</section>`:''}${seasonal?`<section class="sr-world-result-group"><h4>날짜·행사 참고</h4>${card('이번 날짜 참고',seasonal)}</section>`:''}${excludedRows?`<details class="sr-trace sr-world-result-group"><summary>이번 장면에서 제외 · ${candidateCount-appliedCount}개</summary>${excludedRows}</details>`:''}${!baseCards&&!appliedRows&&!seasonal?`<p class="sr-empty-small">${deps.escapeHtml(reason)}</p>`:''}`;
 }
 function decisionTitle(key) {
     if(key==='story_element')return '이번 전개 방향';
