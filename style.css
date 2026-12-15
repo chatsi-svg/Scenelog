@@ -1594,6 +1594,28 @@
     #scene-reader-dialog .sr-settings-return-bar { padding: 7px 9px 5px; }
 }
 
+/* 10. Card header alignment, crisp surface hierarchy & plugin update integration */
+#scene-reader-dialog .sr-card-head-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+#scene-reader-dialog .sr-card-head-row > h3 { margin: 0; }
+#scene-reader-dialog .sr-card-head-row .sr-plugin-update-control { display: inline-flex; justify-items: end; }
+#scene-reader-dialog .sr-card-head-row .sr-plugin-update-control > .menu_button { min-width: 0; }
+#scene-reader-dialog :is(.sr-control-card, .sr-settings-card, .sr-summary-card) {
+    border-radius: 11px;
+    border-color: var(--sr-border-soft);
+    background: var(--sr-surface);
+}
+#scene-reader-dialog .sr-connection-card .sr-connection-pane {
+    border-color: var(--sr-border-soft);
+    border-radius: 10px;
+    background: var(--sr-surface-subtle);
+}
+
 @media (max-width: 480px) {
     #scene-reader-dialog .sr-header {
         gap: 4px 5px;
