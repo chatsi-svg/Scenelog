@@ -4,6 +4,9 @@ import {validSceneDate} from '../world/scene-date.js';
 const dateText=item=>`${String(item.year).padStart(4,'0')}-${String(item.month).padStart(2,'0')}-${String(item.day).padStart(2,'0')}`;
 const shortDate=item=>item.repeat==='yearly'?`${String(item.month).padStart(2,'0')}-${String(item.day).padStart(2,'0')}`:dateText(item);
 const button=(document,label,extra='')=>{const node=document.createElement('button');node.type='button';node.className=`menu_button${extra?' '+extra:''}`;node.textContent=label;return node;};
+const ICON_EDIT='<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5a1.4 1.4 0 0 1 2 2L5.5 12.5 2.5 13.5l1-3z"/></svg>';
+const ICON_DELETE='<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
+const iconButton=(document,svg,label,extra='')=>{const node=document.createElement('button');node.type='button';node.className=`menu_button sr-occasion-icon-btn${extra?' '+extra:''}`;node.innerHTML=svg;node.title=label;node.setAttribute('aria-label',label);return node;};
 const labeledField=(document,labelText,input)=>{
     const wrap=document.createElement('label');wrap.className='sr-occasion-field';
     const caption=document.createElement('span');caption.textContent=labelText;
@@ -105,8 +108,8 @@ function openOccasionEditor(deps) {
                 info.append(noteEl);
             }
             const btns=document.createElement('div');btns.className='sr-occasion-item-actions';
-            const editBtn=button(document,'수정','sr-occasion-edit');editBtn.addEventListener('click',()=>openForm(index));
-            const delBtn=button(document,'삭제','sr-occasion-delete');delBtn.setAttribute('aria-label',`${item.name} 삭제`);
+            const editBtn=iconButton(document,ICON_EDIT,`${item.name} 수정`,'sr-occasion-edit');editBtn.addEventListener('click',()=>openForm(index));
+            const delBtn=iconButton(document,ICON_DELETE,`${item.name} 삭제`,'sr-occasion-delete');
             delBtn.addEventListener('click',()=>{items.splice(index,1);renderList();});
             btns.append(editBtn,delBtn);
             card.append(info,btns);
