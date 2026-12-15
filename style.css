@@ -1402,16 +1402,16 @@
 #scene-reader-dialog input[type="checkbox"]::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]::after {
     content: '';
-    width: 0.42em;
-    height: 0.72em;
-    border-right: 2px solid var(--SmartThemeBlurTintColor, #1a1b22);
-    border-bottom: 2px solid var(--SmartThemeBlurTintColor, #1a1b22);
-    transform: translateY(-10%) rotate(42deg) scale(0);
+    width: 3.5px;
+    height: 6.5px;
+    border-right: 1.5px solid var(--SmartThemeBlurTintColor, #1a1b22);
+    border-bottom: 1.5px solid var(--SmartThemeBlurTintColor, #1a1b22);
+    transform: translateY(-1px) rotate(42deg) scale(0);
     transition: transform .14s ease;
 }
 #scene-reader-dialog input[type="checkbox"]:checked::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:checked::after {
-    transform: translateY(-10%) rotate(42deg) scale(1);
+    transform: translateY(-1px) rotate(42deg) scale(1);
 }
 
 /* 7. Compact flow tab layout & integrated advanced progression card */
