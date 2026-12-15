@@ -112,9 +112,48 @@ export function addWorldQuestions(request, world, transcript, semanticIndices = 
 }
 
 // Stable variation per input: assembly/retries cannot draw extra or different rules.
-export function selectedWorldRecords(world, candidates = [], answers = {}, failed = false, {seed='',allowTexture=true} = {}) {
+export function selectedWorldRecords(world, candidates = [], answers = {}, failed = false, {seed='',allowTexture=true,strictness='relaxed'} = {}) {
     if (!world?.advanced || failed) return [];
-    const direct=candidates.filter((_,index)=>answers[`world_record_${index}`]?.choice==='yes');
+    const scoreOf = index => {
+        const value = answers[`world_record_${index}`]?.confidence;
+        return typeof value === 'number' && Number.isFinite(value) ? value : -1;
+    };
+    const recordChars = record => `Scope: ${record.when}\n${record.rule}`.length;
+    const directEntries = candidates.map((record, index) => ({record, index, score: scoreOf(index)})).filter(({index}) => answers[`world_record_${index}`]?.choice === 'yes');
+    if (strictness === 'balanced' || strictness === 'strict') {
+        const budget = strictness === 'strict' ? 550 : 1000;
+        const maxOptional = strictness === 'strict' ? 0 : 1;
+        // 확신도가 높은 직접 규칙부터 예산 안에 채우고, 예산 초과 시 낮은 확신도부터 컷
+        const sortedDirect = [...directEntries].sort((a, b) => b.score - a.score || a.index - b.index);
+        const picked = [];
+        let used = 0;
+        for (const item of sortedDirect) {
+            const len = recordChars(item.record);
+            if (picked.length > 0 && used + len > budget) continue;
+            picked.push(item.record);
+            used += len;
+        }
+        if (!maxOptional || !allowTexture || answers.world_texture_room?.choice !== 'yes') return picked;
+        const seen = new Set([String(world.prompt || '').trim().toLowerCase(), ...picked.map(record => record.rule.trim().toLowerCase())]);
+        const optionalEntries = candidates.map((record, index) => ({record, index, score: scoreOf(index)})).filter(({record, index}) => {
+            if (answers[`world_record_${index}`]?.choice !== 'texture') return false;
+            const text = record.rule.trim().toLowerCase();
+            if (seen.has(text)) return false;
+            seen.add(text);
+            return true;
+        }).sort((a, b) => b.score - a.score || a.index - b.index);
+        let optionalCount = 0;
+        for (const item of optionalEntries) {
+            if (optionalCount >= maxOptional) break;
+            const len = recordChars(item.record);
+            if (used + len > budget) continue;
+            picked.push(item.record);
+            used += len;
+            optionalCount++;
+        }
+        return picked;
+    }
+    const direct = directEntries.map(item => item.record);
     if(!allowTexture || answers.world_texture_room?.choice!=='yes')return direct;
     let hash=2166136261;
     const rank=text=>{let value=hash;for(const char of text)value=Math.imul(value^char.codePointAt(0),16777619)>>>0;return value;};

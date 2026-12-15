@@ -115,6 +115,7 @@ function bindForm() {
     deps.document.getElementById('sr-relationship-direction')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('relationshipDirection', event.target.value)));
     deps.document.getElementById('sr-character-selection-mode')?.addEventListener('change', event => deps.runUiTask(deps.savePreference('characterSelectionMode', event.target.value)));
     deps.document.getElementById('sr-world-profile')?.addEventListener('change', (event) => deps.runUiTask((async()=>{await ensureSharedWorld(event.target.value);await deps.savePreference('selectedWorldId',event.target.value);})()));
+    deps.document.getElementById('sr-world-strictness')?.addEventListener('change', (event) => deps.runUiTask(deps.savePreference('worldInjectionStrictness', event.target.value)));
     for (const key of Object.keys(SEASONAL_OPTIONS)) deps.document.getElementById(`sr-season-${key}`)?.addEventListener('change', () => {
         const selected = Object.keys(SEASONAL_OPTIONS).filter(option => deps.document.getElementById(`sr-season-${option}`)?.checked);
         deps.runUiTask(deps.savePreference('seasonalReferences', selected).then(deps.setFormValues));

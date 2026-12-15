@@ -39,6 +39,7 @@ function record(create = false) {
         for(const key of ['scenePresetSlot','worldPresetSlot'])value.preferences[key]=normalizePresetSlot(value.preferences[key]);
         value.preferences.selectedWorldId = typeof value.preferences.selectedWorldId === 'string' && value.preferences.selectedWorldId ? value.preferences.selectedWorldId : deps.CHAT_DEFAULTS.selectedWorldId;
         value.preferences.worldSelectionMode = normalizeWorldSelection(value.preferences.worldSelectionMode);
+        value.preferences.worldInjectionStrictness = ['relaxed','balanced','strict'].includes(value.preferences.worldInjectionStrictness) ? value.preferences.worldInjectionStrictness : deps.CHAT_DEFAULTS.worldInjectionStrictness;
         value.preferences.seasonalReferences = normalizeSeasonalReferences(value.preferences.seasonalReferences);
         value.preferences.worldOccasions = normalizeOccasions(value.preferences.worldOccasions);
         value.preferences.advancedElements = [...new Set((Array.isArray(value.preferences.advancedElements) ? value.preferences.advancedElements : deps.ADVANCED_DEFAULT_ELEMENTS).filter((key) => deps.ADVANCED_ELEMENTS[key]))];

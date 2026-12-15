@@ -61,6 +61,7 @@ export const CHAT_DEFAULTS = {
     worldPresetSlot: {identifier:'main',side:'after'},
     selectedWorldId: 'current',
     worldSelectionMode: 'balanced',
+    worldInjectionStrictness: 'relaxed',
     seasonalReferences: [],
     worldOccasions: [],
     advancedEnabled: false,
