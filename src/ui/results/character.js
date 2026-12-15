@@ -12,8 +12,9 @@ function renderCharacterTurnResults() {
     const {settings, characterStore} = deps.readState();
     const root = deps.document.getElementById('sr-character-turn-results');
     const emotionRoot = deps.document.getElementById('sr-character-emotion-results');
+    const caption = deps.document.getElementById('sr-caption-character-turn');
     if (!root || !emotionRoot) return;
-    if (!characterStore.enabled) { root.innerHTML = '<div class="sr-empty-small">인물 판정을 켜면 이번 턴 결과를 표시합니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">감정 수집 대상이 없습니다.</div>'; return; }
+    if (!characterStore.enabled) { root.innerHTML = '<div class="sr-empty-small">인물 판정을 켜면 이번 턴 결과를 표시합니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">감정 수집 대상이 없습니다.</div>'; if (caption) caption.textContent = '사용 안 함'; return; }
     for (const card of root.querySelectorAll?.('[data-character-card-key]') || []) deps.characterCardOpen.set(card.dataset.characterCardKey,card.open);
     const currentRecord=deps.emotionStorage?.view(deps.record())||deps.record();
     const judgment = currentRecord?.lastJudgment || {};
@@ -35,7 +36,7 @@ function renderCharacterTurnResults() {
         const entry=[...characterStore.characters,...characterStore.npcs,characterStore.persona].filter(Boolean).find(item=>item.id===id);
         if(entry)trace.push({id:entry.id,name:entry.name,kind:entry.kind,index:trace.length,presence:'active',profileIds:[],emotionOnly:true});
     }
-    if (!trace.length) { root.innerHTML = '<div class="sr-empty-small">이번 판독 범위에서 개별 판정할 저장 인물이 없었습니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>'; return; }
+    if (!trace.length) { root.innerHTML = '<div class="sr-empty-small">이번 판독 범위에서 개별 판정할 저장 인물이 없었습니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>'; if (caption) caption.textContent = '대상 인물 없음'; return; }
     const emotionCards=[];
     root.innerHTML = `<p class="sr-help">인물 기록 ${Number(judgment.characterInjectionChars)||0} / ${Number(judgment.characterInjectionLimit)||5000}자 · 감정 자료 ${Number(judgment.characterStateChars)||0}자 · 육체 판정 ${Number(judgment.sexualInjectionChars)||0}자 · 갈등·세계관은 별도</p>` + trace.map((person) => {
         const prefix = 'character_' + person.index + '_';
@@ -85,6 +86,11 @@ function renderCharacterTurnResults() {
     }).join('');
     const fullCharacterText=String(judgment.characterDelivery?.text||'');
     if(fullCharacterText)root.insertAdjacentHTML('beforeend',`<details class="sr-trace"><summary>전체 인물 주입문 · ${fullCharacterText.length}자</summary><pre class="sr-preview">${deps.escapeHtml(fullCharacterText)}</pre></details>`);
+    if (caption) {
+        const activePeople = trace.filter(person => !person.emotionOnly);
+        const chars = Number(judgment.characterInjectionChars) || fullCharacterText.length || 0;
+        caption.textContent = activePeople.length ? `${activePeople.length}명${chars ? ` · ${chars.toLocaleString()}자` : ''}` : '감정값만 수집';
+    }
     emotionRoot.innerHTML=emotionCards.join('')||'<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>';
 }
 

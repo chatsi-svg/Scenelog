@@ -3,12 +3,17 @@ export function bindWorkspaceTabs({ document, dialog }) {
     const sceneMenu = dialog.querySelector('.sr-tabs');
     const scenePanel = document.getElementById('sr-workspace-scene-panel');
     const sceneDescription = document.getElementById('sr-scene-description');
+    const settingsButton = document.getElementById('sr-settings-button');
     let sceneTab = 'results';
+    let currentWorkspace = 'scene';
     function selectWorkspace(target, focus = false) {
+        currentWorkspace = target;
         const backlog = target === 'backlog';
         sceneMenu.hidden = backlog;
         scenePanel.hidden = backlog;
         sceneDescription.hidden = backlog;
+        settingsButton?.classList.remove('active');
+        settingsButton?.setAttribute('aria-pressed', 'false');
         for (const tab of tabs) {
             const selected = tab.dataset.srWorkspace === target;
             tab.setAttribute('aria-selected', String(selected));
@@ -40,9 +45,15 @@ export function bindWorkspaceTabs({ document, dialog }) {
             selectWorkspace('scene');
         });
     });
-    document.getElementById('sr-settings-button')?.addEventListener('click', () => {
+    settingsButton?.addEventListener('click', () => {
         sceneDescription.hidden = true;
         // Settings is a sibling of the scene workspace; release its flex height.
         scenePanel.hidden = true;
+        settingsButton.classList.add('active');
+        settingsButton.setAttribute('aria-pressed', 'true');
+    });
+    // 설정 화면 상단 복귀 버튼 클릭 시 직전 실행 탭(씬판독기/100로그)으로 복귀
+    document.getElementById('sr-settings-back')?.addEventListener('click', () => {
+        selectWorkspace(currentWorkspace, true);
     });
 }

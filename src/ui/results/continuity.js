@@ -15,7 +15,11 @@ function renderReasonerProfiles() {
 
 function renderContinuity() {
     const root=deps.document.getElementById('sr-continuity-results');if(!root)return;
+    const caption=deps.document.getElementById('sr-caption-continuity');
     const preview=deps.readState().backlogPreview?.()||{text:'',phase:'loading'};
+    if(caption){
+        caption.textContent=preview.phase==='disabled'?'사용 안 함':preview.phase==='loading'?'연결 대기':preview.text?`${preview.text.length.toLocaleString()}자 준비`:'주입 기억 없음';
+    }
     const note=deps.document.createElement('p');note.className='sr-help';
     note.textContent=preview.phase==='disabled'?'100로그 사용이 꺼져 있습니다.':preview.phase==='loading'?'100로그 연결 대기 중입니다.':preview.phase==='prepared'?'최근 주입 준비 내용입니다. 실제 전송 포함 여부는 주입 상태에서 확인하세요. 수정은 백로그 탭에서 할 수 있습니다.':'현재 기억의 주입 미리보기입니다. 수정은 백로그 탭에서 할 수 있습니다.';
     const content=deps.document.createElement('pre');content.className='sr-help';

@@ -21,7 +21,8 @@ async function serverRoot(){
     return root;
 }
 function restartAvailable(root){
-    return process.pid!==1&&!process.env.pm_id&&!process.env.PM2_HOME&&!process.env.INVOCATION_ID&&!process.env.KUBERNETES_SERVICE_HOST&&
+    // Windows(Start.bat 등)에서 숨김 프로세스로 재시작되면 콘솔 창이 사라지므로 수동 재시작으로 안내
+    return process.platform!=='win32'&&process.pid!==1&&!process.env.pm_id&&!process.env.PM2_HOME&&!process.env.INVOCATION_ID&&!process.env.KUBERNETES_SERVICE_HOST&&
         Boolean(process.argv[1])&&path.resolve(process.argv[1])===path.join(root,'server.js');
 }
 function restart(root){

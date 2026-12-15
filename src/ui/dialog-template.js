@@ -2,6 +2,7 @@ import {seasonalTemplate} from './seasonal.js';
 import {opportunitySettingsTemplate} from './opportunity-settings.js';
 import {behaviorToggleTemplate} from './behavior-toggle.js';
 import {presetSlotTemplate} from './preset-slots.js';
+import {TAB_ICONS} from './tab-icons.js';
 
 export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELATIONSHIP_DIRECTIONS, PROGRESSION_MODES, JUDGMENT_STYLES, DEVELOPMENT_STYLES, PACE_OPTIONS, PHYSICAL_PACES, ADVANCED_STYLES, ADVANCED_ELEMENTS}) {
     return `
@@ -12,58 +13,81 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                 ${behaviorToggleTemplate}
             </header>
             <nav class="sr-workspace-tabs" role="tablist" aria-label="확장 화면">
-                <button id="sr-workspace-scene" type="button" role="tab" data-sr-workspace="scene" aria-selected="true" aria-controls="sr-workspace-scene-panel" tabindex="0">씬판독기</button>
-                <button id="sr-workspace-backlog" type="button" role="tab" data-sr-workspace="backlog" aria-selected="false" aria-controls="sr-tab-backlog" tabindex="-1">100로그</button>
+                <button id="sr-workspace-scene" type="button" role="tab" data-sr-workspace="scene" aria-selected="true" aria-controls="sr-workspace-scene-panel" tabindex="0">${TAB_ICONS.workspaceScene}<span>씬판독기</span></button>
+                <button id="sr-workspace-backlog" type="button" role="tab" data-sr-workspace="backlog" aria-selected="false" aria-controls="sr-tab-backlog" tabindex="-1">${TAB_ICONS.workspaceBacklog}<span>100로그</span></button>
             </nav>
-            <nav class="sr-tabs" aria-label="씬판독기 메뉴"><button class="active" data-sr-tab="results">판독 결과</button><button data-sr-tab="flow">전개 설정</button><button data-sr-tab="conflict">갈등용 진행</button><button data-sr-tab="characters">인물 판정</button></nav>
+            <nav class="sr-tabs" aria-label="씬판독기 메뉴"><button class="active" data-sr-tab="results">${TAB_ICONS.results}<span>판독 결과</span></button><button data-sr-tab="flow">${TAB_ICONS.flow}<span>전개 설정</span></button><button data-sr-tab="conflict">${TAB_ICONS.conflict}<span>갈등용 진행</span></button><button data-sr-tab="characters">${TAB_ICONS.characters}<span>인물 판정</span></button></nav>
             <main class="sr-main">
                 <section id="sr-current-status-panel" class="sr-current-status-panel" aria-label="현재 상태 상세" tabindex="0" hidden></section><p id="sr-failure-stop" class="sr-help" role="alert" hidden></p>
                 <section id="sr-workspace-scene-panel" class="sr-workspace-scene-panel" role="tabpanel" aria-labelledby="sr-workspace-scene">
                 <div id="sr-scene-description" class="sr-workspace-description sr-workspace-overview"><strong>인물의 성격을 분석해 주입하고 현재 장면을 보조, 주입</strong></div>
                 <div id="sr-tab-results" class="sr-tab-panel active">
                     <div class="sr-run-row"><div id="sr-live-status">판독 대기</div><button id="sr-run" class="menu_button"><i class="fa-solid fa-bolt"></i> 지금 판독</button></div>
-                    <section class="sr-summary-card"><h3>이번 턴 인물 판정</h3><p class="sr-help sr-explanation">인물별로 수집한 감정값을 보여줍니다.</p><div id="sr-character-emotion-results"><div class="sr-empty-small">아직 감정 결과가 없습니다.</div></div></section>
+                    <section class="sr-summary-card"><h3>이번 턴 인물 판정</h3><p class="sr-help sr-explanation">이번 대화에서 읽은 인물별 감정 상태입니다.</p><div id="sr-character-emotion-results"><div class="sr-empty-small">아직 감정 결과가 없습니다.</div></div></section>
                     <section class="sr-summary-card"><h3>이번 턴 최종 적용</h3><div id="sr-turn-summary" class="sr-summary-grid"></div></section>
-                    <section class="sr-summary-card sr-active-dashboard"><h3>현재 사건·인물 현황</h3><p class="sr-criteria-note sr-explanation">이번 턴의 사건·인물 적용 여부와 긍정·부정 방향을 표시합니다.</p><div id="sr-profile-status"></div></section>
-                    <details class="sr-details"><summary><span>세계관 주입 결과</span><small>세계관·Jev 판정·실제 주입</small></summary><div id="sr-world-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></details>
-                    <details class="sr-details"><summary><span>인물 판독 주입문</span><small>인물별 주입 엔트리</small></summary><div id="sr-character-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></details>
+                    <section class="sr-summary-card sr-active-dashboard"><h3>현재 사건·인물 현황</h3><p class="sr-criteria-note sr-explanation">지금 진행 중인 사건과 등장 인물의 분위기를 보여줍니다.</p><div id="sr-profile-status"></div></section>
+                    <details class="sr-details"><summary><span>세계관 주입 결과</span><small id="sr-caption-world">세계관·Jev 판정·실제 주입</small></summary><div id="sr-world-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></details>
+                    <details class="sr-details"><summary><span>인물 판독 주입문</span><small id="sr-caption-character-turn">인물별 주입 엔트리</small></summary><div id="sr-character-turn-results"><div class="sr-empty-small">아직 판독 결과가 없습니다.</div></div></details>
                     <details class="sr-details"><summary><span>장면·관계 판독</span><small id="sr-caption-scene">판독 대기</small></summary><div id="sr-scene-relation"></div></details>
                     <details class="sr-details"><summary><span>사건·NPC 진행</span><small id="sr-caption-event">판독 대기</small></summary><div id="sr-event-npc"></div></details>
                     <details id="sr-advanced-results" class="sr-details"><summary><span>고급 전개 판정</span><small id="sr-caption-advanced">사용 안 함</small></summary><div id="sr-advanced-judgment"></div></details>
-                    <details class="sr-details"><summary><span>100로그 수집</span><small>주입 내용 보기</small></summary><div id="sr-continuity-results"></div></details>
+                    <details class="sr-details"><summary><span>100로그 수집</span><small id="sr-caption-continuity">주입 내용 보기</small></summary><div id="sr-continuity-results"></div></details>
                     <details class="sr-details"><summary><span>갈등·실행 점검</span><small id="sr-caption-quality">판독 대기</small></summary><div id="sr-conflict-quality"></div></details>
-                    <details class="sr-details"><summary><span>저장 상태·주입 준비본</span><small>채팅방별 기록</small></summary><p class="sr-criteria-note sr-explanation">아래는 위치별로 나누기 전의 통합 준비본입니다. 실제 전송 포함 여부는 실행 흐름에서, 인물 전달 내용은 마지막 인물 분석 전송에서 확인하세요.</p><div id="sr-stored-state"></div><div class="sr-section-divider">통합 주입 준비본</div><pre id="sr-prompt-preview" class="sr-preview"></pre></details>
+                    <details class="sr-details"><summary><span>저장 상태·주입 준비본</span><small id="sr-caption-storage">채팅방별 기록</small></summary><p class="sr-criteria-note sr-explanation">아래는 위치별로 나누기 전의 통합 준비본입니다. 실제 전송 포함 여부는 실행 흐름에서, 인물 전달 내용은 마지막 인물 분석 전송에서 확인하세요.</p><div id="sr-stored-state"></div><div class="sr-section-divider">통합 주입 준비본</div><pre id="sr-prompt-preview" class="sr-preview"></pre></details>
                 </div>
                 <div id="sr-tab-flow" class="sr-tab-panel">
-                    <section class="sr-control-card"><label for="sr-world-profile">현재 세계관</label><select id="sr-world-profile" class="text_pole"></select><p class="sr-help sr-explanation">기본은 프리셋 세계관입니다. 다른 세계관은 하나만 선택하세요. 추가·수정은 아래 고급 전개에서 합니다.</p>${seasonalTemplate()}</section>
-                    <section class="sr-control-card"><label for="sr-world-direction">세계 반응 방향</label><select id="sr-world-direction" class="text_pole">${optionsHtml(WORLD_DIRECTIONS)}</select><p class="sr-help sr-explanation">프리셋의 분위기는 유지하며, 세계가 유저에게 반응하는 방향을 정합니다.</p></section>
-
-                    <section class="sr-control-card"><label for="sr-relationship-direction">캐릭터→유저 관계 방향</label><select id="sr-relationship-direction" class="text_pole">${optionsHtml(RELATIONSHIP_DIRECTIONS)}</select><p class="sr-help sr-explanation">선택한 관계 방향을 유지하며, Jev가 이번 턴의 변화와 크기를 판정합니다.</p></section>
-                    <section class="sr-control-card"><label for="sr-development-style">기본 전개 성향</label><select id="sr-development-style" class="text_pole">${optionsHtml(DEVELOPMENT_STYLES)}</select><p class="sr-help sr-explanation">정적은 감정·대화, 동적은 행동·상황 변화 중심입니다. 균형은 둘을 섞습니다. 동적은 전개가 더 빠르게 느껴질 수 있습니다.</p><p id="sr-basic-progression-note" class="sr-help sr-explanation">고급 이벤트에도 적용합니다. 3회 연속 정체로 판독되면 선택한 성향 안에서 다른 반응을 유도합니다. 글의 호흡은 프리셋을 따릅니다.</p><label class="checkbox_label"><input id="sr-world-agency" type="checkbox"><span><strong>세계 능동성</strong></span></label><p class="sr-help sr-explanation">인물이 성격·목적·장소에 맞게 먼저 움직이도록 돕습니다.</p></section>
-                    <section class="sr-control-card"><div class="sr-grid-2"><div><label for="sr-relationship-pace">관계 진전 속도</label><select id="sr-relationship-pace" class="text_pole">${optionsHtml(PACE_OPTIONS)}</select></div><div><label for="sr-resolution-pace">사건 해결 속도</label><select id="sr-resolution-pace" class="text_pole">${optionsHtml(PACE_OPTIONS)}</select></div></div><p class="sr-help sr-explanation">관계 속도는 가까워지거나 멀어지는 정도, 사건 속도는 해결에 다가가는 정도입니다. 근거 없는 변화나 반복 지연은 피합니다.</p></section>
-                    <section class="sr-control-card"><label for="sr-physical-intimacy-pace">육체적 진행 단계</label><select id="sr-physical-intimacy-pace" class="text_pole">${optionsHtml(PHYSICAL_PACES)}</select><p class="sr-help sr-explanation">관계 감정과 별개로 육체적 행동의 진행 정도를 정합니다. 느린 단계에서는 욕망을 행동으로 옮기지 않을 수 있습니다.</p></section>
+                    <section class="sr-control-card sr-flow-world-card"><label for="sr-world-profile">현재 세계관</label><select id="sr-world-profile" class="text_pole"></select><p class="sr-help sr-explanation">기본은 프리셋 세계관입니다. 다른 세계관을 쓰려면 하나만 골라 주세요.</p>${seasonalTemplate()}</section>
+                    <section class="sr-control-card sr-flow-group-card">
+                        <div class="sr-grid-2">
+                            <div><label for="sr-world-direction">세계 반응 방향</label><select id="sr-world-direction" class="text_pole">${optionsHtml(WORLD_DIRECTIONS)}</select></div>
+                            <div><label for="sr-relationship-direction">캐릭터→유저 관계</label><select id="sr-relationship-direction" class="text_pole">${optionsHtml(RELATIONSHIP_DIRECTIONS)}</select></div>
+                        </div>
+                        <div class="sr-grid-2 sr-flow-subrow">
+                            <div><label for="sr-development-style">기본 전개 성향</label><select id="sr-development-style" class="text_pole">${optionsHtml(DEVELOPMENT_STYLES)}</select></div>
+                            <div class="sr-flow-inline-check"><label class="checkbox_label"><input id="sr-world-agency" type="checkbox"><span><strong>세계 능동성</strong></span></label><p class="sr-help sr-explanation">인물이 성격·상황에 맞게 먼저 움직입니다.</p></div>
+                        </div>
+                        <p id="sr-basic-progression-note" class="sr-help sr-explanation">정적은 대화·감정, 동적은 행동·사건 중심입니다. 흐름이 3턴 연속 막히면 자연스럽게 변화를 유도합니다.</p>
+                    </section>
+                    <section class="sr-control-card sr-flow-pace-card">
+                        <div class="sr-grid-3">
+                            <div><label for="sr-relationship-pace">관계 진전 속도</label><select id="sr-relationship-pace" class="text_pole">${optionsHtml(PACE_OPTIONS)}</select></div>
+                            <div><label for="sr-resolution-pace">사건 해결 속도</label><select id="sr-resolution-pace" class="text_pole">${optionsHtml(PACE_OPTIONS)}</select></div>
+                            <div><label for="sr-physical-intimacy-pace">육체적 진행 단계</label><select id="sr-physical-intimacy-pace" class="text_pole">${optionsHtml(PHYSICAL_PACES)}</select></div>
+                        </div>
+                        <p class="sr-help sr-explanation">관계·사건·스킨십이 얼마나 빠르게 진행될지 정합니다. 느리게 할수록 여운을 오래 둡니다.</p>
+                    </section>
                     ${opportunitySettingsTemplate()}
 
-                    <section id="sr-tab-advanced" class="sr-advanced-settings">
-                    <section class="sr-settings-card"><h3>고급 전개</h3><label class="checkbox_label"><input id="sr-advanced-enabled" type="checkbox"><span><strong>고급 전개 사용하기</strong></span></label><p class="sr-help sr-explanation">선택한 요소를 평소 전개와 새 사건에 반영합니다. 관계·사건 속도와 갈등 설정도 함께 적용합니다.</p><p class="sr-help sr-explanation">발생 확률은 위의 새 사건·인물 생성에서 조절합니다.</p></section>
-                        <div id="sr-advanced-settings-content" hidden>
-
-                    <section class="sr-settings-card"><h3>사용할 요소</h3><div class="sr-chip-grid">${Object.entries(ADVANCED_ELEMENTS).map(([key, label]) => `<label class="checkbox_label"><input id="sr-advanced-${key}" type="checkbox"><span>${escapeHtml(label)}</span></label>`).join('')}</div><p class="sr-help sr-explanation">장면에 맞는 방향을 중심으로 인물과 이야기가 움직입니다. 매턴 새 사건을 만들지는 않습니다.</p></section>
-                    <section class="sr-settings-card"><h3>고급 세계관</h3><p class="sr-help sr-explanation">현재 장면에 직접 필요한 규칙을 우선합니다. 장면에 여유가 있으면 어울리는 보조 설정만 0~2개 덧붙이며, 대화·행동을 방해하거나 새 사건을 강제하지 않습니다. 추가 판독 호출은 없습니다.</p><details id="sr-world-advanced" class="sr-settings-collapsible"><summary>고급 세계관 추가</summary><p class="sr-help sr-explanation">제작 명령문을 복사해 사용하는 AI 웹사이트에 원하는 세계관 설명과 함께 넣으세요. 완성된 JSON 파일을 올리면 검증 후 공용 라이브러리에 저장합니다. 사용할 세계관은 위의 현재 세계관에서 선택하세요.</p><div class="sr-action-row"><button id="sr-world-advanced-copy" type="button" class="menu_button">제작 명령문 복사</button><label class="menu_button sr-file-button">JSON 파일 업로드<input id="sr-world-advanced-file" type="file" accept="application/json,.json" hidden></label></div><p id="sr-world-advanced-status" class="sr-help" aria-live="polite">파일 업로드 시 형식과 항목을 검사합니다.</p></details></section>
-
+                    <section id="sr-tab-advanced" class="sr-advanced-settings sr-settings-card sr-advanced-shell">
+                        <div class="sr-advanced-head">
+                            <h3>고급 전개</h3>
+                            <label class="checkbox_label"><input id="sr-advanced-enabled" type="checkbox"><span><strong>고급 전개 사용하기</strong></span></label>
+                        </div>
+                        <p class="sr-help sr-explanation">선택한 재미 요소를 평소 전개와 새 사건에 자연스럽게 섞어줍니다. (선택 사항)</p>
+                        <div id="sr-advanced-settings-content" class="sr-advanced-inner" hidden>
+                            <div class="sr-advanced-block">
+                                <h4>사용할 요소</h4>
+                                <div class="sr-chip-grid">${Object.entries(ADVANCED_ELEMENTS).map(([key, label]) => `<label class="checkbox_label"><input id="sr-advanced-${key}" type="checkbox"><span>${escapeHtml(label)}</span></label>`).join('')}</div>
+                                <p class="sr-help sr-explanation">장면에 어울리는 요소만 골라 반영하며, 매턴 억지로 사건을 만들지 않습니다.</p>
+                            </div>
+                            <div class="sr-advanced-block">
+                                <h4>고급 세계관 <small class="sr-optional-tag">선택 사항</small></h4>
+                                <p class="sr-help sr-explanation">추가하지 않아도 기본 세계관으로 문제없이 동작합니다. 나만의 상세한 세계관 규칙을 넣고 싶을 때만 활용해 보세요.</p>
+                                <details id="sr-world-advanced" class="sr-settings-collapsible"><summary>고급 세계관 추가하기</summary><p class="sr-help sr-explanation">제작 명령문을 복사해 외부 AI에 세계관 설명과 함께 넣은 뒤, 완성된 JSON 파일을 올려주세요. 저장 후 위 ‘현재 세계관’에서 고를 수 있습니다.</p><div class="sr-action-row"><button id="sr-world-advanced-copy" type="button" class="menu_button">제작 명령문 복사</button><label class="menu_button sr-file-button">JSON 파일 업로드<input id="sr-world-advanced-file" type="file" accept="application/json,.json" hidden></label></div><p id="sr-world-advanced-status" class="sr-help" aria-live="polite">파일을 올리면 형식을 자동으로 검사합니다.</p></details>
+                            </div>
                         </div>
                     </section>
                 </div>
                 <div id="sr-tab-conflict" class="sr-tab-panel">
-                    <section class="sr-settings-card"><h3>부정 편향 우선순위</h3><label class="checkbox_label"><input id="sr-negative-priority" type="checkbox"><span><strong>부정 편향을 최우선으로 사용</strong></span></label><p class="sr-help sr-explanation">켜면 이 탭의 활성화된 원문 빠답을 관계·사건·NPC·속도 지시보다 우선합니다. 다른 전개도 이 방향을 유지합니다.</p></section>
-                    <section class="sr-settings-card"><h3>⚔️ 싸움조장</h3><label class="checkbox_label"><input id="sr-fight-sustain" type="checkbox"><span><strong>싸움 유지</strong></span></label><label class="checkbox_label"><input id="sr-villain-enabled" type="checkbox"><span><strong>빌런 자동</strong></span></label><label class="checkbox_label"><input id="sr-social-enabled" type="checkbox"><span><strong>갈등 속 NPC 활성화</strong></span></label><p class="sr-help sr-explanation">싸움 유지·빌런은 Jev가 장면별로 판정합니다. 갈등 속 NPC는 참여 중이거나 이번 응답에 등장할 때 적용합니다.</p><div class="sr-action-row"><button id="sr-reset-villain" class="menu_button">현재 빌런 종료 · 새 추첨 대기</button></div></section>
-                    <section class="sr-settings-card"><h3>🌍 세계·관계 편향</h3><label class="checkbox_label"><input id="sr-world-hostility" type="checkbox"><span><strong>세계 적대성</strong></span></label><label class="checkbox_label"><input id="sr-npc-user" type="checkbox"><span><strong>NPC 특별취급 방지</strong></span></label><label class="checkbox_label"><input id="sr-user-misfortune" type="checkbox"><span><strong>유저 불운</strong></span></label><p class="sr-help sr-explanation">켜진 항목은 롤플 응답마다 적용됩니다. OOC 입력에는 넣지 않습니다.</p></section>
+                    <section class="sr-settings-card"><h3>부정 편향 우선순위</h3><label class="checkbox_label"><input id="sr-negative-priority" type="checkbox"><span><strong>부정 편향을 최우선으로 사용</strong></span></label><p class="sr-help sr-explanation">켜면 아래 갈등 설정을 다른 관계·사건 설정보다 먼저 적용합니다.</p></section>
+                    <section class="sr-settings-card"><h3>⚔️ 싸움조장</h3><label class="checkbox_label"><input id="sr-fight-sustain" type="checkbox"><span><strong>싸움 유지</strong></span></label><label class="checkbox_label"><input id="sr-villain-enabled" type="checkbox"><span><strong>빌런 자동</strong></span></label><label class="checkbox_label"><input id="sr-social-enabled" type="checkbox"><span><strong>갈등 속 NPC 활성화</strong></span></label><p class="sr-help sr-explanation">싸움이 너무 빨리 끝나지 않게 유지하거나, 상황에 맞는 빌런·갈등 NPC를 투입합니다.</p><div class="sr-action-row"><button id="sr-reset-villain" class="menu_button">현재 빌런 종료 · 새 추첨 대기</button></div></section>
+                    <section class="sr-settings-card"><h3>🌍 세계·관계 편향</h3><label class="checkbox_label"><input id="sr-world-hostility" type="checkbox"><span><strong>세계 적대성</strong></span></label><label class="checkbox_label"><input id="sr-npc-user" type="checkbox"><span><strong>NPC 특별취급 방지</strong></span></label><label class="checkbox_label"><input id="sr-user-misfortune" type="checkbox"><span><strong>유저 불운</strong></span></label><p class="sr-help sr-explanation">켜둔 항목은 매 RP 답변마다 적용됩니다. (OOC 입력에는 적용되지 않아요)</p></section>
                     <details id="sr-owner-card" class="sr-settings-card sr-owner-details" hidden><summary>개발자 모드</summary><div class="sr-owner-body"><label class="checkbox_label"><input id="sr-private-prompt-enabled" type="checkbox"><span><strong>이 채팅에서 전용 원문 사용</strong></span></label><label for="sr-owner-prompt">전용 원문</label><textarea id="sr-owner-prompt" class="text_pole" rows="8" placeholder="전용 원문을 붙여 넣으세요."></textarea><div class="sr-action-row"><button id="sr-owner-save" class="menu_button">전용 저장소에 저장</button></div><p class="sr-help sr-explanation">원문은 SillyTavern의 씬판독기 전용 폴더에 저장됩니다. GitHub에는 올라가지 않습니다.</p></div></details>
                 </div>
                 <div id="sr-tab-characters" class="sr-tab-panel">
-                    <section class="sr-settings-card"><h3>인물 고급 판정</h3><label class="checkbox_label"><input id="sr-character-enabled" type="checkbox"><span><strong>인물 판정 사용</strong></span></label></section>
-                    <details class="sr-settings-card sr-settings-collapsible" open><summary>감정 수집</summary><div class="sr-emotion-controls"><label class="checkbox_label"><input id="sr-profile-emotion" type="checkbox"><span>확장 연결모델로 감정 판정 · 현재 채팅</span></label><button id="sr-emotion-now" type="button" class="menu_button">빠진 감정 수집</button></div><p class="sr-help sr-explanation">켜면 답변 후 확장 연결모델이 감정을 읽고, 끄면 롤플 모델이 답변과 함께 상태를 만듭니다. 다음 턴 판정에 참고합니다. ‘빠진 감정 수집’은 체크 여부와 관계없이 설정의 연결 프로필로 실행합니다. 최근 답변에서 값이 없는 인물만 읽으며, 앞선 RP 2턴과 현재 입력도 참고합니다. 저장된 값과 0%는 유지합니다.</p></details>
-                    <details class="sr-settings-card sr-settings-collapsible sr-injection-settings" open><summary>판독 주입 설정</summary><label for="sr-character-selection-mode">인물 기록 관련성 · 현재 채팅</label><select id="sr-character-selection-mode" class="text_pole"><option value="strict">엄격 · 직접 쓰일 근거</option><option value="balanced">균형 · 감정·관계·표현 근거까지</option><option value="rich">풍부 · 어울리는 개성 표현까지</option></select><p class="sr-help sr-explanation">명시된 단어가 없어도 장면에서 자연스럽게 연결되면 참고합니다. 범위에 맞는 기록을 골라 기존 분량 안에 넣고, 중복이나 개수를 채우기 위한 자료는 더하지 않습니다. 추가 검수나 모델 호출은 없습니다.</p><label for="sr-character-volume">캐릭터·페르소나 판독 주입량 · 현재 채팅</label><select id="sr-character-volume" class="text_pole"><option value="basic">간결 · 전체 3,000자</option><option value="generous">기본 · 전체 5,000자</option><option value="detailed">상세 · 전체 8,000자</option></select><label for="sr-npc-record-limit">NPC 기록 분량 · 현재 채팅</label><select id="sr-npc-record-limit" class="text_pole"><option value="2">간결 · NPC당 기록 700자</option><option value="3">기본 · NPC당 기록 1,200자</option><option value="4">상세 · NPC당 기록 2,000자</option></select><p class="sr-help sr-explanation">관련성 순위에 따라 핵심 근거와 유용한 간접 근거를 완전한 기록 단위로 담습니다. 개수를 채우지 않으며 전체 분량은 모든 인물이 공유합니다. NPC 기록은 개별 분량도 적용하고, 감정 자료·관계·갈등·세계관은 별도로 관리합니다.</p><label class="checkbox_label"><input id="sr-user-impersonation" type="checkbox"><span><strong>이 채팅에서 유저 사칭 허용</strong></span></label><p class="sr-help sr-explanation">켜면 페르소나의 행동·대사도 판정합니다. 비밀은 다른 인물에게 넘기지 않으며, 미정 행동은 발생한 사실로 저장하지 않습니다.</p><p class="sr-help sr-explanation">NPC의 분노·기쁨·두려움·슬픔은 기본 수집합니다. NPC 목록의 ‘성적 충동·자제력 추가 판독’을 켜면 두 항목도 추가합니다. 일반 감정 수집은 유지됩니다.</p><p class="sr-help sr-explanation">원본 시트는 카드·로어북에서 관리하세요. 가져온 시트는 JSON 만들기와 최신 여부 확인에 사용합니다. 매턴 Jev에는 원본 대신 필요한 판독 기록만 보냅니다.</p></details>
+                    <section class="sr-settings-card"><h3>인물 고급 판정</h3><label class="checkbox_label"><input id="sr-character-enabled" type="checkbox"><span><strong>인물 판정 사용</strong></span></label><label class="checkbox_label"><input id="sr-user-impersonation" type="checkbox"><span><strong>이 채팅에서 유저 사칭 허용</strong></span></label><p class="sr-help sr-explanation">AI가 유저의 행동·대사를 대신 서술하는 사칭을 허용할 때 체크하세요. 켜면 페르소나의 행동·대사도 함께 판정하며, 비밀은 다른 인물에게 넘기지 않습니다.</p></section>
+                    <details class="sr-settings-card sr-settings-collapsible" open><summary>감정 수집</summary><div class="sr-emotion-controls"><label class="checkbox_label"><input id="sr-profile-emotion" type="checkbox"><span>확장 연결모델로 감정 판정 · 현재 채팅</span></label><button id="sr-emotion-now" type="button" class="menu_button">빠진 감정 수집</button></div><p class="sr-help sr-explanation">롤플 모델이 감정값을 잘 반환하지 못할 때 이 옵션을 켜서 확장 연결모델로 수집해 보세요. 끄면 롤플 모델이 답변과 함께 감정 상태를 만듭니다. ‘빠진 감정 수집’은 체크 여부와 관계없이 설정의 연결 프로필로 누락된 인물의 감정만 보충합니다.</p></details>
+                    <details class="sr-settings-card sr-settings-collapsible sr-injection-settings" open><summary>판독 주입 설정</summary><label for="sr-character-selection-mode">인물 기록 관련성 · 현재 채팅</label><select id="sr-character-selection-mode" class="text_pole"><option value="strict">엄격 · 직접 쓰일 근거</option><option value="balanced">균형 · 감정·관계·표현 근거까지</option><option value="rich">풍부 · 어울리는 개성 표현까지</option></select><p class="sr-help sr-explanation">명시된 단어가 없어도 장면에서 자연스럽게 연결되면 참고합니다. 범위에 맞는 기록을 골라 기존 분량 안에 넣고, 중복이나 개수를 채우기 위한 자료는 더하지 않습니다. 추가 검수나 모델 호출은 없습니다.</p><label for="sr-character-volume">캐릭터·페르소나 판독 주입량 · 현재 채팅</label><select id="sr-character-volume" class="text_pole"><option value="basic">간결 · 전체 3,000자</option><option value="generous">기본 · 전체 5,000자</option><option value="detailed">상세 · 전체 8,000자</option></select><label for="sr-npc-record-limit">NPC 기록 분량 · 현재 채팅</label><select id="sr-npc-record-limit" class="text_pole"><option value="2">간결 · NPC당 기록 700자</option><option value="3">기본 · NPC당 기록 1,200자</option><option value="4">상세 · NPC당 기록 2,000자</option></select><p class="sr-help sr-explanation">관련성 순위에 따라 핵심 근거와 유용한 간접 근거를 완전한 기록 단위로 담습니다. 개수를 채우지 않으며 전체 분량은 모든 인물이 공유합니다. NPC 기록은 개별 분량도 적용하고, 감정 자료·관계·갈등·세계관은 별도로 관리합니다.</p><p class="sr-help sr-explanation">NPC의 분노·기쁨·두려움·슬픔은 기본 수집합니다. NPC 목록의 ‘성적 충동·자제력 추가 판독’을 켜면 두 항목도 추가합니다. 일반 감정 수집은 유지됩니다.</p><p class="sr-help sr-explanation">원본 시트는 카드·로어북에서 관리하세요. 가져온 시트는 JSON 만들기와 최신 여부 확인에 사용합니다. 매턴 Jev에는 원본 대신 필요한 판독 기록만 보냅니다.</p></details>
 
                     <section class="sr-settings-card sr-character-home">
                         <h3>저장된 인물</h3><p class="sr-help sr-explanation">인물을 추가하고, 저장한 날짜별 판독시트를 확인합니다.</p>
@@ -91,11 +115,17 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                     <div id="sr-backlog-memory-slot" class="hundredlog-panel"></div>
                 </div>
                 <div id="sr-tab-settings" class="sr-tab-panel">
-                    <nav class="sr-settings-tabs" role="tablist" aria-label="확장 설정">
-                        <button id="sr-settings-tab-shared" type="button" role="tab" data-sr-settings-tab="shared" aria-selected="true" aria-controls="sr-settings-shared" tabindex="0">통합관리설정</button>
-                        <button id="sr-settings-tab-scene" type="button" role="tab" data-sr-settings-tab="scene" aria-selected="false" aria-controls="sr-settings-scene" tabindex="-1">씬판독기설정</button>
-                        <button id="sr-settings-tab-backlog" type="button" role="tab" data-sr-settings-tab="backlog" aria-selected="false" aria-controls="sr-settings-backlog" tabindex="-1">100로그설정</button>
-                    </nav>
+                    <div class="sr-settings-sticky-top">
+                        <div class="sr-settings-return-bar">
+                            <button id="sr-settings-back" type="button" class="menu_button sr-settings-back-button">← 실행 탭으로 돌아가기</button>
+                            <span class="sr-settings-badge">설정 모드</span>
+                        </div>
+                        <nav class="sr-settings-tabs" role="tablist" aria-label="확장 설정">
+                            <button id="sr-settings-tab-shared" type="button" role="tab" data-sr-settings-tab="shared" aria-selected="true" aria-controls="sr-settings-shared" tabindex="0">${TAB_ICONS.settingsShared}<span>통합관리설정</span></button>
+                            <button id="sr-settings-tab-scene" type="button" role="tab" data-sr-settings-tab="scene" aria-selected="false" aria-controls="sr-settings-scene" tabindex="-1">${TAB_ICONS.settingsScene}<span>씬판독기설정</span></button>
+                            <button id="sr-settings-tab-backlog" type="button" role="tab" data-sr-settings-tab="backlog" aria-selected="false" aria-controls="sr-settings-backlog" tabindex="-1">${TAB_ICONS.settingsBacklog}<span>100로그설정</span></button>
+                        </nav>
+                    </div>
                     <section id="sr-settings-shared" class="sr-settings-section" role="tabpanel" aria-labelledby="sr-settings-tab-shared">
                         <div class="sr-plugin-update-control"><button id="sr-plugin-update-button" type="button" class="menu_button">플러그인 업데이트</button><div id="sr-plugin-update-progress" class="sr-settings-card" role="status" hidden></div></div>
                         <section class="sr-settings-card"><h3>확장 사용</h3>

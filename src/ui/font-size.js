@@ -10,10 +10,15 @@ export function bindFontSize({ dialog, window }) {
     };
     function apply(value, save = false) {
         const percent = normalize(value), zoom = percent / 100;
+        const scale = String(.9 * zoom), min = `${10 * zoom}px`;
         dialog.dataset.largeText = String(percent > 100);
-        dialog.style.setProperty('--sr-font-zoom', String(zoom));
-        dialog.style.setProperty('--sr-text-scale', String(.9 * zoom));
-        dialog.style.setProperty('--sr-text-min', `${10 * zoom}px`);
+        // 메인 다이얼로그와 body에 열리는 보조 다이얼로그 모두에 글자 크기 변수 동기화
+        for (const target of [dialog, dialog.ownerDocument?.documentElement]) {
+            if (!target?.style) continue;
+            target.style.setProperty('--sr-font-zoom', String(zoom));
+            target.style.setProperty('--sr-text-scale', scale);
+            target.style.setProperty('--sr-text-min', min);
+        }
         slider.value = String(percent);
         slider.setAttribute('aria-valuetext', `${percent}%`);
         output.textContent = `${percent}%`;

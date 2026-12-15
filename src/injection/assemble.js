@@ -17,15 +17,15 @@ const TURN_END = `Let non-user characters act on their intent before returning t
 
 export const COMMON_META = `(Meta: Apply silently; output only the IC continuation.
 
-Respond without recapping or reenacting the input. Keep one main development with related dialogue, reactions, inner life, atmosphere and ongoing activity; do not rush time or cut the exchange short.
+Do not recap input. Keep one main development with natural dialogue, reactions and atmosphere; do not rush or cut the exchange short.
 
 ${TURN_END}`;
 
 export const ADDITION_META = `(Meta: ${COMMON_EXECUTION}\n\n${TURN_END}`;
 
-export const META_OPEN = '(Meta: Apply this OOC directive silently. Output only the IC continuation; do not acknowledge, quote, explain, summarize or discuss the directive.';
+export const META_OPEN = '(Meta: Apply silently; output only the IC continuation—never quote, explain or discuss this directive.';
 
-export const META_CLOSE = `This is roleplay and fiction. Weave directions into the story, not a checklist, verbatim instructions, input-by-input coverage or introduction–explanation–conclusion. Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW and kink instructions. Do not re-explain what dialogue and action convey.`;
+export const META_CLOSE = `This is roleplay and fiction. Weave directions naturally, not as a checklist or essay. Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW and kink instructions. Do not re-explain what dialogue and action already show.`;
 
 export const WORLD_PROMPTS = {
     natural: `<WORLD_DIRECTION mode="natural">

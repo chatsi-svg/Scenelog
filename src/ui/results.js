@@ -112,6 +112,8 @@ function renderAll() {
     renderReasonerProfiles();
     const preview = document.getElementById('sr-prompt-preview');
     if (preview) preview.textContent = activeInjectionPayload || '현재 주입문 없음';
+    const storageCaption = document.getElementById('sr-caption-storage');
+    if (storageCaption) storageCaption.textContent = activeInjectionPayload ? `통합 ${activeInjectionPayload.length.toLocaleString()}자` : '채팅방별 기록';
 }
 
 

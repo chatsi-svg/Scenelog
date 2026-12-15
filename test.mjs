@@ -167,7 +167,7 @@ assert.match(source, /document\.execCommand\('copy'\)/);
 assert.match(source, /dialog\?\.open \? dialog : document\.body/);
 assert.match(source, /ConnectionManagerRequestService/);
 assert.doesNotMatch(source, /enableCorsProxy/);
-assert.match(css, /\.sr-tabs \{[^\n]*grid-template-columns: repeat\(5/);
+assert.match(css, /\.sr-tabs \{[^\n]*grid-template-columns: repeat\(4/);
 assert.match(css, /@media[\s\S]*\.sr-tabs \{ grid-template-columns: repeat\(2/);
 assert.match(css, /100dvh/);
 assert.match(css, /@media \(max-width: 600px\)/);

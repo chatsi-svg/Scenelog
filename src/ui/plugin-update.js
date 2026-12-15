@@ -25,7 +25,8 @@ export function bindPluginUpdate(deps){
                 const state=await request('/plugin-update/status');
                 const labels={starting:'업데이트 준비 중…',downloading:'최신 플러그인 받는 중…',verifying:'파일 검증·교체 중…',restarting:'설치 완료 · 서버를 다시 시작하는 중…',restart_required:'설치 완료 · 서버를 수동으로 다시 시작해 주세요.',current:'이미 최신 플러그인입니다.',failed:'업데이트 실패 · 기존 플러그인을 유지했습니다.'};
                 show(labels[state.stage]||'상태 확인 중…');
-                if(state.stage==='current'){await wait(700);deps.window.location.reload();return;}
+                // 이미 최신 버전이면 불필요한 페이지 새로고침 없이 안내만 유지
+                if(state.stage==='current'){button.disabled=false;return;}
                 if(state.stage==='failed'||state.stage==='restart_required'){button.disabled=false;return;}
                 if(state.stage==='restarting'){
                     for(let probe=0;probe<45&&panel.isConnected;probe++){

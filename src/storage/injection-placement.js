@@ -61,7 +61,11 @@ export function createInjectionPlacement({host,getSettings,getPreferences,saveSe
     async function character(enabled){return task(async()=>{
         const current=read(),target=getSettings();if(!current.available)throw Error('현재 프리셋을 선택해 주세요.');
         const mode=typeof enabled==='boolean'?(enabled?'weave':'depth'):enabled;
-        if(!['weave','depth'].includes(mode))throw Error('인물 주입 방식을 확인해 주세요.');
+        if(!['weave','depth','entry'].includes(mode))throw Error('인물 주입 방식을 확인해 주세요.');
+        if(mode==='entry'){
+            const prompt=current.preset.prompts.find(p=>p.identifier===PRESET_ENTRIES.character.identifier);
+            if(!prompt||!entryHasMacro(prompt,'character'))throw Error('목록에서 주입할 자리를 먼저 선택해 주세요.');
+        }
         const next=draft();Object.assign(next.profiles[current.key],{character:mode,characterMacroEnabled:mode==='weave'});
         if(next.profiles[current.key].pendingKind==='character')delete next.profiles[current.key].pendingKind;
         await commit(next,target,current.key);
