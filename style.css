@@ -1873,8 +1873,117 @@
     grid-template-columns: minmax(135px, 1fr) minmax(0, 1.4fr);
     gap: 8px;
 }
+.sr-occasion-empty {
+    margin: 0;
+    padding: 18px 12px;
+    text-align: center;
+    border: 1px dashed color-mix(in srgb, var(--SmartThemeBorderColor, #666) 70%, transparent);
+    border-radius: 10px;
+    opacity: .75;
+    font-size: max(var(--sr-text-min, 11px), calc(.82rem * var(--sr-text-scale, 1)));
+}
+.sr-occasion-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 72%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
+}
+.sr-occasion-item.is-expired { opacity: .68; }
+.sr-occasion-item-info { display: grid; gap: 3px; min-width: 0; flex: 1; }
+.sr-occasion-item-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.sr-occasion-date-tag {
+    padding: 1px 7px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+    font-size: max(var(--sr-text-min, 11px), calc(.76rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 8%, transparent);
+    white-space: nowrap;
+}
+.sr-occasion-name { overflow-wrap: anywhere; font-size: max(var(--sr-text-min, 12px), calc(.88rem * var(--sr-text-scale, 1))); }
+.sr-occasion-item.is-expired .sr-occasion-name { text-decoration: line-through; }
+.sr-occasion-kind,
+.sr-occasion-expired-tag {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: max(var(--sr-text-min, 10px), calc(.72rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    white-space: nowrap;
+}
+.sr-occasion-kind.is-yearly {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--SmartThemeQuoteColor) 38%, transparent);
+    color: var(--SmartThemeQuoteColor);
+}
+.sr-occasion-kind.is-once {
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 60%, transparent);
+}
+.sr-occasion-expired-tag {
+    background: rgba(242, 132, 143, .14);
+    border: 1px solid rgba(242, 132, 143, .42);
+    color: #f2848f;
+}
+.sr-occasion-item-note { opacity: .76; font-size: max(var(--sr-text-min, 11px), calc(.78rem * var(--sr-text-scale, 1))); overflow-wrap: anywhere; }
+.sr-occasion-item-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+.sr-occasion-edit,
+.sr-occasion-delete {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-height: 28px;
+    padding: 3px 10px;
+    border-radius: 7px;
+    font-size: max(var(--sr-text-min, 11px), calc(.76rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    cursor: pointer;
+}
+.sr-occasion-edit {
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 75%, transparent);
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 6%, var(--SmartThemeBlurTintColor, #222));
+    color: var(--SmartThemeBodyColor, #eee);
+}
+.sr-occasion-form {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 72%, transparent);
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 3%, transparent);
+}
+.sr-occasion-form-title { font-size: max(var(--sr-text-min, 12px), calc(.92rem * var(--sr-text-scale, 1))); }
+.sr-occasion-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 55%, transparent);
+}
+.sr-date-confirm button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+    width: auto;
+}
+.sr-date-confirm .sr-btn-primary-tone {
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 55%, var(--SmartThemeBorderColor, #666));
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, var(--SmartThemeBlurTintColor, #222));
+    color: var(--SmartThemeQuoteColor);
+    font-weight: 700;
+}
+.sr-date-confirm [hidden] { display: none !important; }
 @media (max-width: 480px) {
     .sr-occasion-editor .sr-occasion-fields { grid-template-columns: 1fr; }
+    .sr-occasion-item { flex-wrap: wrap; }
+    .sr-occasion-item-actions { width: 100%; justify-content: flex-end; }
 }
 .sr-date-confirm .sr-date-sample {
     margin: 10px 0;
