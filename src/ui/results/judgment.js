@@ -35,7 +35,7 @@ function renderWorldTurnResults() {
         return {applied,html:`<article class="sr-character-turn-card sr-world-result-entry"><strong>${title}</strong><span>Jev ${choice} · 확신도 ${confidence} → ${applied?'주입':'제외'}</span>${detail}</article>`};
     });
     const fixed=String(base?.prompt||'').trim(),hint=String(base?.hint||'').trim();
-    const fixedDisplay=String(base?.display_ko?.fixed_rules||fixed).trim(),hintDisplay=String(base?.display_ko?.short_description||hint).trim();
+    const fixedDisplay=String(base?.display_ko?.fixed_rules||fixed).replace(/^<[A-Z0-9_]+>\s*|\s*<\/[A-Z0-9_]+>$/g,'').trim(),hintDisplay=String(base?.display_ko?.short_description||hint).trim();
     const seasonal=body.match(/\[SEASONAL_REFERENCE[^\]]*\]\n([\s\S]*?)\n\[\/SEASONAL_REFERENCE\]/)?.[1]?.split('\n').slice(1).join('\n').trim()||'';
     const card=(title,text)=>`<article class="sr-character-turn-card sr-world-result-entry"><strong>${title}</strong><div class="sr-world-result-text">${deps.escapeHtml(text)}</div></article>`;
     const baseCards=[hint&&body.includes(`World context: ${hint}`)?card('세계관 개요',hintDisplay):'',fixed&&body.includes(fixed)?card('고정 세계관',fixedDisplay):''].filter(Boolean).join('');
