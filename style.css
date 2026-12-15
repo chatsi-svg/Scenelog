@@ -2112,3 +2112,54 @@
     color: var(--SmartThemeBodyColor, #eaeaea);
     background-color: var(--SmartThemeBlurTintColor, #1c1d24);
 }
+
+/* 고급 세계관 — 등록된 사용자 세계관 목록 및 삭제 버튼 */
+#scene-reader-dialog .sr-world-custom-list {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 10px;
+}
+#scene-reader-dialog .sr-world-custom-empty {
+    margin: 0;
+    opacity: .72;
+}
+#scene-reader-dialog .sr-world-custom-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
+}
+#scene-reader-dialog .sr-world-custom-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+#scene-reader-dialog .sr-world-custom-name {
+    font-size: max(var(--sr-text-min, 12px), calc(.85rem * var(--sr-text-scale, 1)));
+    overflow-wrap: anywhere;
+}
+#scene-reader-dialog .sr-world-custom-meta {
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: max(var(--sr-text-min, 10px), calc(.72rem * var(--sr-text-scale, 1)));
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    opacity: .8;
+    white-space: nowrap;
+}
+#scene-reader-dialog .sr-world-delete-btn {
+    flex: 0 0 auto;
+    min-width: 0;
+    width: auto;
+    height: auto;
+    min-height: 28px;
+    padding: 3px 10px;
+    margin: 0;
+    font-size: max(var(--sr-text-min, 11px), calc(.76rem * var(--sr-text-scale, 1)));
+    white-space: nowrap;
+}

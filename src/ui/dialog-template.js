@@ -73,6 +73,7 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                             <div class="sr-advanced-block">
                                 <h4>고급 세계관 <small class="sr-optional-tag">선택 사항</small></h4>
                                 <p class="sr-help sr-explanation">추가하지 않아도 기본 세계관으로 문제없이 동작합니다. 나만의 상세한 세계관 규칙을 넣고 싶을 때만 활용해 보세요.</p>
+                                <div id="sr-world-custom-list" class="sr-world-custom-list"></div>
                                 <details id="sr-world-advanced" class="sr-settings-collapsible"><summary>고급 세계관 추가하기</summary><p class="sr-help sr-explanation">제작 명령문을 복사해 외부 AI에 세계관 설명과 함께 넣은 뒤, 완성된 JSON 파일을 올려주세요. 저장 후 위 ‘현재 세계관’에서 고를 수 있습니다.</p><div class="sr-action-row"><button id="sr-world-advanced-copy" type="button" class="menu_button">제작 명령문 복사</button><label class="menu_button sr-file-button">JSON 파일 업로드<input id="sr-world-advanced-file" type="file" accept="application/json,.json" hidden></label></div><p id="sr-world-advanced-status" class="sr-help" aria-live="polite">파일을 올리면 형식을 자동으로 검사합니다.</p></details>
                             </div>
                         </div>

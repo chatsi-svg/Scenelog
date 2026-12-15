@@ -1,4 +1,4 @@
-import {importWorldFile} from '../../world/import.js';
+import {importWorldFile,deleteCustomWorldFile} from '../../world/import.js';
 import {backlogStartupReport} from '../bundled-backlog.js';
 import {bindUsageToggle} from '../usage-toggle.js';
 import {bindOpportunitySettings} from '../opportunity-settings.js';
@@ -225,6 +225,26 @@ function bindForm() {
         await deps.copyText(worldCompilerPrompt());
         notifySceneReaderToast(deps.window, 'success', '제작 명령문을 복사했습니다. AI 웹사이트에 원하는 세계관 설명과 함께 넣어 주세요.', '씬판독기');
     })(), '제작 명령문을 복사하지 못했습니다.'));
+    deps.document.getElementById('sr-world-custom-list')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('.sr-world-delete-btn');
+        if (!btn) return;
+        const worldId = btn.dataset.worldId;
+        const worldName = btn.dataset.worldName || '사용자 세계관';
+        if (!worldId) return;
+        if (!deps.window.confirm(`"${worldName}" 사용자 세계관을 삭제할까요?`)) return;
+        deps.runUiTask(deps.worldTask(async () => {
+            const chatKey = deps.stateChatKey();
+            const removed = await deleteCustomWorldFile(deps, worldId);
+            if (chatKey !== deps.stateChatKey()) return;
+            if (deps.preferences().selectedWorldId === worldId) {
+                await deps.savePreference('selectedWorldId', 'current');
+            }
+            deps.renderWorldControls();
+            const status = deps.document.getElementById('sr-world-advanced-status');
+            if (status) status.textContent = `${removed.name} 삭제 완료`;
+            notifySceneReaderToast(deps.window, 'info', `사용자 세계관 "${removed.name}"을 삭제했습니다.`, '씬판독기');
+        }), '사용자 세계관을 삭제하지 못했습니다.');
+    });
     deps.document.getElementById('sr-world-advanced-file')?.addEventListener('change', event => deps.runUiTask(deps.worldTask(async () => {
         const input = event.target, file = input.files?.[0];
         if (!file) return;

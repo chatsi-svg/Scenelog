@@ -6,7 +6,7 @@ import {bundledWorldBank} from '../src/world/bundled.js';
 import {segmentBundledParagraph} from '../src/world/bundled-segments.js';
 import {parseAdvancedWorld,storedWorldToJson,addWorldQuestions,worldPayload,WORLD_COMPILER_PROMPT,WORLD_RECORD_POLICY} from '../src/world/advanced.js';
 import {normalizeWorldSelection,worldSelectionPolicy} from '../src/world/selection-policy.js';
-import {importWorldFile} from '../src/world/import.js';
+import {importWorldFile,deleteCustomWorldFile} from '../src/world/import.js';
 import {createSourceRevision} from '../src/context/source-revision.js';
 
 const worlds=allWorlds(BUILTIN_WORLDS,[]);
@@ -91,6 +91,16 @@ test('invalid upload performs no writes and failed storage restores existing wor
     await assert.rejects(importWorldFile(invalid,'{invalid'));assert.equal(invalid.writes(),0);assert.deepEqual(invalid.read(),before);
     const failed=fixture(true),saved=structuredClone(failed.read());
     await assert.rejects(importWorldFile(failed,JSON.stringify(sample())),/Synthetic storage failure/);
+    assert.deepEqual(failed.read(),saved);
+});
+test('deleting a custom world removes only the target and rolls back on server failure',async()=>{
+    const deps=fixture();
+    const added=await importWorldFile(deps,JSON.stringify(sample()));
+    assert.equal(deps.read().length,2);
+    const removed=await deleteCustomWorldFile(deps,added.id);
+    assert.equal(removed.id,added.id);assert.equal(deps.read().length,1);assert.equal(deps.read()[0].id,'custom-existing');
+    const failed=fixture(true),saved=structuredClone(failed.read());
+    await assert.rejects(deleteCustomWorldFile(failed,'custom-existing'),/Synthetic storage failure/);
     assert.deepEqual(failed.read(),saved);
 });
 test('external compiler describes the existing schema and functional entry splitting',()=>{
