@@ -43,8 +43,9 @@ test('changed or unrecognized sources fall back intact and user-created advanced
     assert.equal(segmentBundledParagraph('fantasy',1,'Edited source.'),null);
     const custom={id:'advanced-user',name:'Custom',prompt:'Unchanged fixed rules',advanced:{version:1,records:[]}};
     assert.equal(bundledWorldBank(custom),custom);
-    const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-omegaverse'),prompt:'User-edited world.'};
+    const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-omegaverse'),id:'user-edited-omegaverse',prompt:'User-edited world.'};
     assert.equal(allWorlds([],[edited])[0].prompt,edited.prompt);
+    assert.equal(allWorlds([],INITIAL_CUSTOM_WORLDS).length,0,'legacy initial world stubs are hidden');
 });
 
 test('legacy world modes share the same bounded single-pass policy and active-state safeguards',()=>{

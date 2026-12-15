@@ -36,8 +36,9 @@ for (const source of BUILTIN_WORLDS) {
     assert.doesNotThrow(()=>parseAdvancedWorld(storedWorldToJson(bank)),source.id);
 }
 for(const id of ['harry-potter','omegaverse','shapeshifter','romance-fantasy-magic']) assert.ok(worlds.find(w=>w.id===id).advanced?.records.length>0,id);
-const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-harry-potter'),prompt:'My edited canon.'};
+const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-harry-potter'),id:'user-edited-harry-potter',prompt:'My edited canon.'};
 assert.equal(allWorlds([], [edited])[0].prompt,edited.prompt);
+assert.equal(allWorlds([], INITIAL_CUSTOM_WORLDS).length,0,'legacy initial world stubs are hidden');
 let saved=null;globalThis.localStorage={getItem:()=>saved,setItem:(_,v)=>{saved=v;}};
 assert.ok(saveCustomWorlds([world]));assert.deepEqual(loadCustomWorlds()[0],world);
 const before=saved;assert.equal(saveCustomWorlds([{...world,advanced:{...world.advanced,version:9}}]),false);assert.equal(saved,before);

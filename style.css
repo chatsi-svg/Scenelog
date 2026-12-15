@@ -2099,3 +2099,16 @@
         padding: 4px 8px;
     }
 }
+
+/* 세계관 선택 드롭다운 카테고리 헤더 강조 (색상 + 구분 배경) */
+#scene-reader-dialog #sr-world-profile optgroup {
+    font-style: normal;
+    font-weight: 800;
+    color: var(--SmartThemeQuoteColor, #e5a93c);
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor, #e5a93c) 14%, var(--SmartThemeBlurTintColor, #1c1d24));
+}
+#scene-reader-dialog #sr-world-profile option {
+    font-weight: 400;
+    color: var(--SmartThemeBodyColor, #eaeaea);
+    background-color: var(--SmartThemeBlurTintColor, #1c1d24);
+}

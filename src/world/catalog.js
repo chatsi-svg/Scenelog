@@ -261,7 +261,7 @@ export function loadCustomWorlds() {
             }).flatMap(world => { try { return [normalizeCustomWorld(world)]; } catch { return []; } });
         }
     } catch { /* use bundled defaults */ }
-    const initial = structuredClone(INITIAL_CUSTOM_WORLDS);
+    const initial = [];
     try { localStorage.setItem(worldStorage(), JSON.stringify(initial)); } catch { /* storage optional */ }
     return initial;
 }
@@ -283,6 +283,8 @@ export function saveCustomWorlds(worlds) {
     }
 }
 
+const LEGACY_INITIAL_WORLD_IDS = new Set(['custom-general-world', 'custom-harry-potter', 'custom-canon', 'custom-werewolf', 'custom-omegaverse']);
+
 export function allWorlds(builtins, customs = loadCustomWorlds()) {
     const builtinList = builtins.map((world) => {
         const base = { ...world, franchise: Boolean(world.franchise), builtin: true, ...({'campus-us':'us_university','campus-uk':'uk_university'}[world.id]?{seasonalProfile:{'campus-us':'us_university','campus-uk':'uk_university'}[world.id]}:{}) };
@@ -290,12 +292,9 @@ export function allWorlds(builtins, customs = loadCustomWorlds()) {
         return base.advanced ? base : bundledWorldBank(base);
     });
     const customList = customs.flatMap((world) => {
+        // 옛날 초기 기본 제공 세계관 ID 5종은 서버 스텁/저장본 모두 새 10종으로 대체되므로 숨김
+        if (LEGACY_INITIAL_WORLD_IDS.has(world?.id)) return [];
         const normalized = { ...normalizeCustomWorld(world), builtin: false };
-        if (world.worldStub) return [normalized];
-        const original = INITIAL_CUSTOM_WORLDS.find(item => item.id === world.id);
-        const oldHarryPrompt = original?.id === 'custom-harry-potter' ? original.prompt.replace(/\n\nAt Hogwarts,[\s\S]*?magical school\./, '') : '';
-        // 예전 초기 기본 템플릿과 동일한 미수정 항목은 새 내장 10종과 중복되지 않게 숨김 (사용자 수정본은 보존)
-        if (!world.advanced && original && [original.prompt, oldHarryPrompt].includes(world.prompt)) return [];
         return [normalized];
     });
     return [...builtinList, ...customList];
