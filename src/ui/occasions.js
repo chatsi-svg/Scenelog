@@ -81,19 +81,19 @@ function openOccasionEditor(deps) {
             const empty=document.createElement('p');empty.className='sr-occasion-empty';empty.textContent='등록된 기념일이 없습니다. 아래 ‘+ 기념일 추가’를 눌러 등록해 보세요.';
             listView.append(empty);return;
         }
-        items.forEach((item,index)=>{
-            const expired=item.repeat==='once'&&occasionPhase(item,date)==='expired';
-            const card=document.createElement('div');card.className=`sr-occasion-item${expired?' is-expired':''}`;
+        const byDate=(a,b)=>(a.item.year-b.item.year)||(a.item.month-b.item.month)||(a.item.day-b.item.day);
+        const indexed=items.map((item,index)=>({item,index,expired:item.repeat==='once'&&occasionPhase(item,date)==='expired'}));
+        const active=indexed.filter(x=>!x.expired).sort(byDate);
+        const expired=indexed.filter(x=>x.expired).sort(byDate);
+
+        const buildCard=({item,index,expired:isExpired})=>{
+            const card=document.createElement('div');card.className=`sr-occasion-item${isExpired?' is-expired':''}`;
             const info=document.createElement('div');info.className='sr-occasion-item-info';
             const mainLine=document.createElement('div');mainLine.className='sr-occasion-item-main';
             const dateTag=document.createElement('span');dateTag.className='sr-occasion-date-tag';dateTag.textContent=shortDate(item);
             const nameEl=document.createElement('strong');nameEl.className='sr-occasion-name';nameEl.textContent=item.name;
             const kindTag=document.createElement('span');kindTag.className=`sr-occasion-kind${item.repeat==='yearly'?' is-yearly':' is-once'}`;kindTag.textContent=item.repeat==='yearly'?'매년 갱신':'단기';
             mainLine.append(dateTag,nameEl,kindTag);
-            if(expired){
-                const expTag=document.createElement('span');expTag.className='sr-occasion-expired-tag';expTag.textContent='지난 일정';
-                mainLine.append(expTag);
-            }
             info.append(mainLine);
             if(item.note){
                 const noteEl=document.createElement('small');noteEl.className='sr-occasion-item-note';noteEl.textContent=item.note;
@@ -105,8 +105,23 @@ function openOccasionEditor(deps) {
             delBtn.addEventListener('click',()=>{items.splice(index,1);renderList();});
             btns.append(editBtn,delBtn);
             card.append(info,btns);
-            listView.append(card);
-        });
+            return card;
+        };
+
+        if(active.length){
+            active.forEach(entry=>listView.append(buildCard(entry)));
+        } else {
+            const noneActive=document.createElement('p');noneActive.className='sr-occasion-empty';noneActive.textContent='진행 예정인 기념일이 없습니다.';
+            listView.append(noneActive);
+        }
+        if(expired.length){
+            const pastBox=document.createElement('section');pastBox.className='sr-occasion-past-section';
+            const pastTitle=document.createElement('div');pastTitle.className='sr-occasion-past-title';
+            pastTitle.textContent=`지나간 일정 · ${expired.length}건 (더 이상 주입 안 함)`;
+            pastBox.append(pastTitle);
+            expired.forEach(entry=>pastBox.append(buildCard(entry)));
+            listView.append(pastBox);
+        }
     }
 
     add.addEventListener('click',()=>{

@@ -1892,7 +1892,21 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
 }
-.sr-occasion-item.is-expired { opacity: .68; }
+.sr-occasion-item.is-expired { opacity: .64; }
+.sr-occasion-item.is-expired .sr-occasion-name,
+.sr-occasion-item.is-expired .sr-occasion-date-tag { text-decoration: line-through; }
+.sr-occasion-past-section {
+    display: grid;
+    gap: 7px;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px dashed color-mix(in srgb, var(--SmartThemeBorderColor, #666) 70%, transparent);
+}
+.sr-occasion-past-title {
+    font-size: max(var(--sr-text-min, 11px), calc(.78rem * var(--sr-text-scale, 1)));
+    font-weight: 700;
+    opacity: .72;
+}
 .sr-occasion-item-info { display: grid; gap: 3px; min-width: 0; flex: 1; }
 .sr-occasion-item-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .sr-occasion-date-tag {
