@@ -1,7 +1,7 @@
 import {normalizeOccasions,occasionPhase} from '../world/occasions.js';
 import {validSceneDate} from '../world/scene-date.js';
 
-const dateText=item=>`${item.year}-${String(item.month).padStart(2,'0')}-${String(item.day).padStart(2,'0')}`;
+const dateText=item=>`${String(item.year).padStart(4,'0')}-${String(item.month).padStart(2,'0')}-${String(item.day).padStart(2,'0')}`;
 const shortDate=item=>item.repeat==='yearly'?`${String(item.month).padStart(2,'0')}-${String(item.day).padStart(2,'0')}`:dateText(item);
 const button=(document,label,extra='')=>{const node=document.createElement('button');node.type='button';node.className=`menu_button${extra?' '+extra:''}`;node.textContent=label;return node;};
 const labeledField=(document,labelText,input)=>{

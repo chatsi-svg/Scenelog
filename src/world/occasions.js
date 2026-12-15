@@ -1,7 +1,7 @@
 import {validSceneDate} from './scene-date.js';
 
 const DAY=86400000;
-const stamp=(year,month,day)=>Date.UTC(year,month-1,day);
+const stamp=(year,month,day)=>{const d=new Date(0);d.setUTCFullYear(year,month-1,day);return d.getTime();};
 const cleanText=(value,max)=>String(value||'').replace(/[\r\n\t\[\]]/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 
 export function normalizeOccasions(value) {

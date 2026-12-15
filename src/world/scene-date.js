@@ -7,8 +7,10 @@ const DATE_LABEL = /date|calendar|today|current|날짜|일자|오늘|현재|시�
 const WRAPPERS = new Set(['small','b','i','strong','em','span','div','p','pre','code','blockquote','table','tbody','thead','tr','td','th']);
 export const DATE_PARSE_LIMIT=48000;
 export function validSceneDate(year,month,day) {
-    if (year!==null && (!Number.isInteger(year)||year<1000||year>2399)) return false;
-    return Number.isInteger(month)&&month>=1&&month<=12&&Number.isInteger(day)&&day>=1&&new Date(Date.UTC(year??2000,month-1,day)).getUTCDate()===day;
+    if (year!==null && (!Number.isInteger(year)||year<1||year>9999)) return false;
+    if (!Number.isInteger(month)||month<1||month>12||!Number.isInteger(day)||day<1) return false;
+    const d=new Date(0);d.setUTCFullYear(year??2000,month-1,day);
+    return d.getUTCMonth()===month-1&&d.getUTCDate()===day;
 }
 function matches(text) {
     const found=[];
@@ -17,7 +19,7 @@ function matches(text) {
         found.push({start:m.index,end:m.index+m[0].length,year,month,day,format,order,raw:m[0]});
     };
     for(const m of text.matchAll(/\b(\d{4})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?!\d)/g))add(m,+m[1],+m[2],+m[3],'ymd');
-    for(const m of text.matchAll(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g))add(m,+m[1],+m[2],+m[3],'korean');
+    for(const m of text.matchAll(/(\d{1,4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/g))add(m,+m[1],+m[2],+m[3],'korean');
     for(const m of text.matchAll(new RegExp('\\b('+MONTH+')\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b','gi')))add(m,m[3]?+m[3]:null,MONTHS[m[1].toLowerCase()],+m[2],'month-name');
     for(const m of text.matchAll(new RegExp('\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+('+MONTH+')\\.?(?:,?\\s+(\\d{4}))?\\b','gi')))add(m,m[3]?+m[3]:null,MONTHS[m[2].toLowerCase()],+m[1],'day-name');
     for(const m of text.matchAll(/\b(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{4})\b/g)) {
