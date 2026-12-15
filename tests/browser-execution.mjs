@@ -10,7 +10,7 @@ test('unrelated browser execution files remain identical to the 1.1.9 source',as
     // 100log/core.js now has the intentional profile-bound Vertex authentication covered by
     // backlog-vertex-profile.mjs; the frozen server runtime remains unchanged.
     const manifest=JSON.parse(await readFile(new URL('./fixtures/browser-restore-preserved.json',import.meta.url),'utf8'));
-    const intentionalChanges=new Set(['src/injection/preset-request.js','src/injection/assemble.js','src/injection/opportunity-prompts.js','src/injection/character-behavior.js','src/injection/character-macro.js','src/world/advanced.js','src/character/live.js','src/ui/results.js','src/ui/results/character.js','src/ui/results/judgment.js','src/ui/results/continuity.js','src/ui/font-size.js','src/ui/workspace-tabs.js','src/ui/preset-slots.js','src/storage/injection-placement.js','src/ui/seasonal.js','src/world/seasonal.js','src/storage/contract.js','src/storage/record.js']);
+    const intentionalChanges=new Set(['src/injection/preset-request.js','src/injection/assemble.js','src/injection/opportunity-prompts.js','src/injection/character-behavior.js','src/injection/character-macro.js','src/world/advanced.js','src/character/live.js','src/ui/results.js','src/ui/results/character.js','src/ui/results/judgment.js','src/ui/results/continuity.js','src/ui/font-size.js','src/ui/window-size.js','src/ui/workspace-tabs.js','src/ui/preset-slots.js','src/storage/injection-placement.js','src/ui/seasonal.js','src/world/seasonal.js','src/storage/contract.js','src/storage/record.js']);
     for(const [file,hash] of Object.entries(manifest.files)){
         if(intentionalChanges.has(file))continue;
         const bytes=await readFile(new URL('../'+file,import.meta.url),'utf8');

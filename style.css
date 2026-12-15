@@ -1682,6 +1682,34 @@
     border-color: var(--sr-border-soft);
 }
 
+/* 12. Proportional window-resize scaling & narrow-window reflow (prevents clipping) */
+#scene-reader-dialog .sr-shell {
+    zoom: var(--sr-window-scale, 1);
+}
+#scene-reader-dialog[data-narrow="true"] .sr-header {
+    gap: 4px 5px;
+    padding: 8px 10px;
+}
+#scene-reader-dialog[data-narrow="true"] .sr-tab-panel {
+    padding: 9px 10px max(24px, env(safe-area-inset-bottom));
+}
+#scene-reader-dialog[data-narrow="true"] #sr-tab-flow .sr-grid-3,
+#scene-reader-dialog[data-narrow="true"] .sr-connection-card .sr-connection-grid,
+#scene-reader-dialog[data-narrow="true"] .sr-world-status-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+#scene-reader-dialog[data-narrow="true"] .sr-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+}
+#scene-reader-dialog[data-very-narrow="true"] .sr-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 8px;
+}
+#scene-reader-dialog[data-very-narrow="true"] .sr-chip-grid,
+#scene-reader-dialog[data-very-narrow="true"] .sr-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 480px) {
     #scene-reader-dialog .sr-header {
         gap: 4px 5px;

@@ -26,7 +26,12 @@ export function bindWindowSize({dialog,window}) {
         const frame=windowBounds({viewportWidth:viewport?.width||window.innerWidth,viewportHeight:viewport?.height||window.innerHeight,
             offsetTop:viewport?.offsetTop||0,offsetLeft:viewport?.offsetLeft||0,anchor,...preferred});
         for(const key of ['width','height','left','top'])dialog.style[key]=`${frame[key]}px`;
+        // 창 크기를 줄이면 배율도 함께 축소해 버튼·글자가 잘리지 않게 조정
+        const scale=Math.max(0.75,Math.min(1,Math.min(frame.width/560,frame.height/520)));
+        dialog.style.setProperty?.('--sr-window-scale',scale.toFixed(3));
         dialog.dataset.compactHeight=String(frame.height<450);
+        dialog.dataset.narrow=String(frame.width<520);
+        dialog.dataset.veryNarrow=String(frame.width<390);
         handle?.setAttribute('aria-label',`창 크기 조절 · ${Math.round(frame.width)} × ${Math.round(frame.height)}. 잡아서 끌거나 방향키로 조절합니다. 두 번 누르면 기본 크기로 돌아갑니다.`);
         return frame;
     }
