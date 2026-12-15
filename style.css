@@ -1735,6 +1735,156 @@
     grid-template-columns: minmax(0, 1fr);
 }
 
+/* 13. Seasonal reference box, date-confirm & occasion-editor dialogs (matching mockup) */
+#scene-reader-dialog .sr-seasonal-options {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--sr-border-soft);
+    border-radius: 10px;
+    background: var(--sr-surface-subtle);
+}
+#scene-reader-dialog .sr-seasonal-options > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+}
+#scene-reader-dialog .sr-seasonal-options .sr-chip-grid { margin: 8px 0; }
+#scene-reader-dialog .sr-seasonal-options .sr-chip-grid .checkbox_label {
+    padding: 6px 9px;
+    border: 1px solid var(--sr-border-soft);
+    border-radius: 8px;
+    background: var(--SmartThemeBlurTintColor, transparent);
+}
+#scene-reader-dialog .sr-season-date-row {
+    display: grid;
+    gap: 7px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--sr-border-soft);
+}
+#scene-reader-dialog .sr-season-date-row small { opacity: .82; }
+#scene-reader-dialog .sr-season-date-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+}
+#scene-reader-dialog .sr-season-date-buttons .menu_button {
+    width: 100%;
+    min-height: 34px;
+    padding: 6px 10px;
+    font-weight: 600;
+}
+
+.sr-date-confirm {
+    width: min(500px, calc(100vw - 24px));
+    max-height: 84dvh;
+    padding: 16px 18px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 80%, transparent);
+    border-radius: 14px;
+    background: var(--SmartThemeBlurTintColor, #222);
+    color: var(--SmartThemeBodyColor, #eee);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, .5);
+}
+.sr-date-confirm::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blur(2px); }
+.sr-date-confirm > strong {
+    display: block;
+    margin: 0 0 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    font-size: max(var(--sr-text-min, 12px), calc(1rem * var(--sr-text-scale, 1)));
+}
+.sr-date-confirm .sr-help {
+    margin: 6px 0 10px;
+    opacity: .8;
+    font-size: max(var(--sr-text-min, 11px), calc(.82rem * var(--sr-text-scale, 1)));
+    line-height: 1.5;
+}
+.sr-date-confirm select,
+.sr-date-confirm input[type="text"] {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 36px;
+    height: auto;
+    padding: 6px 10px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 78%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, var(--SmartThemeBlurTintColor, #222));
+    color: var(--SmartThemeBodyColor, #eee);
+    font: inherit;
+    font-size: max(var(--sr-text-min, 12px), calc(.85rem * var(--sr-text-scale, 1)));
+}
+.sr-date-confirm .sr-date-sample {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
+    font-size: max(var(--sr-text-min, 11px), calc(.82rem * var(--sr-text-scale, 1)));
+    line-height: 1.5;
+}
+.sr-occasion-editor .sr-occasion-row {
+    margin-bottom: 9px;
+    padding: 10px 11px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 70%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
+    gap: 8px;
+}
+.sr-occasion-row .sr-occasion-controls { align-items: center; }
+.sr-occasion-row .sr-occasion-repeat label {
+    font-size: max(var(--sr-text-min, 11px), calc(.8rem * var(--sr-text-scale, 1)));
+    cursor: pointer;
+}
+.sr-occasion-row .sr-occasion-repeat input[type="radio"] {
+    accent-color: var(--SmartThemeQuoteColor);
+    margin: 0 2px 0 0;
+}
+.sr-occasion-row .sr-occasion-controls .menu_button {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(242, 132, 143, .48);
+    background: rgba(242, 132, 143, .14);
+    color: #f2848f;
+    font-weight: 600;
+    cursor: pointer;
+}
+.sr-date-actions {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    gap: 8px;
+}
+.sr-date-actions button {
+    min-height: 34px;
+    padding: 6px 13px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 78%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 7%, var(--SmartThemeBlurTintColor, #222));
+    color: var(--SmartThemeBodyColor, #eee);
+    font-size: max(var(--sr-text-min, 12px), calc(.84rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+.sr-date-actions button:hover {
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 48%, var(--SmartThemeBorderColor, #666));
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, var(--SmartThemeBlurTintColor, #222));
+}
+/* Primary action highlight: '맞아요' (date confirm 1st button) & '저장' (occasion editor 2nd button) */
+.sr-date-confirm:not(.sr-occasion-editor) .sr-date-actions button:first-child,
+.sr-occasion-editor .sr-date-actions button:nth-child(2) {
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 55%, var(--SmartThemeBorderColor, #666));
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, var(--SmartThemeBlurTintColor, #222));
+    color: var(--SmartThemeQuoteColor);
+    font-weight: 700;
+}
+.sr-occasion-editor .sr-date-actions button:first-child {
+    margin-right: auto;
+}
+
 @media (max-width: 480px) {
     #scene-reader-dialog .sr-header {
         gap: 4px 5px;
