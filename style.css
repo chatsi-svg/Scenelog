@@ -1383,11 +1383,28 @@
     -webkit-appearance: none;
     display: inline-grid !important;
     place-content: center;
+    align-self: center;
+    vertical-align: middle;
+    margin: 0 !important;
     border: 1.5px solid color-mix(in srgb, var(--SmartThemeBodyColor) 36%, var(--SmartThemeBorderColor));
     border-radius: 4.5px;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, var(--SmartThemeBlurTintColor));
     cursor: pointer;
     transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#scene-reader-dialog .checkbox_label,
+#scene-reader-dialog .sr-tab-panel .checkbox_label {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start;
+    gap: 6px;
+    line-height: 1.25;
+}
+#scene-reader-dialog .checkbox_label > span,
+#scene-reader-dialog .checkbox_label > strong {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1.25;
 }
 #scene-reader-dialog input[type="checkbox"]:hover,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:hover {
@@ -1439,12 +1456,14 @@
 }
 #scene-reader-dialog #sr-tab-flow .sr-flow-subrow {
     margin-top: 8px;
-    align-items: end;
+    align-items: start;
 }
 #scene-reader-dialog #sr-tab-flow .sr-flow-inline-check {
-    display: grid;
-    gap: 2px;
-    padding: 4px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 9px;
     border-radius: 8px;
     background: var(--sr-surface-subtle);
     border: 1px solid var(--sr-border-soft);
