@@ -292,8 +292,15 @@ const legacyVersionKey = (world) => {
 };
 const LEGACY_INITIAL_WORLD_REFS = new Set(INITIAL_CUSTOM_WORLDS.flatMap((world) => {
     const normalized = normalizeCustomWorld(world);
-    const banked = bundledWorldBank(normalized);
-    return [legacyVersionKey(world), legacyVersionKey(normalized), legacyVersionKey(banked)];
+    const bankedFromRaw = bundledWorldBank(world);
+    const bankedFromNorm = bundledWorldBank(normalized);
+    return [
+        legacyVersionKey(world),
+        legacyVersionKey(normalized),
+        legacyVersionKey(bankedFromRaw),
+        legacyVersionKey(normalizeCustomWorld(bankedFromRaw)),
+        legacyVersionKey(bankedFromNorm),
+    ];
 }));
 
 // 수정되지 않은 옛날 초기 기본 5종(원문 일치 또는 서버 원본 해시 일치)만 숨기고, 사용자 수정본과 미확인 스텁은 보존한다.
@@ -303,10 +310,14 @@ function isUnmodifiedLegacyInitialWorld(world) {
     if (world.worldStub) return Boolean(world.worldRef && LEGACY_INITIAL_WORLD_REFS.has(world.worldRef));
     const sameName = String(world.name || '').trim() === initial.name;
     const samePrompt = String(world.prompt || '').trim() === initial.prompt.trim();
-    if (!sameName || !samePrompt) return false;
-    if (!world.advanced) return true;
-    const defaultBank = bundledWorldBank(normalizeCustomWorld(initial)).advanced;
-    return Boolean(defaultBank && JSON.stringify(world.advanced) === JSON.stringify(defaultBank));
+    if (sameName && samePrompt) {
+        if (!world.advanced) return true;
+        const defaultBanks = [bundledWorldBank(initial).advanced, bundledWorldBank(normalizeCustomWorld(initial)).advanced].filter(Boolean);
+        return defaultBanks.some(bank => JSON.stringify(world.advanced) === JSON.stringify(bank));
+    }
+    // 예전 bundledWorldBank로 변환되어 prompt가 고정문만 남은 경우까지 원본 일치 확인
+    const bankedVariants = [bundledWorldBank(initial), bundledWorldBank(normalizeCustomWorld(initial))];
+    return bankedVariants.some(variant => sameName && String(world.prompt || '').trim() === String(variant.prompt || '').trim() && JSON.stringify(world.advanced || null) === JSON.stringify(variant.advanced || null));
 }
 
 export function allWorlds(builtins, customs = loadCustomWorlds()) {
