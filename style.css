@@ -1643,10 +1643,20 @@
     border-color: var(--sr-border-soft);
     background: var(--sr-surface);
 }
-#scene-reader-dialog #sr-tab-backlog .hundredlog-overview {
+#scene-reader-dialog #sr-tab-backlog .hundredlog-overview,
+#scene-reader-dialog #sr-tab-backlog #hundredlog-memory-management {
     border-color: var(--sr-accent-border);
     border-left: 3px solid var(--SmartThemeQuoteColor);
     background: linear-gradient(180deg, var(--sr-accent-soft) 0%, var(--sr-surface) 100%);
+}
+#scene-reader-dialog #sr-tab-backlog :is(#hundredlog-sync-now, #hundredlog-extract) {
+    background: var(--sr-accent-soft);
+    border-color: var(--sr-accent-border);
+    color: var(--SmartThemeQuoteColor);
+    font-weight: 700;
+}
+#scene-reader-dialog #sr-tab-backlog :is(#hundredlog-sync-now, #hundredlog-extract):hover {
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 26%, var(--SmartThemeBlurTintColor));
 }
 #scene-reader-dialog #sr-tab-backlog .hundredlog-item {
     padding: 9px 10px;

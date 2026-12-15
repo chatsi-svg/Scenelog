@@ -109,8 +109,8 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
                 </section>
                 <div id="sr-tab-backlog" class="sr-tab-panel sr-backlog-surface" role="tabpanel" aria-labelledby="sr-workspace-backlog">
                     <p id="sr-backlog-screen-status" class="sr-help" role="status">내장 100로그가 준비되면 기억 목록과 답변 검수 화면을 불러옵니다.</p>
-                    <div id="sr-backlog-translation-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-management-slot" class="hundredlog-panel"></div>
+                    <div id="sr-backlog-translation-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-storage-slot" class="hundredlog-panel"></div>
                     <div id="sr-backlog-memory-slot" class="hundredlog-panel"></div>
                 </div>
