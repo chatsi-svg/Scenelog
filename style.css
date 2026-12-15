@@ -1616,6 +1616,43 @@
     background: var(--sr-surface-subtle);
 }
 
+/* 11. Align embedded 100LOG (backlog) cards, items, and buttons with the refreshed UI */
+#scene-reader-dialog #sr-tab-backlog :is(.hundredlog-overview, .hundredlog-translation-tools, #hundredlog-memory-management, #hundredlog-view-memory),
+#scene-reader-dialog .sr-settings-section .hundredlog-settings-block {
+    padding: 12px 13px;
+    border-radius: 11px;
+    border-color: var(--sr-border-soft);
+    background: var(--sr-surface);
+}
+#scene-reader-dialog #sr-tab-backlog .hundredlog-overview {
+    border-color: var(--sr-accent-border);
+    border-left: 3px solid var(--SmartThemeQuoteColor);
+    background: linear-gradient(180deg, var(--sr-accent-soft) 0%, var(--sr-surface) 100%);
+}
+#scene-reader-dialog #sr-tab-backlog .hundredlog-item {
+    padding: 9px 10px;
+    margin-bottom: 6px;
+    border: 1px solid var(--sr-border-soft);
+    border-radius: 9px;
+    background: var(--sr-surface-subtle);
+}
+#scene-reader-dialog #sr-tab-backlog .menu_button {
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border-color: var(--sr-border-soft);
+    background: var(--sr-surface-elevated);
+    transition: background-color .15s ease, border-color .15s ease;
+}
+#scene-reader-dialog #sr-tab-backlog .menu_button:hover {
+    border-color: var(--sr-accent-border);
+    background: var(--sr-accent-soft);
+}
+#scene-reader-dialog #sr-tab-backlog :is(select, input:not([type="checkbox"]):not([type="radio"]), textarea) {
+    border-radius: 8px;
+    border-color: var(--sr-border-soft);
+}
+
 @media (max-width: 480px) {
     #scene-reader-dialog .sr-header {
         gap: 4px 5px;
