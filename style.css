@@ -1244,7 +1244,6 @@
 }
 #scene-reader-dialog #sr-tab-results .sr-active-dashboard {
     border-color: var(--sr-accent-border);
-    border-left: 3px solid var(--SmartThemeQuoteColor);
 }
 #scene-reader-dialog #sr-tab-results .sr-summary-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
@@ -1646,7 +1645,6 @@
 #scene-reader-dialog #sr-tab-backlog .hundredlog-overview,
 #scene-reader-dialog #sr-tab-backlog #hundredlog-memory-management {
     border-color: var(--sr-accent-border);
-    border-left: 3px solid var(--SmartThemeQuoteColor);
     background: linear-gradient(180deg, var(--sr-accent-soft) 0%, var(--sr-surface) 100%);
 }
 #scene-reader-dialog #sr-tab-backlog :is(#hundredlog-sync-now, #hundredlog-extract) {
