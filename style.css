@@ -1802,7 +1802,8 @@
     line-height: 1.5;
 }
 .sr-date-confirm select,
-.sr-date-confirm input[type="text"] {
+.sr-date-confirm input[type="text"],
+.sr-date-confirm input[type="date"] {
     box-sizing: border-box;
     width: 100%;
     min-height: 36px;
@@ -1814,6 +1815,66 @@
     color: var(--SmartThemeBodyColor, #eee);
     font: inherit;
     font-size: max(var(--sr-text-min, 12px), calc(.85rem * var(--sr-text-scale, 1)));
+}
+.sr-occasion-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+}
+.sr-occasion-head > strong { font-size: max(var(--sr-text-min, 12px), calc(1rem * var(--sr-text-scale, 1))); }
+.sr-occasion-meta {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: max(var(--sr-text-min, 11px), calc(.75rem * var(--sr-text-scale, 1)));
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--SmartThemeQuoteColor) 36%, var(--SmartThemeBorderColor, #666));
+    color: var(--SmartThemeQuoteColor);
+    font-weight: 600;
+}
+.sr-occasion-list {
+    display: grid;
+    gap: 9px;
+    max-height: 52dvh;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.sr-occasion-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 45%, transparent);
+}
+.sr-occasion-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sr-occasion-index { font-size: max(var(--sr-text-min, 11px), calc(.8rem * var(--sr-text-scale, 1))); opacity: .88; }
+.sr-occasion-field { display: grid; gap: 4px; min-width: 0; }
+.sr-occasion-field > span {
+    font-size: max(var(--sr-text-min, 11px), calc(.75rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    opacity: .76;
+}
+.sr-occasion-delete {
+    min-height: 26px;
+    padding: 2px 9px;
+    border-radius: 7px;
+    border: 1px solid rgba(242, 132, 143, .48);
+    background: rgba(242, 132, 143, .14);
+    color: #f2848f;
+    font-size: max(var(--sr-text-min, 11px), calc(.75rem * var(--sr-text-scale, 1)));
+    font-weight: 600;
+    cursor: pointer;
+}
+.sr-occasion-editor .sr-occasion-fields {
+    grid-template-columns: minmax(135px, 1fr) minmax(0, 1.4fr);
+    gap: 8px;
+}
+@media (max-width: 480px) {
+    .sr-occasion-editor .sr-occasion-fields { grid-template-columns: 1fr; }
 }
 .sr-date-confirm .sr-date-sample {
     margin: 10px 0;
