@@ -1680,16 +1680,42 @@
     border-color: var(--sr-border-soft);
 }
 
-/* 12. Proportional window-resize scaling & narrow-window reflow (prevents clipping) */
-#scene-reader-dialog .sr-shell {
-    zoom: var(--sr-window-scale, 1);
+/* 12. Comfortable control sizing (no shrinking zoom) & narrow-window reflow */
+#scene-reader-dialog .sr-workspace-tabs button {
+    min-height: 38px;
+    padding: 7px 10px;
+}
+#scene-reader-dialog .sr-tabs button,
+#scene-reader-dialog .sr-settings-tabs button {
+    min-height: 38px;
+    padding: 8px 6px;
+}
+#scene-reader-dialog .sr-tab-panel .menu_button,
+#scene-reader-dialog .sr-tab-panel .sr-action-row .menu_button,
+#scene-reader-dialog #sr-tab-backlog .menu_button {
+    min-height: 34px;
+    padding: 6px 11px;
+}
+#scene-reader-dialog .sr-tab-panel select.text_pole,
+#scene-reader-dialog .sr-tab-panel input.text_pole:not([type="checkbox"]):not([type="file"]),
+#scene-reader-dialog .sr-settings-section :is(select, input.text_pole) {
+    height: auto;
+    min-height: 36px;
+    padding: 6px 10px;
+}
+#scene-reader-dialog .sr-tab-panel .sr-key-row {
+    grid-template-columns: minmax(0, 1fr) 36px;
+}
+#scene-reader-dialog .sr-tab-panel .sr-key-row .menu_button {
+    width: 36px;
+    min-height: 36px;
 }
 #scene-reader-dialog[data-narrow="true"] .sr-header {
     gap: 4px 5px;
-    padding: 8px 10px;
+    padding: 9px 10px;
 }
 #scene-reader-dialog[data-narrow="true"] .sr-tab-panel {
-    padding: 9px 10px max(24px, env(safe-area-inset-bottom));
+    padding: 10px 10px max(24px, env(safe-area-inset-bottom));
 }
 #scene-reader-dialog[data-narrow="true"] #sr-tab-flow .sr-grid-3,
 #scene-reader-dialog[data-narrow="true"] .sr-connection-card .sr-connection-grid,
