@@ -43,9 +43,11 @@ test('changed or unrecognized sources fall back intact and user-created advanced
     assert.equal(segmentBundledParagraph('fantasy',1,'Edited source.'),null);
     const custom={id:'advanced-user',name:'Custom',prompt:'Unchanged fixed rules',advanced:{version:1,records:[]}};
     assert.equal(bundledWorldBank(custom),custom);
-    const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-omegaverse'),id:'user-edited-omegaverse',prompt:'User-edited world.'};
-    assert.equal(allWorlds([],[edited])[0].prompt,edited.prompt);
-    assert.equal(allWorlds([],INITIAL_CUSTOM_WORLDS).length,0,'legacy initial world stubs are hidden');
+    const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-omegaverse'),prompt:'User-edited world.'};
+    assert.equal(allWorlds([],[edited])[0].prompt,edited.prompt,'user-edited legacy world keeps its original ID');
+    assert.equal(allWorlds([],INITIAL_CUSTOM_WORLDS).length,0,'unmodified legacy initial worlds are hidden');
+    const unverifiedStub={id:'custom-harry-potter',name:'해리포터',hint:'',prompt:'',franchise:true,worldRef:'world:version:user-modified-or-unknown',worldStub:true};
+    assert.equal(allWorlds([],[unverifiedStub]).length,1,'unverified or edited legacy server stub is preserved');
 });
 
 test('legacy world modes share the same bounded single-pass policy and active-state safeguards',()=>{
@@ -95,4 +97,7 @@ test('external compiler describes the existing schema and functional entry split
     assert.match(WORLD_COMPILER_PROMPT,/A category is a grouping label/);
     assert.match(WORLD_COMPILER_PROMPT,/without sanitizing/);
     assert.match(WORLD_COMPILER_PROMPT,/mechanism\/active_state\/society\/scope\/knowledge\/consequence/);
+    assert.match(WORLD_COMPILER_PROMPT,/0–500 objects \(500 is an upper limit, not a target count/);
+    assert.match(WORLD_COMPILER_PROMPT,/60,000 characters/);
+    assert.match(WORLD_COMPILER_PROMPT,/display_ko is for Korean UI display only/);
 });

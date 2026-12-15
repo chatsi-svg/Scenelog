@@ -1,5 +1,6 @@
 import { bundledWorldBank } from "./bundled.js";
 import { parseAdvancedWorld, storedWorldToJson } from "./advanced.js";
+import { digest } from "../storage/shared-document.js";
 export const CUSTOM_WORLD_STORAGE = 'scene-reader-custom-worlds-v1';
 let remoteWorlds=null;
 let worldScope='';
@@ -283,7 +284,30 @@ export function saveCustomWorlds(worlds) {
     }
 }
 
-const LEGACY_INITIAL_WORLD_IDS = new Set(['custom-general-world', 'custom-harry-potter', 'custom-canon', 'custom-werewolf', 'custom-omegaverse']);
+const INITIAL_CUSTOM_WORLDS_BY_ID = new Map(INITIAL_CUSTOM_WORLDS.map(world => [world.id, world]));
+const legacyVersionKey = (world) => {
+    const raw = { ...world };
+    for (const key of ['worldRef', 'worldStub', 'advancedStub']) delete raw[key];
+    return 'world:version:' + digest([world.id, digest(raw)]);
+};
+const LEGACY_INITIAL_WORLD_REFS = new Set(INITIAL_CUSTOM_WORLDS.flatMap((world) => {
+    const normalized = normalizeCustomWorld(world);
+    const banked = bundledWorldBank(normalized);
+    return [legacyVersionKey(world), legacyVersionKey(normalized), legacyVersionKey(banked)];
+}));
+
+// 수정되지 않은 옛날 초기 기본 5종(원문 일치 또는 서버 원본 해시 일치)만 숨기고, 사용자 수정본과 미확인 스텁은 보존한다.
+function isUnmodifiedLegacyInitialWorld(world) {
+    const initial = INITIAL_CUSTOM_WORLDS_BY_ID.get(world?.id);
+    if (!initial) return false;
+    if (world.worldStub) return Boolean(world.worldRef && LEGACY_INITIAL_WORLD_REFS.has(world.worldRef));
+    const sameName = String(world.name || '').trim() === initial.name;
+    const samePrompt = String(world.prompt || '').trim() === initial.prompt.trim();
+    if (!sameName || !samePrompt) return false;
+    if (!world.advanced) return true;
+    const defaultBank = bundledWorldBank(normalizeCustomWorld(initial)).advanced;
+    return Boolean(defaultBank && JSON.stringify(world.advanced) === JSON.stringify(defaultBank));
+}
 
 export function allWorlds(builtins, customs = loadCustomWorlds()) {
     const builtinList = builtins.map((world) => {
@@ -292,8 +316,7 @@ export function allWorlds(builtins, customs = loadCustomWorlds()) {
         return base.advanced ? base : bundledWorldBank(base);
     });
     const customList = customs.flatMap((world) => {
-        // 옛날 초기 기본 제공 세계관 ID 5종은 서버 스텁/저장본 모두 새 10종으로 대체되므로 숨김
-        if (LEGACY_INITIAL_WORLD_IDS.has(world?.id)) return [];
+        if (isUnmodifiedLegacyInitialWorld(world)) return [];
         const normalized = { ...normalizeCustomWorld(world), builtin: false };
         return [normalized];
     });
