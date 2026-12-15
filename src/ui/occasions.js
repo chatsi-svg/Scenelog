@@ -35,7 +35,12 @@ function openOccasionEditor(deps) {
     // 입력/수정 폼 구성
     const formTitle=document.createElement('strong');formTitle.className='sr-occasion-form-title';
     const fields=document.createElement('div');fields.className='sr-occasion-fields';
-    const dateInput=document.createElement('input');dateInput.className='text_pole';dateInput.type='date';dateInput.setAttribute('aria-label','기념일 날짜');
+    // 0000-00-00 형식 고정: 숫자만 입력해도 자동으로 하이픈(-) 삽입
+    const dateInput=document.createElement('input');dateInput.className='text_pole';dateInput.type='text';dateInput.inputMode='numeric';dateInput.maxLength=10;dateInput.placeholder='0000-00-00';dateInput.setAttribute('aria-label','기념일 날짜');
+    dateInput.addEventListener('input',()=>{
+        const digits=dateInput.value.replace(/\D/g,'').slice(0,8);
+        dateInput.value=digits.length>6?`${digits.slice(0,4)}-${digits.slice(4,6)}-${digits.slice(6)}`:digits.length>4?`${digits.slice(0,4)}-${digits.slice(4)}`:digits;
+    });
     const nameInput=document.createElement('input');nameInput.className='text_pole';nameInput.type='text';nameInput.maxLength=60;nameInput.placeholder='예: 생일, 축제일';nameInput.setAttribute('aria-label','이벤트 이름');
     fields.append(labeledField(document,'날짜',dateInput),labeledField(document,'이벤트 이름',nameInput));
     const noteInput=document.createElement('input');noteInput.className='text_pole';noteInput.type='text';noteInput.maxLength=160;noteInput.placeholder='예: 올해는 처음 함께 맞는 생일 (선택)';noteInput.setAttribute('aria-label','이벤트 특이사항');
