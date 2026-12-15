@@ -1,5 +1,6 @@
 export function bindWorkspaceTabs({ document, dialog }) {
     const tabs = [...dialog.querySelectorAll('[data-sr-workspace]')];
+    const workspaceNav = dialog.querySelector('.sr-workspace-tabs');
     const sceneMenu = dialog.querySelector('.sr-tabs');
     const scenePanel = document.getElementById('sr-workspace-scene-panel');
     const sceneDescription = document.getElementById('sr-scene-description');
@@ -9,6 +10,7 @@ export function bindWorkspaceTabs({ document, dialog }) {
     function selectWorkspace(target, focus = false) {
         currentWorkspace = target;
         const backlog = target === 'backlog';
+        if (workspaceNav) workspaceNav.hidden = false;
         sceneMenu.hidden = backlog;
         scenePanel.hidden = backlog;
         sceneDescription.hidden = backlog;
@@ -46,6 +48,8 @@ export function bindWorkspaceTabs({ document, dialog }) {
         });
     });
     settingsButton?.addEventListener('click', () => {
+        if (workspaceNav) workspaceNav.hidden = true;
+        sceneMenu.hidden = true;
         sceneDescription.hidden = true;
         // Settings is a sibling of the scene workspace; release its flex height.
         scenePanel.hidden = true;
