@@ -1375,7 +1375,7 @@
     box-shadow: 0 20px 52px rgba(0, 0, 0, .44);
 }
 
-/* 6. Soft custom rounded checkboxes (preserving exact 12-14px * zoom sizing for tests) */
+/* 6. Clean dot-indicator checkboxes (no jagged checkmark borders; keeps 12-14px * zoom sizing) */
 #scene-reader-dialog input[type="checkbox"],
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"] {
     appearance: none;
@@ -1385,8 +1385,8 @@
     align-self: center;
     vertical-align: middle;
     margin: 0 !important;
-    border: 1.5px solid color-mix(in srgb, var(--SmartThemeBodyColor) 36%, var(--SmartThemeBorderColor));
-    border-radius: 4.5px;
+    border: 1.5px solid color-mix(in srgb, var(--SmartThemeBodyColor) 38%, var(--SmartThemeBorderColor));
+    border-radius: 50%;
     background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, var(--SmartThemeBlurTintColor));
     cursor: pointer;
     transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
@@ -1412,22 +1412,23 @@
 #scene-reader-dialog input[type="checkbox"]:checked,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:checked {
     border-color: var(--SmartThemeQuoteColor);
-    background: var(--SmartThemeQuoteColor);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
+    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, var(--SmartThemeBlurTintColor));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor) 18%, transparent);
 }
 #scene-reader-dialog input[type="checkbox"]::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]::after {
     content: '';
-    width: 3.5px;
-    height: 6.5px;
-    border-right: 1.5px solid var(--SmartThemeBlurTintColor, #1a1b22);
-    border-bottom: 1.5px solid var(--SmartThemeBlurTintColor, #1a1b22);
-    transform: translateY(-1px) rotate(42deg) scale(0);
-    transition: transform .14s ease;
+    width: 6px;
+    height: 6px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--SmartThemeQuoteColor);
+    transform: scale(0);
+    transition: transform .14s cubic-bezier(.34, 1.56, .64, 1);
 }
 #scene-reader-dialog input[type="checkbox"]:checked::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:checked::after {
-    transform: translateY(-1px) rotate(42deg) scale(1);
+    transform: scale(1);
 }
 
 /* 7. Compact flow tab layout & integrated advanced progression card */
