@@ -228,6 +228,8 @@ function normalizeCustomWorld(world) {
     return {
         id: String(world.id),
         name: String(world.name),
+        ...(world.englishName ? { englishName: String(world.englishName) } : {}),
+        ...(world.display_ko ? { display_ko: world.display_ko } : {}),
         hint: String(world.hint || world.name || ''),
         prompt,
         ...(world.worldRef?{worldRef:world.worldRef}:{}),
@@ -282,11 +284,19 @@ export function saveCustomWorlds(worlds) {
 }
 
 export function allWorlds(builtins, customs = loadCustomWorlds()) {
-    return [...builtins.map((world) => bundledWorldBank({ ...world, franchise: Boolean(world.franchise), builtin: true, ...({'campus-us':'us_university','campus-uk':'uk_university'}[world.id]?{seasonalProfile:{'campus-us':'us_university','campus-uk':'uk_university'}[world.id]}:{}) })), ...customs.map((world) => {
-        const normalized = { ...normalizeCustomWorld(world), builtin: false };if(world.worldStub)return normalized;
+    const builtinList = builtins.map((world) => {
+        const base = { ...world, franchise: Boolean(world.franchise), builtin: true, ...({'campus-us':'us_university','campus-uk':'uk_university'}[world.id]?{seasonalProfile:{'campus-us':'us_university','campus-uk':'uk_university'}[world.id]}:{}) };
+        // 새 1차 내장 고급 세계관은 이미 완성된 advanced 레코드를 그대로 사용
+        return base.advanced ? base : bundledWorldBank(base);
+    });
+    const customList = customs.flatMap((world) => {
+        const normalized = { ...normalizeCustomWorld(world), builtin: false };
+        if (world.worldStub) return [normalized];
         const original = INITIAL_CUSTOM_WORLDS.find(item => item.id === world.id);
         const oldHarryPrompt = original?.id === 'custom-harry-potter' ? original.prompt.replace(/\n\nAt Hogwarts,[\s\S]*?magical school\./, '') : '';
-        if (!world.advanced && original && [original.prompt, oldHarryPrompt].includes(world.prompt)) return bundledWorldBank({ ...normalized, prompt: original.prompt, calendarTopics: original.calendarTopics || [] });
-        return normalized;
-    })];
+        // 예전 초기 기본 템플릿과 동일한 미수정 항목은 새 내장 10종과 중복되지 않게 숨김 (사용자 수정본은 보존)
+        if (!world.advanced && original && [original.prompt, oldHarryPrompt].includes(world.prompt)) return [];
+        return [normalized];
+    });
+    return [...builtinList, ...customList];
 }

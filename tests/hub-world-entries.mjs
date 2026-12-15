@@ -9,40 +9,34 @@ import {normalizeWorldSelection,worldSelectionPolicy} from '../src/world/selecti
 import {importWorldFile} from '../src/world/import.js';
 import {createSourceRevision} from '../src/context/source-revision.js';
 
-const sources=[...BUILTIN_WORLDS,...INITIAL_CUSTOM_WORLDS];
-const worlds=allWorlds(BUILTIN_WORLDS,INITIAL_CUSTOM_WORLDS);
-const paragraphs=text=>text.replace(/^<[A-Z_]+>\s*|\s*<\/[A-Z_]+>$/g,'').split(/\n\s*\n/).map(p=>p.trim()).filter(p=>p&&!p.startsWith('#')&&!p.startsWith('{{//'));
-const expected={'custom-harry-potter':9,'custom-omegaverse':20,'custom-werewolf':11,
-    fantasy:4,'urban-supernatural':4,'science-fiction':4,superhero:4,zombie:4,'post-apocalypse':4,occult:4,creature:4,historical:4};
+const worlds=allWorlds(BUILTIN_WORLDS,[]);
+const expected={'campus-us':33,'campus-uk':35,'romance-fantasy':51,'romance-fantasy-magic':92,'omegaverse':36,'shapeshifter':54,'zombie':35,'call-of-duty':40,'harry-potter':42,'hunger-games':46};
 
-test('all curated entries reconstruct each complete original paragraph without additions or omissions',()=>{
-    for(const source of sources){
-        const bank=worlds.find(w=>w.id===source.id);
-        if(!bank.advanced){assert.equal(bank.prompt,source.prompt);continue;}
-        assert.equal(bank.advanced.records.length,expected[source.id],source.id);
-        assert.equal(new Set(bank.advanced.records.map(r=>r.id)).size,bank.advanced.records.length);
-        for(const [index,paragraph] of paragraphs(source.prompt).entries()){
-            const id=`W${String(index+1).padStart(3,'0')}`;
-            const parts=bank.advanced.records.filter(r=>r.id===id||r.id.startsWith(id+'_'));
-            if(!parts.length){assert.ok(bank.prompt.includes(paragraph),source.id+' fixed paragraph');continue;}
-            assert.equal(parts.map(r=>r.rule).join(' '),paragraph,source.id+' '+id);
-            for(const part of parts){assert.ok(paragraph.includes(part.source_quote));assert.ok(part.when);assert.ok(part.keywords.length);}
-        }
-        assert.doesNotThrow(()=>parseAdvancedWorld(storedWorldToJson(bank)));
+test('all 10 phase1 built-in worlds parse, preserve display_ko on roundtrip, and never leak display_ko to model prompts',()=>{
+    assert.equal(worlds.length,11);
+    for(const [id,count] of Object.entries(expected)){
+        const bank=worlds.find(w=>w.id===id);
+        assert.ok(bank,id);
+        assert.equal(bank.advanced.records.length,count,id);
+        assert.equal(new Set(bank.advanced.records.map(r=>r.id)).size,count);
+        const roundtrip=parseAdvancedWorld(storedWorldToJson(bank));
+        assert.equal(roundtrip.display_ko?.name,bank.display_ko?.name,id);
+        assert.equal(roundtrip.records[0].display_ko?.rule,bank.advanced.records[0].display_ko?.rule,id);
+        const req={state:{scope:''},questions:{}};
+        const cands=addWorldQuestions(req,bank,'test scene',[0,1,2]);
+        assert.ok(!JSON.stringify(req).includes('display_ko'),`${id}: display_ko must never enter Jev request`);
+        const payload=worldPayload(bank,cands,Object.fromEntries(cands.map((_,i)=>[`world_record_${i}`,{choice:'yes'}])));
+        assert.ok(!payload.includes(bank.advanced.records[0].display_ko.rule),`${id}: display_ko must never enter model payload`);
     }
 });
 
-test('rut phases and recovery are independently selectable while uncertainty remains coupled',()=>{
-    const world=worlds.find(w=>w.id==='custom-omegaverse');
-    const parts=world.advanced.records.filter(r=>r.id==='W007'||r.id.startsWith('W007_'));
-    assert.equal(parts.length,6);
-    assert.match(parts.find(r=>r.rule.startsWith('The aftermath')).when,/recovering/);
-    const disputed=world.advanced.records.find(r=>r.id==='W011');
-    assert.match(disputed.rule,/No reliable scientific test/);
-    assert.match(disputed.rule,/Those who claim/);
-    const payload=worldPayload(world,parts,Object.fromEntries(parts.map((r,i)=>['world_record_'+i,{choice:r.rule.startsWith('The aftermath')?'yes':'no'}])));
+test('phase1 omegaverse records are independently selectable and keep English injection',()=>{
+    const world=worlds.find(w=>w.id==='omegaverse');
+    const cands=world.advanced.records.slice(0,4);
+    const payload=worldPayload(world,cands,Object.fromEntries(cands.map((_,i)=>['world_record_'+i,{choice:i===0?'yes':'no'}])));
     assert.match(payload,/World context:/,'the short world context reaches the RP injection');
-    assert.match(payload,/dehydrated/);assert.doesNotMatch(payload,/At full peak/);
+    assert.ok(payload.includes(cands[0].rule));
+    assert.ok(!payload.includes(cands[1].rule));
 });
 
 test('changed or unrecognized sources fall back intact and user-created advanced banks are not rewritten',()=>{
@@ -54,7 +48,7 @@ test('changed or unrecognized sources fall back intact and user-created advanced
 });
 
 test('legacy world modes share the same bounded single-pass policy and active-state safeguards',()=>{
-    const world=worlds.find(w=>w.id==='custom-omegaverse');
+    const world=worlds.find(w=>w.id==='omegaverse');
     const requests=[];
     for(const mode of ['strict','balanced','rich']){
         const request={state:{scope:''},questions:{}};

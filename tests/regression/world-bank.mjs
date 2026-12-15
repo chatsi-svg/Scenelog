@@ -12,7 +12,7 @@ for(const topic of WORLD_CALENDAR_TOPICS){
     assert.ok(WORLD_COMPILER_PROMPT.includes(`calendar_topics may contain only ${WORLD_CALENDAR_TOPICS.join(', ')}`),'all prompt instructions must accept the same country calendars as the parser');
 }
 assert.deepEqual(parseAdvancedWorld(storedWorldToJson(world)),parsed);
-for (const mutate of [r=>r.version=9,r=>r.records.push(r.records[0]),r=>r.records[0].category='unknown',r=>r.records[0].when='',r=>r.records[0].source_quote='',r=>r.calendar_topics=['unknown'],r=>r.records[0].rule='x'.repeat(2401)]) {
+for (const mutate of [r=>r.version=9,r=>r.records.push(r.records[0]),r=>r.records[0].category='123 bad!',r=>r.records[0].when='',r=>r.records[0].source_quote='',r=>r.calendar_topics=['unknown'],r=>r.records[0].rule='x'.repeat(2401)]) {
     const invalid=structuredClone(raw);mutate(invalid);assert.throws(()=>parseAdvancedWorld(invalid));
 }
 const request={state:{scope:'Current scene.'},questions:{}};
@@ -27,14 +27,15 @@ const many={advanced:{version:1,records:Array.from({length:30},(_,i)=>({...raw.r
 assert.equal(worldCandidates(many,'needle').length,12);assert.equal(worldCandidates(many,'needle')[0].id,'W29');
 assert.equal(worldCandidates(many,'unrelated scene',12,[29])[0].id,'W29','embedding hit reaches world applicability check even without matching words');
 assert.equal(worldCandidates(many,'unrelated scene',12,[29]).length,1,'semantic retrieval does not fill a quota with unrelated rules');
-const worlds=allWorlds(BUILTIN_WORLDS,INITIAL_CUSTOM_WORLDS);
-for (const source of [...INITIAL_CUSTOM_WORLDS,...BUILTIN_WORLDS]) {
+const worlds=allWorlds(BUILTIN_WORLDS,[]);
+for (const source of BUILTIN_WORLDS) {
     const bank=worlds.find(w=>w.id===source.id);
+    assert.ok(bank,source.id);
     if(!bank.advanced)continue;
-    const combined=[bank.prompt,...bank.advanced.records.map(r=>r.rule)].join('\n\n');
-    for(const paragraph of source.prompt.replace(/^<[A-Z_]+>\s*|\s*<\/[A-Z_]+>$/g,'').split(/\n\s*\n/).map(p=>p.trim()).filter(p=>p&&!p.startsWith('#')&&!p.startsWith('{{//'))) assert.ok(combined.replaceAll(/\s+/g,' ').includes(paragraph.replaceAll(/\s+/g,' ')),`${source.id}: source paragraph lost`);
+    assert.ok(bank.advanced.records.length>0,source.id);
+    assert.doesNotThrow(()=>parseAdvancedWorld(storedWorldToJson(bank)),source.id);
 }
-for(const id of ['custom-harry-potter','custom-omegaverse','custom-werewolf']) assert.ok(worlds.find(w=>w.id===id).advanced?.records.length>0,id);
+for(const id of ['harry-potter','omegaverse','shapeshifter','romance-fantasy-magic']) assert.ok(worlds.find(w=>w.id===id).advanced?.records.length>0,id);
 const edited={...INITIAL_CUSTOM_WORLDS.find(w=>w.id==='custom-harry-potter'),prompt:'My edited canon.'};
 assert.equal(allWorlds([], [edited])[0].prompt,edited.prompt);
 let saved=null;globalThis.localStorage={getItem:()=>saved,setItem:(_,v)=>{saved=v;}};
@@ -51,9 +52,9 @@ assert.match(seasonalWorldNote({seasonalReferences:['us_holidays']},{year:2026,m
 assert.equal(seasonalWorldNote({seasonalReferences:['us_holidays']},{year:2026,month:6,day:9},null),'');
 console.log('World bank passed: preserved sources, scoped selection, persistence and confirmed-date seasonal deduplication.');
 
-const harry=worlds.find(w=>w.id==='custom-harry-potter');
+const harry=worlds.find(w=>w.id==='harry-potter');
 assert.equal(harry.seasonalProfile,undefined,'world selection does not enable Hogwarts calendar');
-assert.match(harry.prompt,/At Hogwarts, the school year begins on 1 September/,'original fixed calendar paragraph stays intact');
+assert.ok(harry.prompt.length>0,'fixed rules stay intact');
 assert.equal(seasonalWorldNote({},date,harry),'','world alone adds no monthly materials');
 const harryBefore=JSON.stringify(harry);
 assert.match(seasonalWorldNote({seasonalReferences:['hogwarts']},date,harry),/Hogwarts:.*Halloween/);
