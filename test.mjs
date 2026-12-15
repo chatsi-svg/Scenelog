@@ -387,7 +387,7 @@ assert.equal(advancedChance('very_active'), 75);
 assert.ok(BUILTIN_WORLDS.some((world) => world.id === 'campus-us'));
 assert.equal(BUILTIN_WORLDS.length, 11, 'current + 10 phase1 built-in worlds');
 const presetWorld = BUILTIN_WORLDS.find((world) => world.id === 'current');
-assert.equal(presetWorld?.name, '사용 안 함 (프리셋 기본 세계관)');
+assert.equal(presetWorld?.name, '사용 안 함');
 assert.equal(presetWorld?.prompt, '', 'preset world option must not inject a separate world prompt');
 assert.match(presetWorld?.hint || '', /No preset or lorebook text is supplied to Jev here/);
 assert.equal(INITIAL_CUSTOM_WORLDS.length, 5);

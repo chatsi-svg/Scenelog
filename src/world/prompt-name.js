@@ -1,5 +1,6 @@
 // Model-facing labels only. Display names and stored world data stay unchanged.
 const NAMES = new Map([
+    ['사용 안 함','Preset world'],
     ['사용 안 함 (프리셋 기본 세계관)','Preset world'],
     ['프리셋 기본 세계관 사용','Preset world'],
     ['현재 설정 따름','Current setting'],

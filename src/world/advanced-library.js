@@ -30,7 +30,7 @@ const ELEMENT_PROMPT_NAMES = {
 };
 
 export const BUILTIN_WORLDS = [
-    { id: 'current', name: '사용 안 함 (프리셋 기본 세계관)', hint: 'No preset or lorebook text is supplied to Jev here. Infer world constraints only from the recent roleplay and explicitly supplied character context; do not assume unseen world rules. Route progression without adding or replacing setting facts.', prompt: '' },
+    { id: 'current', name: '사용 안 함', hint: 'No preset or lorebook text is supplied to Jev here. Infer world constraints only from the recent roleplay and explicitly supplied character context; do not assume unseen world rules. Route progression without adding or replacing setting facts.', prompt: '' },
     ...PHASE1_BUILTIN_WORLDS,
 ];
 

@@ -17,8 +17,8 @@ export function createWorldForm(deps) {
         const worlds=deps.availableWorlds(),current=deps.preferences().selectedWorldId;
         const select=deps.document.getElementById('sr-world-profile');
         if(select){
-            const optionHtml=(world,grouped=false)=>`<option value="${deps.escapeHtml(world.id)}">${grouped?'· ':''}${deps.escapeHtml(world.display_ko?.name||world.name)}</option>`;
-            const groupHtml=(label,items)=>`<optgroup label="${deps.escapeHtml(`━━ ${label} ━━`)}">${items.map(w=>optionHtml(w,true)).join('')}</optgroup>`;
+            const optionHtml=(world,grouped=false)=>`<option value="${deps.escapeHtml(world.id)}">${grouped?'\u00A0\u00A0':''}${deps.escapeHtml(world.display_ko?.name||world.name)}</option>`;
+            const groupHtml=(label,items)=>`<optgroup label="${deps.escapeHtml(`── ${label} ──`)}">${items.map(w=>optionHtml(w,true)).join('')}</optgroup>`;
             const top=worlds.filter(w=>w.id==='current');
             const builtins=worlds.filter(w=>w.id!=='current'&&w.builtin);
             const customs=worlds.filter(w=>w.id!=='current'&&!w.builtin);
