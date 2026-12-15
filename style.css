@@ -724,7 +724,7 @@
 
 /* One visual language for the existing reader and embedded backlog sections. */
 #scene-reader-dialog {
-    --sr-text-scale: .9;
+    --sr-text-scale: 1.35;
     font-size: calc(.82rem * var(--sr-text-scale));
     --sr-surface: color-mix(in srgb, var(--SmartThemeBodyColor) 3%, var(--SmartThemeBlurTintColor));
     --sr-control-surface: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, var(--SmartThemeBlurTintColor));

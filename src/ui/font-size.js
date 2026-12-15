@@ -10,7 +10,8 @@ export function bindFontSize({ dialog, window }) {
     };
     function apply(value, save = false) {
         const percent = normalize(value), zoom = percent / 100;
-        const scale = String(.9 * zoom), min = `${10 * zoom}px`;
+        // 80%가 기존 120%(scale 1.08)와 같아지도록 기본 배율을 1.35로 상향
+        const scale = String(1.35 * zoom), min = `${15 * zoom}px`;
         dialog.dataset.largeText = String(percent > 100);
         // 메인 다이얼로그와 body에 열리는 보조 다이얼로그 모두에 글자 크기 변수 동기화
         for (const target of [dialog, dialog.ownerDocument?.documentElement]) {
