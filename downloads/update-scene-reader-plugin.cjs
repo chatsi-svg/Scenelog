@@ -149,19 +149,50 @@ async function replacePlugin({plugins,backups,manifest,getFile,check,move}){
         await fs.rm(staging,{recursive:true,force:true});
     }
 }
-async function main(){
-    const root=await findRoot(process.argv[2]);
-    console.log(`SillyTavern folder: ${root}`);
-    console.log('Preparing Scene Reader plugin update. Saved data and keys are preserved.');
-    const manifest=JSON.parse(await download(`${BASE}downloads/plugin-manifest.json`,100000));
-    const result=await install({root,manifest,getFile:file=>download(`${BASE}server-plugin/${file}`)});
-    console.log(`Installed SceneLog server plugin ${result.version}.`);
-    console.log(`Verified plugin files: ${result.target}`);
-    if(result.backup)console.log(`Previous plugin: ${result.backup}`);
-    for(const item of result.relocated)console.log(`Duplicate plugin backed up: ${item.from} -> ${item.to}`);
-    console.log(`Duplicate plugins moved: ${result.relocated.length}.`);
-    console.log('Files are verified on disk. The running server is not verified by this installer.');
-    console.log('Restart SillyTavern to load this version. This tool does not stop or start your server.');
+function explainError(error){
+    const msg=String(error?.message||error||'알 수 없는 오류');
+    if(/SillyTavern folder not found/i.test(msg))return '실리태번 설치 폴더(server.js, package.json이 있는 폴더) 안에서 실행해야 합니다. 폴더로 이동(예: cd SillyTavern)한 뒤 다시 실행해 주세요.';
+    if(/Another update is running/i.test(msg))return '이전 업데이트가 중단되어 잠금 파일(backups/scene-reader-plugin/update.lock)이 남아 있습니다. 다른 업데이트가 실행 중이 아니라면 해당 파일을 삭제 후 다시 시도해 주세요.';
+    if(/verification failed|version mismatch/i.test(msg))return '파일 무결성 검사에 실패했습니다(다운로드 손상 또는 GitHub 캐시 반영 지연). 기존 플러그인은 안전하게 유지되었으니 1~2분 뒤 다시 시도해 주세요.';
+    if(/Download failed|fetch|timeout|abort|ENOTFOUND|ECONN|network/i.test(msg))return '네트워크 또는 GitHub 다운로드 연결에 실패했습니다. 인터넷 상태를 확인한 뒤 다시 시도해 주세요.';
+    if(/syntax check failed/i.test(msg))return '다운로드된 플러그인 파일의 문법 검사에 실패했습니다. 기존 플러그인은 유지되었습니다.';
+    if(/not the Scene Reader plugin/i.test(msg))return 'plugins/scene-reader-jev 폴더에 다른 플러그인이 들어 있어 안전을 위해 중단했습니다.';
+    return '예상치 못한 오류로 업데이트를 중단했습니다. 기존 플러그인과 저장 자료는 유지됩니다.';
 }
-if(require.main===module)main().catch(error=>{console.error(`Update stopped: ${error.message}`);process.exitCode=1;});
+async function main(){
+    console.log('');
+    console.log('[1/4] 실리태번 설치 폴더 확인 중...');
+    const root=await findRoot(process.argv[2]);
+    console.log(`      확인됨: ${root}`);
+    console.log('[2/4] 최신 씬로그 서버 플러그인 목록 확인 중...');
+    const manifest=JSON.parse(await download(`${BASE}downloads/plugin-manifest.json`,100000));
+    console.log(`[3/4] 서버 플러그인 v${manifest.version} (${manifest.files.length}개 파일) 다운로드 및 무결성 검증 중...`);
+    console.log('      (기존 저장 자료·설정·API 키는 그대로 보존됩니다)');
+    const result=await install({root,manifest,getFile:file=>download(`${BASE}server-plugin/${file}`)});
+    console.log('[4/4] 플러그인 교체 및 최종 파일 검증 완료!');
+    console.log('');
+    console.log('============================================================');
+    console.log(`[완료] 씬로그 서버 플러그인 v${result.version} 업데이트가 정상 완료되었습니다!`);
+    console.log(`- 설치 위치: ${result.target}`);
+    console.log(`- 이전 백업: ${result.backup || '없음 (신규 설치)'}`);
+    if(result.relocated.length){
+        for(const item of result.relocated)console.log(`- 중복 플러그인 정리: ${item.from} -> ${item.to}`);
+    }
+    console.log('- 다음 단계:');
+    console.log('  1) SillyTavern 서버를 재시작해 주세요. (재시작 명령어가 붙어 있으면 자동으로 시작됩니다)');
+    console.log('  2) 서버가 켜진 뒤 브라우저에서 SillyTavern 화면을 새로고침(F5)하세요.');
+    console.log('  3) 처음 설치라면 config.yaml에 enableServerPlugins: true 가 켜져 있는지 확인하세요.');
+    console.log('============================================================');
+    console.log('');
+}
+if(require.main===module)main().catch(error=>{
+    console.error('');
+    console.error('============================================================');
+    console.error('[실패] 씬로그 서버 플러그인 업데이트가 중단되었습니다.');
+    console.error(`- 원인 안내: ${explainError(error)}`);
+    console.error(`- 상세 오류: ${error?.message || error}`);
+    console.error('============================================================');
+    console.error('');
+    process.exitCode=1;
+});
 module.exports={findRoot,validateManifest,install,duplicatePlugins,declaresScenePlugin};
