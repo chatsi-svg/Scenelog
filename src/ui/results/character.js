@@ -80,7 +80,11 @@ function renderCharacterTurnResults() {
         const emotion=bars ? bars+(notes?`<p class="sr-help">${deps.escapeHtml(notes)}</p>`:'') : `<p class="sr-empty-small">${deps.escapeHtml(emotionMessage)}</p>`;
         emotionCards.push(`<details class="sr-character-emotion-card sr-character-turn-card" ${bars?'open':''}><summary class="sr-character-card-heading">${deps.escapeHtml(person.name)} · 감정값</summary><div class="sr-character-card-body">${emotion}</div></details>`);
         if(person.emotionOnly)return '';
-        const lines=(person.injectedLines||[]).map((line,index)=>`<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(line.text)}</strong></div>`).join('');
+        const recordKoById=new Map((entry?.recordBank?.records||[]).map((rec,idx)=>[entry.recordBank.recordIds?.[idx]||'',rec?.display_ko?.rule||'']).filter(([id,text])=>id&&text));
+        const lines=(person.injectedLines||[]).map((line,index)=>{
+            const displayText=(line.id&&recordKoById.get(line.id))||line.text;
+            return `<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(displayText)}</strong></div>`;
+        }).join('');
         const entries=lines||'<p class="sr-empty-small">이번 인물의 별도 주입 엔트리가 없습니다.</p>';
         return `<details class="sr-character-turn-card" data-character-card-key="${deps.escapeHtml(cardKey)}" ${deps.characterCardOpen.get(cardKey)?'open':''}><summary class="sr-character-card-heading"><span>` + deps.escapeHtml(person.name) + ' <small>' + deps.escapeHtml(person.kind === 'npc' ? 'NPC' : person.kind === 'persona' ? '페르소나' : '캐릭터') + ' · ' + status + '</small></span></summary><div class="sr-character-card-body">' + entries + '<details class="sr-trace"><summary>선택·제외 판정</summary>' + rows + (person.excludedReason ? '<p class="sr-help">' + deps.escapeHtml(person.excludedReason) + '</p>' : '') + (settings.showConfidence ? audit + relevance : '') + '</details></div></details>';
     }).join('');
@@ -125,13 +129,17 @@ function renderCharacterAnalysisBrowser() {
         const groups = Object.entries(RECORD_LABELS).map(([type,label]) => {
             const rows = records.map((record,index)=>({record,index})).filter(({record})=>record.type===type);
             if (!rows.length) return '';
-            return '<details class="sr-record-group" open><summary>'+esc(label)+' · '+rows.length+'</summary>'+rows.map(({record,index})=>
-                '<article class="sr-record-card"><p>'+esc(record.rule)+'</p><div class="sr-record-meta">'+esc(record.target || '특정 대상 없음')+' · '+esc(record.when.join(' / '))+'</div><details><summary>근거·상태·원문</summary><p class="sr-help">'+esc(readable(record.modality))+' · '+esc(readable(record.basis))+(record.type==='knowledge'?' · '+esc(readable(record.knowledge_domain))+' / '+esc(readable(record.knowledge_state)):'')+'</p>'+record.source_ids.map(id=>{
+            return '<details class="sr-record-group" open><summary>'+esc(label)+' · '+rows.length+'</summary>'+rows.map(({record,index})=>{
+                const ruleDisplay=record.display_ko?.rule||record.rule;
+                const whenDisplay=record.display_ko?.when?.length?record.display_ko.when.join(' / '):record.when.join(' / ');
+                const targetDisplay=record.display_ko?.target||record.target||'특정 대상 없음';
+                return '<article class="sr-record-card"><p>'+esc(ruleDisplay)+'</p><div class="sr-record-meta">'+esc(targetDisplay)+' · '+esc(whenDisplay)+'</div><details><summary>근거·상태·원문</summary><p class="sr-help">'+esc(readable(record.modality))+' · '+esc(readable(record.basis))+(record.type==='knowledge'?' · '+esc(readable(record.knowledge_domain))+' / '+esc(readable(record.knowledge_state)):'')+'</p>'+record.source_ids.map(id=>{
                     const source=bank.sources.find(item=>item.id===id);
                     return '<div class="sr-record-source"><strong>'+esc(id)+' · '+esc(source?.label || '')+'</strong><p>'+esc(source?.text || '원문 없음')+'</p></div>';
-                }).join('')+'</details></article>').join('')+'</details>';
+                }).join('')+'</details></article>';
+            }).join('')+'</details>';
         }).join('');
-        const reference=String(bank.intimacy_reference?.text||'').trim();
+        const reference=String(bank.intimacy_reference?.display_ko||bank.intimacy_reference?.text||'').trim();
         result.innerHTML='<div class="sr-character-analysis-head"><strong>'+esc(selected.name)+'</strong></div><p class="sr-help">'+esc(profileStatus(selected))+'</p><p class="sr-help">이번 장면에 필요한 기록을 선택합니다. 필요 없으면 선택하지 않습니다.</p>'+(reference?'<details class="sr-record-group"><summary>추가 인물 참고 정보</summary><p>'+esc(reference)+'</p></details>':'')+ (groups || '<p class="sr-help">'+(recordBankIsCurrent(selected)?'저장된 기록 0개':'원문 변경으로 이전 기록은 적용되지 않습니다. 다시 추출하세요.')+'</p>')+'<details class="sr-trace"><summary>저장·검증 정보</summary><pre>'+esc(JSON.stringify({savedAt:bank.analyzedAt,apiVersion:bank.apiVersion,recordVersion:bank.recordVersion,compilerVersion:bank.compilerVersion,importLog:bank.import_log},null,2))+'</pre></details>';
         return;
     }

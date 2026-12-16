@@ -1,6 +1,6 @@
 import { normalizeCharacterStore } from "./store.js";
 import { createImportedRecordBank, createRecordBank, recordBankIsCurrent } from "./records.js";
-import { validateImport } from "../vendor/character-reasoner/index.js";
+import { validateImportWithDisplayKo } from "./display-ko.js";
 import {withNpcIndex} from './npc-index.js';
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `version-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -31,7 +31,7 @@ export function archiveRecordVersion(store, entry, saveName, groupId) {
     return version;
 }
 export function importRecordVersion(store, input, saveName, form = null) {
-    const {output}=validateImport(input);
+    const {output}=validateImportWithDisplayKo(input);
     if (form?.kind && form.kind !== output.entity_type) throw new Error('선택한 인물 종류와 JSON의 인물 종류가 다릅니다.');
     if (form?.name && form.kind !== 'npc' && form.name !== output.entity_name) throw new Error('가져온 시트 이름과 JSON의 인물 이름이 다릅니다.');
     saveName=String(saveName||'').trim()||output.entity_name;

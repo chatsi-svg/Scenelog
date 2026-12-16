@@ -1,4 +1,5 @@
-import { COMPILER_PROMPT, validateImport } from '../vendor/character-reasoner/index.js';
+import { COMPILER_PROMPT } from '../vendor/character-reasoner/index.js';
+import { validateImportWithDisplayKo } from './display-ko.js';
 import { compilerRequest } from './records.js';
 import { importRecordVersion } from './versions.js';
 import { compilerSourceGuide, compilerSources } from './compiler-prompt.js';
@@ -34,7 +35,7 @@ export function validateRecordBundle(input) {
     }
     const results = values.map((value,index) => {
         if (isBundle && (!value || typeof value !== 'object' || Array.isArray(value))) throw new Error(`인물 ${index+1}: 객체 형식이 아닙니다. entities 배열에는 인물 객체를 넣어 주세요.`);
-        try { return validateImport(value); }
+        try { return validateImportWithDisplayKo(value); }
         catch(error) { throw new Error(`${isBundle ? `인물 ${index+1}: ` : ''}${error.message}`); }
     });
     const outputs = results.map(result => ({...result.output, ...(result.source_set_id ? {source_set_id:result.source_set_id} : {})}));
@@ -52,7 +53,7 @@ export function castCompilerPrompt(form) {
     const outputMarker='Return exactly one JSON object shaped as follows.';
     if(!COMPILER_PROMPT.includes(outputMarker))throw new Error('다인 분석 명령문의 형식 기준을 확인하지 못했습니다. 확장을 업데이트해 주세요.');
     const rules = adaptCompilerRules(COMPILER_PROMPT.split(outputMarker)[0]);
-    const recordExample={type:'core',target:'',when:['quiet conversation'],rule:'FORMAT EXAMPLE ONLY: replace this with a source-supported proposition about this person.',modality:'tendency',basis:'explicit',source_ids:[draft.sources[0]?.id || 'S001'],knowledge_domain:'none',knowledge_state:'none'};
+    const recordExample={type:'core',target:'',when:['quiet conversation'],rule:'FORMAT EXAMPLE ONLY: replace this with a source-supported proposition about this person.',modality:'tendency',basis:'explicit',source_ids:[draft.sources[0]?.id || 'S001'],knowledge_domain:'none',knowledge_state:'none',display_ko:{when:['조용한 대화'],rule:'UI 표시용 한글 규칙 예시 — 원문 근거에 맞는 자연스러운 한국어 설명으로 교체하세요.'}};
     const skeleton = {entities:(names.length?names:['ACTUAL_PERSON_1','ACTUAL_PERSON_2']).map(name=>({entity_type:'character',entity_name:name,intimacy_reference:{text:'',source_ids:[]},records:[recordExample]}))};
     const rosterGuide=names.length ? `Only these people are output entities, in this order: ${JSON.stringify(names)}. Keep their names exactly as supplied.` : 'The actual cast is not supplied yet. Ask for the 2–6 intended main characters with the source, or use an explicitly designated main cast in that source. Never count relatives or mentioned NPCs as additional main characters. ACTUAL_PERSON_1/2 are layout placeholders, not actual names or a two-person limit. Replace them with the confirmed cast and include everyone; ask when ambiguous.';
     const countGuide=names.length ? `${names.length} named entities` : '2–6 confirmed main characters';
@@ -81,12 +82,12 @@ ${JSON.stringify(skeleton,null,2)}
 - The sole root field is an entities array. Do not rename it to characters, people, character_1, or character_2, or output separate JSON files for each person.
 - Each person requires entity_type: "character", the designated entity_name, an intimacy_reference object, and a records array. Match the supplied name list exactly, or use the actual main character names confirmed with the source.
 - Sheet category objects such as appearance_details, personality, origin, speech, and sexuality are not retrieval records. Convert each qualifying proposition into one of the nine record types above instead of repackaging the source under those headings. overview, source_file, and world_setting are not root fields either.
-- records is an array of objects, not a list of strings or category objects. Every object requires type, target, when, rule, modality, basis, source_ids, knowledge_domain, knowledge_state. Do not translate field names or invent new fields.
+- records is an array of objects, not a list of strings or category objects. Every object requires the nine English fields (type, target, when, rule, modality, basis, source_ids, knowledge_domain, knowledge_state) and should include display_ko ({"when":["한글 조건"],"rule":"자연스러운 한글 규칙"}) for Korean UI display. display_ko is UI-only and never sent to embeddings, Jev, or RP injection. Do not translate field names or invent other arbitrary fields.
 - type must be fact/core/value/relationship/knowledge/reaction/expression/boundary/capability. preference/habit are modality values, not types.
 - target is a string, or "" when there is no target. when is an array of 1–5 strings describing specific retrieval situations, each at most six words. rule is a self-contained English proposition about this person.
 - modality must be fact/habit/preference/tendency/conditional/possibility/negation; basis must be explicit/direct_inference. source_ids is an array containing at least one ID present in the source. Do not invent sources.
 - For knowledge records, knowledge_domain and knowledge_state must use allowed values other than none from KNOWLEDGE/FIELDS above. For other record types, both must be "none". Do not assume knowledge without evidence.
-- intimacy_reference is an object with a text string and a source_ids array. Without content, leave it as {"text":"","source_ids":[]}. When content exists, include the actual IDs supporting it.
+- intimacy_reference is an object with a text string and a source_ids array (plus optional Korean display_ko string when text is present). Without content, leave it as {"text":"","source_ids":[]}. When content exists, include the actual IDs supporting it.
 - JSON does not allow single-quoted strings, comments, trailing commas, ellipses, or omissions. Escape quotes and newlines inside strings according to JSON syntax and close all arrays and objects.
 - Do not omit later people or replace their records with empty arrays because the output is long. Reduce explanations and unnecessary whitespace without silently deleting qualifying records. If the result cannot be completed in one response, explain that the task needs splitting into manageable outputs instead of presenting an incomplete result as complete.
 

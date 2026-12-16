@@ -2,7 +2,8 @@ import { CORE_SHA256 } from "../vendor/character-reasoner/version.js";
 import { stableFingerprint } from "../decision/policy.js";
 import { singleCharacterCompilerPrompt } from './compiler-prompt.js';
 import {withNpcIndex} from './npc-index.js';
-import { API_VERSION, RECORD_VERSION, COMPILER_VERSION, buildSources, compileResult, hardValidateRecords, validateImport } from "../vendor/character-reasoner/index.js";
+import { API_VERSION, RECORD_VERSION, COMPILER_VERSION, buildSources, compileResult, hardValidateRecords } from "../vendor/character-reasoner/index.js";
+import { stripCharacterDisplayKo, attachCharacterDisplayKo, validateImportWithDisplayKo } from "./display-ko.js";
 const PREVIOUS_CORE_SHA256 = 'cba337f701c7760b1414e394bb27c24c65ec23e0267197d2b4d8f68b21c35c11';
 const PRIOR_NPC_GUIDANCE_SHA256 = '188587338d3f4cad54d8e6f217418d13b437b18b0ddaaa3ca6d60ee724685783';
 const PRIOR_RELEASE_CORE_SHA256 = 'a47ce2f4e7c738b1095044067ff9a33661f2ee5235b00a2fd77891a8d1fbedd6';
@@ -19,7 +20,8 @@ export function compilerRequest(entry) {
 }
 export function createRecordBank(input, entry, analysisId) {
     const draft = sourceSnapshot(entry);
-    const output = compileResult(input, draft);
+    const { cleanInput, recordKo, intimacyKo } = stripCharacterDisplayKo(input);
+    const output = attachCharacterDisplayKo(compileResult(cleanInput, draft), recordKo, intimacyKo);
     return withNpcIndex({ coreFingerprint:CORE_SHA256, apiVersion:API_VERSION, recordVersion:RECORD_VERSION, compilerVersion:COMPILER_VERSION,
         sourceFingerprint:recordSourceFingerprint(entry), analysisId, analyzedAt:new Date().toISOString(),
         ...output, sources:draft.sources,
@@ -33,23 +35,25 @@ export function recordBankIsCurrent(entry) {
     if (!bank || !(currentCore || compatiblePrevious) || bank.recordVersion!==RECORD_VERSION || bank.sourceFingerprint!==recordSourceFingerprint(entry)) return false;
     try {
         if (bank.sourceMethod === 'external_json_import') {
-            const imported = validateImport(bank);
+            const imported = validateImportWithDisplayKo(bank);
             return imported.output.entity_type === entry.kind && imported.output.entity_name === entry.name &&
                 JSON.stringify(imported.output.records) === JSON.stringify(bank.records) &&
                 JSON.stringify(imported.output.intimacy_reference) === JSON.stringify(bank.intimacy_reference || {text:'',source_ids:[]});
         }
-        const records=structuredClone(bank.records);
+        const { cleanInput, recordKo, intimacyKo } = stripCharacterDisplayKo(bank);
+        const records=structuredClone(cleanInput.records);
         const sources=sourceSnapshot(entry).sources;
         hardValidateRecords(records, new Set(sources.map(source=>source.id)));
-        const reference=validateImport(bank).output.intimacy_reference;
+        const rebuiltRecords=attachCharacterDisplayKo({records}, recordKo).records;
+        const reference=validateImportWithDisplayKo(bank).output.intimacy_reference;
         if(JSON.stringify(reference)!==JSON.stringify(bank.intimacy_reference || {text:'',source_ids:[]}) || reference.source_ids.some(id=>!sources.some(source=>source.id===id)))return false;
         return bank.entity_type===entry.kind && bank.entity_name===entry.name &&
-            JSON.stringify(records)===JSON.stringify(bank.records) &&
+            JSON.stringify(rebuiltRecords)===JSON.stringify(bank.records) &&
             JSON.stringify(bank.sources)===JSON.stringify(sources);
     } catch { return false; }
 }
 export function createImportedRecordBank(input, entry, analysisId) {
-    const imported = validateImport(input);
+    const imported = validateImportWithDisplayKo(input);
     if (imported.output.entity_type !== entry.kind || imported.output.entity_name !== entry.name) throw new Error('JSON의 인물 종류와 이름이 적용할 인물과 다릅니다.');
     return withNpcIndex({ ...imported.output, source_set_id:imported.source_set_id, import_log:imported.import_log,
         sourceMethod:'external_json_import', sources:[], coreFingerprint:CORE_SHA256,
