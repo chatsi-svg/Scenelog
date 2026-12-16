@@ -1,25 +1,36 @@
 # 씬로그
 
-## 빠른 설치 · 서버 플러그인 공용 명령어
+## 빠른 설치 · 서버 플러그인 업데이트 & 재시작 명령어
 
 > [!TIP]
 > **화면 확장 주소 (SillyTavern → 확장 → 확장 설치):** `https://github.com/chatsi-svg/Scenelog.git`  
 > **서버 플러그인(1.1.13)** 을 한 번 아래 명령어로 설치하고 SillyTavern을 재시작하면, 이후부터는 확장 설정 안의 **플러그인 업데이트** 버튼으로 갱신할 수 있습니다. (처음 설치 시 `config.yaml`에 `enableServerPlugins: true` 필요)
 
-먼저 실행 중인 SillyTavern을 종료한 뒤, 터미널에서 **SillyTavern 설치 폴더**(`server.js`, `config.yaml`이 있는 폴더)로 이동해 환경에 맞는 명령어를 실행하세요.
+먼저 실행 중인 SillyTavern을 종료(`Ctrl + C`)한 뒤, 터미널에서 **SillyTavern 설치 폴더**(`server.js`, `config.yaml`이 있는 폴더)로 이동해 환경에 맞는 명령어를 실행하세요. 아래 명령어는 **플러그인 설치·업데이트 후 서버 재시작까지 한 번에** 진행합니다.
 
-- **Termux · macOS · Linux**
-  ```bash
-  curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
-  ```
-- **Windows PowerShell**
-  ```powershell
-  curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '다운로드 실패' }; node "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '설치 실패' }
-  ```
-- **Windows CMD**
-  ```bat
-  curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs"
-  ```
+### 1. Termux (안드로이드)
+```bash
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && bash start.sh
+```
+
+### 2. macOS · Linux
+```bash
+curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs" && ./start.sh
+```
+
+### 3. Windows PowerShell
+```powershell
+curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '다운로드 실패' }; node "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '설치 실패' }; .\Start.bat
+```
+
+### 4. Windows CMD (명령 프롬프트)
+```bat
+curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs" && Start.bat
+```
+
+> **참고:**
+> - 업데이트만 하고 서버는 나중에 직접 실행하려면 맨 끝의 실행 부분(`&& bash start.sh`, `&& ./start.sh`, `; .\Start.bat`, `&& Start.bat`)을 빼고 실행하세요.
+> - `start.sh` / `Start.bat` 대신 직접 실행하는 환경이라면 마지막을 `node server.js`로 바꿔 실행하거나, 서비스 관리자(`pm2 restart` / `docker compose restart` 등)로 서버를 재시작하세요.
 
 ---
 
