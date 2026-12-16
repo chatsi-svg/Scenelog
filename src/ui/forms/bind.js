@@ -409,6 +409,20 @@ function bindForm() {
         await deps.hydrateServerState({ migrate: false }); deps.setFormValues(); deps.renderAll(); event.target.value = '';
         notifySceneReaderToast(deps.window, 'success', '백업 파일을 가져와 복원했습니다.', '씬판독기');
     })(), '백업 파일을 가져오지 못했습니다.'));
+
+    // 체크박스를 켤 때마다 6가지 표정(0~5)을 직전과 겹치지 않게 랜덤 배정
+    const assignRandomFace = (checkbox) => {
+        if (!checkbox?.dataset) return;
+        const prev = Number(checkbox.dataset.face);
+        let next = Math.floor(Math.random() * 6);
+        if (Number.isInteger(prev) && next === prev) next = (next + 1 + Math.floor(Math.random() * 5)) % 6;
+        checkbox.dataset.face = String(next);
+    };
+    deps.dialog.querySelectorAll?.('input[type="checkbox"]').forEach(assignRandomFace);
+    deps.dialog.addEventListener('change', (event) => {
+        const target = event.target;
+        if (target?.matches?.('input[type="checkbox"]') && target.checked) assignRandomFace(target);
+    });
 }
 return {bindForm};
 }
