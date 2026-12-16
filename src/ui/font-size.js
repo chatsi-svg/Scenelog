@@ -10,15 +10,13 @@ export function bindFontSize({ dialog, window }) {
     };
     function apply(value, save = false) {
         const percent = normalize(value), zoom = percent / 100;
-        // 80%가 기존 120%(scale 1.08)와 같아지도록 기본 배율을 1.35로 상향
-        const scale = String(1.35 * zoom), min = `${15 * zoom}px`;
         dialog.dataset.largeText = String(percent > 100);
-        // 메인 다이얼로그와 body에 열리는 보조 다이얼로그 모두에 글자 크기 변수 동기화
+        // 메인 다이얼로그와 보조 다이얼로그에 배율 변수 동기화 (PC/모바일 기본 크기는 CSS 미디어 쿼리에서 분기)
         for (const target of [dialog, dialog.ownerDocument?.documentElement]) {
             if (!target?.style) continue;
             target.style.setProperty('--sr-font-zoom', String(zoom));
-            target.style.setProperty('--sr-text-scale', scale);
-            target.style.setProperty('--sr-text-min', min);
+            target.style.removeProperty('--sr-text-scale');
+            target.style.removeProperty('--sr-text-min');
         }
         slider.value = String(percent);
         slider.setAttribute('aria-valuetext', `${percent}%`);

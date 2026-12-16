@@ -2163,3 +2163,64 @@
     font-size: max(var(--sr-text-min, 11px), calc(.76rem * var(--sr-text-scale, 1)));
     white-space: nowrap;
 }
+
+/* PC는 기존 크기(1.35배 / 최소 15px) 유지, 모바일(600px 이하)만 글씨·UI 비례 보정 */
+:root,
+#scene-reader-dialog {
+    --sr-text-scale: calc(1.35 * var(--sr-font-zoom, 1));
+    --sr-text-min: calc(15px * var(--sr-font-zoom, 1));
+}
+@media (max-width: 600px) {
+    :root,
+    #scene-reader-dialog {
+        --sr-text-scale: calc(1.06 * var(--sr-font-zoom, 1));
+        --sr-text-min: calc(11.5px * var(--sr-font-zoom, 1));
+    }
+    #scene-reader-dialog .menu_button {
+        padding: 0.42em 0.78em;
+        min-height: max(30px, 2.35em);
+    }
+    #scene-reader-dialog .sr-tab-panel select.text_pole,
+    #scene-reader-dialog .sr-tab-panel input.text_pole,
+    #scene-reader-dialog .sr-settings-section :is(select, input.text_pole) {
+        min-height: max(32px, 2.4em);
+        height: auto;
+        padding: 0.35em 0.65em;
+    }
+}
+
+/* 상단 임베딩 재시도 버튼 — 옆 아이콘 버튼들과 정사각형 통일 + 실행 중 회전 */
+@keyframes sr-spin {
+    to { transform: rotate(360deg); }
+}
+#scene-reader-dialog .sr-header-actions #sr-embedding-rebuild.sr-embedding-button {
+    width: 34px;
+    min-width: 34px;
+    flex: 0 0 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 9px;
+    font-size: max(12px, calc(13px * var(--sr-text-scale, 1)));
+}
+#scene-reader-dialog #sr-embedding-rebuild[aria-busy="true"] i {
+    animation: sr-spin 1s linear infinite;
+}
+@media (max-width: 600px) {
+    #scene-reader-dialog .sr-header-actions #sr-embedding-rebuild.sr-embedding-button {
+        width: 28px;
+        min-width: 28px;
+        flex: 0 0 28px;
+        height: 28px;
+        min-height: 28px;
+    }
+}
+@media (max-width: 480px) {
+    #scene-reader-dialog .sr-header-actions #sr-embedding-rebuild.sr-embedding-button {
+        width: 27px;
+        min-width: 27px;
+        flex: 0 0 27px;
+        height: 27px;
+        min-height: 27px;
+    }
+}
