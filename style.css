@@ -1375,21 +1375,35 @@
     box-shadow: 0 20px 52px rgba(0, 0, 0, .44);
 }
 
-/* 6. Clean dot-indicator checkboxes (no jagged checkmark borders; keeps 12-14px * zoom sizing) */
+/* 6. Smile circle checkboxes (blocks ST native ::before checkmark overlap; crisp ON/OFF contrast) */
 #scene-reader-dialog input[type="checkbox"],
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"] {
-    appearance: none;
-    -webkit-appearance: none;
+    appearance: none !important;
+    -webkit-appearance: none !important;
     display: inline-grid !important;
     place-content: center;
     align-self: center;
     vertical-align: middle;
+    position: relative !important;
+    width: clamp(15px, 1.12em, 19px) !important;
+    min-width: clamp(15px, 1.12em, 19px) !important;
+    max-width: clamp(15px, 1.12em, 19px) !important;
+    height: clamp(15px, 1.12em, 19px) !important;
+    min-height: clamp(15px, 1.12em, 19px) !important;
+    max-height: clamp(15px, 1.12em, 19px) !important;
     margin: 0 !important;
-    border: 1.5px solid color-mix(in srgb, var(--SmartThemeBodyColor) 38%, var(--SmartThemeBorderColor));
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, var(--SmartThemeBlurTintColor));
+    padding: 0 !important;
+    border: 1.5px solid color-mix(in srgb, var(--SmartThemeBodyColor) 36%, var(--SmartThemeBorderColor)) !important;
+    border-radius: 50% !important;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor) 5%, var(--SmartThemeBlurTintColor)) !important;
+    box-shadow: none !important;
     cursor: pointer;
     transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#scene-reader-dialog input[type="checkbox"]::before,
+:is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]::before {
+    content: none !important;
+    display: none !important;
 }
 #scene-reader-dialog .checkbox_label,
 #scene-reader-dialog .sr-tab-panel .checkbox_label {
@@ -1407,27 +1421,32 @@
 }
 #scene-reader-dialog input[type="checkbox"]:hover,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:hover {
-    border-color: var(--SmartThemeQuoteColor);
+    border-color: var(--SmartThemeQuoteColor) !important;
 }
 #scene-reader-dialog input[type="checkbox"]:checked,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:checked {
-    border-color: var(--SmartThemeQuoteColor);
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor) 16%, var(--SmartThemeBlurTintColor));
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor) 18%, transparent);
+    border-color: var(--SmartThemeQuoteColor) !important;
+    background: var(--SmartThemeQuoteColor) !important;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent) !important;
 }
 #scene-reader-dialog input[type="checkbox"]::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]::after {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--SmartThemeQuoteColor);
-    transform: scale(0);
-    transition: transform .14s cubic-bezier(.34, 1.56, .64, 1);
+    content: '' !important;
+    display: block !important;
+    width: 13px;
+    height: 13px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background-color: var(--SmartThemeBlurTintColor, #181920) !important;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='4.7' cy='5.2' r='1.15' fill='black'/%3E%3Ccircle cx='9.3' cy='5.2' r='1.15' fill='black'/%3E%3Cpath d='M4 8.2C4.8 9.8 9.2 9.8 10 8.2' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='4.7' cy='5.2' r='1.15' fill='black'/%3E%3Ccircle cx='9.3' cy='5.2' r='1.15' fill='black'/%3E%3Cpath d='M4 8.2C4.8 9.8 9.2 9.8 10 8.2' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: opacity .15s ease, transform .18s cubic-bezier(.34, 1.56, .64, 1);
 }
 #scene-reader-dialog input[type="checkbox"]:checked::after,
 :is(#scene-reader-extension-settings, .sr-story-dialog, .sr-record-file-dialog) input[type="checkbox"]:checked::after {
+    opacity: 1;
     transform: scale(1);
 }
 
