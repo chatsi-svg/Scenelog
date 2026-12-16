@@ -26,7 +26,7 @@
     "server-plugin/official-jev.cjs": "3128c7ca86b7363990f42576252ea7a082db99f66a8fbeaaf165eb1d846e5009",
     "server-plugin/open-chat.cjs": "04c18fe4cd0826929d1d0d2ae4499b9648c3fbc9b5d5bd540f261bed5c988217",
     "server-plugin/package.json": "c02aa7a6d9d58acf6fa4567e6efecdf7bded079952e882d0b00b3ca181680055",
-    "server-plugin/plugin-update.cjs": "63902412a13422e030b2d5ec652279bc7787f0a16c290ac935f5dba643830079",
+    "server-plugin/plugin-update.cjs": "8ddc8ed7002d33ccb896d51fef0872fe3eae35f8617abb471bb4e93f957f12eb",
     "server-plugin/retrieval-cache.cjs": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066",
     "server-plugin/retrieval/host.cjs": "12761df0af4c2d62ce382434393df048f3c72fbe46ec0a7c7b62d43b70bf9376",
     "server-plugin/retrieval/native-vectors.cjs": "a6c42965a310717d62fe9198b57e989c244f5c9a0b279ca5ad4e4fdde67255ab",
