@@ -48,7 +48,7 @@ function prepareStandardProfiles(rec, decisions, details) {
     if (rec.preferences.developmentStyle && ['create','replace'].includes(decisions.event_route)) {
         overrideDecision(details, decisions, 'event_route', 'none', '기본 흐름의 새 사건 추첨 제거 · 고급 이벤트만 추첨');
     }
-    if (decisions.event_route === 'retire') {
+    if (decisions.event_route === 'retire' || decisions.advanced_route === 'retire') {
         archiveCurrentEvent(rec, 'completed');
         rec.eventProfile = null;
         rec.lastEventRoll = null;

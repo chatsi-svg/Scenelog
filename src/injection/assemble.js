@@ -227,7 +227,7 @@ export function genreNpcPrompt(profile, route) {
     return `<RP_NPC_ROUTING mode="${profile.mode}" state="${state}">
 ${profileText}
 ${profile.composition === 'individual_or_connected_group' ? 'Preserve the individual or connected group actually established at this arrival, including distinct member roles; do not collapse a group into one person or invent extra members.' : ''}
-${state === 'new' ? 'Introduce them through an actual interaction and keep this profile fixed after appearance.' : 'Do not replace them with a new NPC.'}
+${state === 'new' ? 'Introduce them through an actual interaction and keep this profile fixed after appearance.' : 'Do not replace them with a new NPC, and do not pull them back into a topic the user already closed or left.'}
 </RP_NPC_ROUTING>`;
 }
 
@@ -371,6 +371,12 @@ Answer the current interaction through character-consistent speech, a decision, 
     if (['create','replace'].includes(decisions.npc_route) || ['create','replace'].includes(decisions.villain_route)) {
         const arrival = {visit:'Arrive in person for a setting-compatible reason.',encounter:'Meet naturally along an established activity or route.',participate:'Join or become involved in the current activity.',background:'Let a previously peripheral person become locally involved without rewriting their prior role.',contact:'Make a plausible bounded contact; a call or message is one option, not the default.'}[decisions.arrival_mode];
         if (arrival) blocks.push(`<PERSON_ARRIVAL>${arrival} Keep the entrance proportionate to the current interaction. Do not invent prior familiarity, hidden access, or duplicate a registered person.</PERSON_ARRIVAL>`);
+    }
+    if (decisions.event_route === 'retire' || decisions.advanced_route === 'retire') {
+        blocks.push('<EVENT_CLOSURE>Let the concluded or declined event thread close naturally here; do not drag it out or pull the scene back into it.</EVENT_CLOSURE>');
+    }
+    if (decisions.npc_route === 'retire') {
+        personal('<NPC_CLOSURE>Let the concluded or declined NPC interaction end naturally here; do not pull them back in or repeat the same topic.</NPC_CLOSURE>');
     }
     const npcTarget=npcDeliveryTarget({decisions,profile:npcProfile,sheetName:sheetNpcTarget,sheetId:sheetNpcId,presentNames:presentSheetNpcNames});
     const boundIds=new Set(eventActors.map(actor=>actor.actorId).filter(Boolean));

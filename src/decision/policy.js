@@ -53,7 +53,7 @@ export function pendingPlanEffects(decisions = {}) {
     if (decisions.relationship_pacing && decisions.relationship_pacing !== 'hold') effects.push('relationship');
     if (decisions.relationship_beat && decisions.relationship_beat !== 'none' && !effects.includes('relationship')) effects.push('relationship');
     if (['create', 'retire', 'replace'].includes(decisions.event_route)
-        || decisions.advanced_route === 'create'
+        || ['create', 'retire'].includes(decisions.advanced_route)
         || decisions.advanced_route === 'continue' && !['', 'quiet', undefined].includes(decisions.advanced_move)
         || !['', 'hold', 'quiet', undefined].includes(decisions.progression_move)
         || !['', 'continue', undefined].includes(decisions.resolution_pacing)) effects.push('event');

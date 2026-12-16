@@ -202,6 +202,7 @@ export function buildAdvancedQuestions({ preferences, hasEvent = false, worldHin
     const routeCriteria = hasAdvancedEvent ? {
         none: 'Keep the stored advanced event without an advanced move this response.',
         continue: 'Continue relating to the stored event; choose its current movement separately, including a meaningful pause.',
+        retire: 'The stored advanced event is complete, OR the latest USER input clearly cuts off, declines, ignores, leaves, or pivots away from it.',
     } : hasEvent ? {
         none: 'The stored ordinary event stays under ordinary progression; do not replace it with an advanced event.',
     } : {

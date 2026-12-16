@@ -240,7 +240,7 @@ export function buildQuestions({ preferences, hasVillain, hasNpc, hasEvent = fal
         const eventCriteria = hasEvent ? {
             none: 'Keep the stored event in the background this response without erasing it.',
             continue: 'The stored event remains part of this exchange; choose its movement separately, including a meaningful pause.',
-            retire: 'The stored event is conclusively complete and only its consequences remain.',
+            retire: 'The stored event is conclusively complete, OR the latest USER input clearly cuts off, declines, ignores, leaves, or pivots away from it so the scene is moving on.',
             replace: 'The stored event is conclusively complete and a distinct new event has a plausible opening.',
         } : {
             none: 'No event route needs an instruction in this response.',
@@ -249,7 +249,7 @@ export function buildQuestions({ preferences, hasVillain, hasNpc, hasEvent = fal
         };
         questions.event_route = {
             type: 'choice',
-            instructions: 'Choose one event route for the next response. An existing RP event can move without an extension-stored profile; its clue, contact, obstacle, or consequence is continuation, not a newly invented central event. Create only means eligibility for the configured draw, never guaranteed occurrence. Favor the selected conservative, balanced, or active routing style while preserving world rules, access, causality, and the current interaction. An event is not completed merely because it was absent from recent messages.',
+            instructions: 'Choose one event route for the next response. An existing RP event can move without an extension-stored profile; its clue, contact, obstacle, or consequence is continuation, not a newly invented central event. Create only means eligibility for the configured draw, never guaranteed occurrence. Favor the selected conservative, balanced, or active routing style while preserving world rules, access, causality, and the current interaction. Do not confuse a brief pause with closure, but when the latest USER input clearly drops, declines, or moves away from an unwanted thread, choose retire or none rather than forcing it back.',
             criteria: eventCriteria,
         };
         questions.progression_move = {
@@ -272,11 +272,11 @@ export function buildQuestions({ preferences, hasVillain, hasNpc, hasEvent = fal
         reuse: 'An established person has a plausible current function and access; reuse does not require a newly generated profile.',
         background: 'An established NPC should remain present or available without an independent move.',
         ...(progressionMode !== 'off' || preferences.advancedEnabled ? { create: 'A new non-villain person with a concrete function and plausible access may enter the configured appearance draw; necessity is not required.' } : {}),
-        ...(hasNpc ? { retire: 'The stored NPC role is conclusively complete; absence alone is insufficient.', replace: 'The stored NPC role is complete and a distinct person has a plausible function now.' } : {}),
+        ...(hasNpc ? { retire: 'The stored NPC role is complete, OR the latest USER input clearly ends, declines, ignores, leaves, or pivots away from their interaction.', replace: 'The stored NPC role is complete and a distinct person has a plausible function now.' } : {}),
     };
     questions.npc_route = {
         type: 'choice',
-        instructions: 'Choose the NPC route once, separately from registered Sheet Cast presence. A registered person being active does not prohibit another suitable NPC from entering. Reuse a fitting established person when possible; a new person needs a concrete scene function, plausible access, and world compatibility, then remains subject to the configured draw. The routing style controls openness; it does not grant knowledge or change a person\'s identity. A meaningful active exchange may take priority this response without making a candidate impossible.',
+        instructions: 'Choose the NPC route once, separately from registered Sheet Cast presence. A registered person being active does not prohibit another suitable NPC from entering. Reuse a fitting established person when the active exchange still involves them; when the latest USER input clearly ends, declines, or leaves that NPC interaction, choose retire or none instead of pulling them back with the same topic. A new person needs a concrete scene function, plausible access, and world compatibility, then remains subject to the configured draw. The routing style controls openness; it does not grant knowledge or change a person\'s identity. A meaningful active exchange may take priority this response without making a candidate impossible.',
         criteria: npcRouteCriteria,
     };
     questions.npc_role = {

@@ -72,6 +72,12 @@ export function commitVerifiedPlan(rec, pendingPlan, verification) {
         if (staged[key]) rec[key] = JSON.parse(JSON.stringify(staged[key]));
     }
 
+    const eventRetireRequested = planned.event_route === 'retire' || planned.advanced_route === 'retire';
+    if (eventRetireRequested && (eventFulfilled || verification.event === 'not_applicable')) {
+        if (rec.eventProfile) archiveCurrentEvent(rec, 'completed');
+        rec.eventProfile = null;
+        committedEffects.event = 'full';
+    }
     if (eventVerified) {
         const unfulfilledDestructiveRoute = !eventFulfilled && ['retire', 'replace'].includes(planned.event_route);
         if (eventFulfilled && ['retire', 'replace'].includes(planned.event_route) && rec.eventProfile) archiveCurrentEvent(rec, planned.event_route === 'retire' ? 'completed' : 'replaced');
@@ -86,7 +92,7 @@ export function commitVerifiedPlan(rec, pendingPlan, verification) {
         if (eventFulfilled && planned.advanced_route === 'continue' && staged.eventProfile?.source === 'advanced' && rec.eventProfile) {
             for (const key of ['source', 'worldId', 'worldName', 'element']) rec.eventProfile[key] = staged.eventProfile[key];
         }
-        if (eventFulfilled && planned.event_route === 'retire') rec.eventProfile = null;
+        if (eventFulfilled && eventRetireRequested) rec.eventProfile = null;
         if (rec.eventProfile && !unfulfilledDestructiveRoute) {
             if (eventFulfilled && planned.resolution_pacing === 'partial') rec.eventProfile.phase = 'turning';
             if (eventFulfilled && planned.resolution_pacing === 'resolve') rec.eventProfile.phase = 'aftermath';
@@ -110,6 +116,11 @@ export function commitVerifiedPlan(rec, pendingPlan, verification) {
             rec.advancedEntities = JSON.parse(JSON.stringify(staged.advancedEntities || rec.advancedEntities));
         }
         committedEffects.event = eventFulfilled ? 'full' : 'partial';
+    }
+    if (planned.npc_route === 'retire' && (npcFulfilled || verification.npc === 'not_applicable')) {
+        preserveGeneratedActor(rec,'npc',rec.npcProfile?{...rec.npcProfile,status:'retired'}:null);
+        rec.npcProfile=null;
+        committedEffects.npc = 'full';
     }
     if (npcVerified) {
         if (npcFulfilled && planned.npc_route === 'retire') {preserveGeneratedActor(rec,'npc',rec.npcProfile?{...rec.npcProfile,status:'retired'}:null);rec.npcProfile=null;}
