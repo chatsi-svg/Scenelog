@@ -1,5 +1,28 @@
 # 씬로그
 
+## 빠른 설치 · 서버 플러그인 공용 명령어
+
+> [!TIP]
+> **화면 확장 주소 (SillyTavern → 확장 → 확장 설치):** `https://github.com/chatsi-svg/Scenelog.git`  
+> **서버 플러그인(1.1.13)** 을 한 번 아래 명령어로 설치하고 SillyTavern을 재시작하면, 이후부터는 확장 설정 안의 **플러그인 업데이트** 버튼으로 갱신할 수 있습니다. (처음 설치 시 `config.yaml`에 `enableServerPlugins: true` 필요)
+
+먼저 실행 중인 SillyTavern을 종료한 뒤, 터미널에서 **SillyTavern 설치 폴더**(`server.js`, `config.yaml`이 있는 폴더)로 이동해 환경에 맞는 명령어를 실행하세요.
+
+- **Termux · macOS · Linux**
+  ```bash
+  curl -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "${TMPDIR:-/tmp}/scene-reader-update.cjs" && node "${TMPDIR:-/tmp}/scene-reader-update.cjs"
+  ```
+- **Windows PowerShell**
+  ```powershell
+  curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '다운로드 실패' }; node "$env:TEMP\scene-reader-update.cjs"; if ($LASTEXITCODE -ne 0) { throw '설치 실패' }
+  ```
+- **Windows CMD**
+  ```bat
+  curl.exe -fL "https://raw.githubusercontent.com/chatsi-svg/Scenelog/main/downloads/update-scene-reader-plugin.cjs" -o "%TEMP%\scene-reader-update.cjs" && node "%TEMP%\scene-reader-update.cjs"
+  ```
+
+---
+
 ## Scenelog 1.2.21
 
 2026년 12월 14일 수정본입니다. 상위 화면은 씬판독기와 100로그로 나뉩니다. 씬판독기 화면은 판독 결과, 전개 설정, 갈등용 진행, 인물 판정 순서이며 고급 세계관은 전개 설정에서 관리합니다. 설정은 통합관리설정, 씬판독기설정, 100로그설정으로 나뉩니다.
