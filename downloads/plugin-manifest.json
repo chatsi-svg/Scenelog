@@ -1,6 +1,6 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.1.13",
+  "version": "1.1.14",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -25,7 +25,7 @@
     {
       "path": "diagnostic-build.json",
       "bytes": 687,
-      "sha256": "95becc0100497170f9e5d41bfaba2d729f25848d8d9ef4a01fc2af68f343cfac"
+      "sha256": "db751bb4e18664b2cf08b2517a3bfbc98f6c6e2d2f8786c3a8dfe13069ad9596"
     },
     {
       "path": "execution.cjs",
@@ -100,7 +100,7 @@
     {
       "path": "package.json",
       "bytes": 157,
-      "sha256": "c02aa7a6d9d58acf6fa4567e6efecdf7bded079952e882d0b00b3ca181680055"
+      "sha256": "c2f3aba8c220c3435e429026703f4060e746c9fc35a46f519be06d055e373b07"
     },
     {
       "path": "plugin-update.cjs",
