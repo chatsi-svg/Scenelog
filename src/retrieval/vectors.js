@@ -312,10 +312,28 @@ export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, o
         }catch(error){if(signal?.aborted)throw signal.reason||error;return {status:'fallback',code:error.code||'EMBEDDING_REBUILD_FAILED',error:status(error)};}
         finally{maintenanceCount--;}
     }
+    async function countSaved({ kind, bankId, items = [], count = 0, signal } = {}) {
+        const options = config();
+        const collectionId = `scene-reader-${kind}-${hash32(bankId)}`;
+        const body = { ...options, collectionId };
+        await credentials.inspect(options, signal);
+        const saved = await post('list', body, signal);
+        const savedHashes = new Set((Array.isArray(saved) ? saved : []).map(Number));
+        if (items.length) {
+            const entries = entryMap(kind, items, savedHashes);
+            let matched = 0;
+            for (const hash of entries.keys()) if (savedHashes.has(hash)) matched++;
+            return { totalCount: items.length, savedCount: matched, complete: matched >= items.length };
+        }
+        const total = Number(count) || 0;
+        const matched = Math.min(total, savedHashes.size);
+        return { totalCount: total, savedCount: matched, complete: total > 0 && matched >= total };
+    }
     // Lock the whole read/sync/query sequence, not individual requests. A second
     // caller then sees the completed index and can reuse an identical query.
     const inBank=(operation,options)=>schedule.bank(JSON.stringify([options.kind,options.bankId]),()=>operation(options),options.signal);
     return { search:options=>inBank(search,options), searchPaged:options=>inBank(searchPaged,options), rebuildPaged:options=>inBank(rebuildPaged,options),
         rebuild:options=>inBank(search,{...options,indexOnly:true,forceRebuild:options.forceRebuild===true,recovery:true}),
+        countSaved,
         test:signal=>schedule.bank('connection-test',()=>test(signal),signal), config, clear: () => {invalidateQueries();credentials.clear();} };
 }

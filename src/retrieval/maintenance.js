@@ -95,5 +95,45 @@ export function createEmbeddingMaintenance(deps) {
             deps.noteDiagnostic('retrieval_request',{module:'src/retrieval/maintenance.js',phase:'index_sync',status:error.name==='AbortError'?'cancelled':'failed',code:error.code||'EMBEDDING_REBUILD_FAILED'});
         }
     }
-    return {rebuild,prepareApplied,isBusy,cancel:()=>active?.controller.abort(new DOMException("Cancelled", "AbortError"))};
+    // 현재 채팅방에서 보유 중인 세계관·인물 파일만 대상으로 실제 임베딩 완료 개수를 조회한다.
+    async function inspectStatus({ signal } = {}) {
+        const results = [];
+        const selected = deps.selectedWorld();
+        if (selected?.id) {
+            try {
+                await resolveEmbeddingWorld(selected, { signal, load: deps.loadWorld });
+                const world = deps.selectedWorld();
+                const worldRecords = world?.advanced?.records || [];
+                if (worldRecords.length) {
+                    const worldBankId = await (deps.worldBankId || worldEmbeddingBankId)(world, deps.vectorRetrieval.config(), Boolean(deps.shared?.()), { signal });
+                    const counts = await deps.vectorRetrieval.countSaved({ kind: 'world', bankId: worldBankId, items: worldRecords, signal });
+                    results.push({ kind: 'world', name: world.name || world.id, ...counts });
+                }
+            } catch (error) {
+                results.push({ kind: 'world', name: selected.name || selected.id, totalCount: selected?.advanced?.records?.length || 0, savedCount: 0, complete: false, error: error?.message || '확인 실패' });
+            }
+        }
+        const store = deps.characterStore || {};
+        const entries = [
+            ...(store.characters || []).map(entry => ({ entry, roleKind: 'character' })),
+            ...(store.persona ? [{ entry: store.persona, roleKind: 'persona' }] : []),
+            ...(store.npcs || []).map(entry => ({ entry, roleKind: 'npc' })),
+        ];
+        for (const { entry, roleKind } of entries) {
+            if (!recordBankIsCurrent(entry)) continue;
+            const items = currentRecords(entry);
+            const pagedCount = entry.recordBank?.pagedRecords?.count || 0;
+            const totalCount = pagedCount || items.length;
+            if (!totalCount) continue;
+            const bankId = entry.recordBank?.pagedRecords?.bankId || bankIdentity('character', `${deps.stateChatKey()}:${entry.id}`, items, Boolean(deps.shared?.()));
+            try {
+                const counts = await deps.vectorRetrieval.countSaved({ kind: 'character', bankId, items: pagedCount ? [] : items, count: pagedCount, signal });
+                results.push({ kind: entry.kind || roleKind, name: entry.name || entry.id, ...counts });
+            } catch (error) {
+                results.push({ kind: entry.kind || roleKind, name: entry.name || entry.id, totalCount, savedCount: 0, complete: false, error: error?.message || '확인 실패' });
+            }
+        }
+        return results;
+    }
+    return {rebuild,prepareApplied,inspectStatus,isBusy,cancel:()=>active?.controller.abort(new DOMException("Cancelled", "AbortError"))};
 }

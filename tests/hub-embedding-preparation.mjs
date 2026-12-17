@@ -98,5 +98,7 @@ await assert.rejects(same.search({...args,signal:abort.signal}),{name:'AbortErro
  assert.equal(palmBank.size,25);
  assert.deepEqual(insertCounts,[10,10,10,10,5]);
  assert.deepEqual(waits,[1000,5000,15000,1000]);
+ const savedCheck=await palmEngine.countSaved({kind:'character',bankId:bankIdentity('character','palm-room',palmItems,true),items:palmItems});
+ assert.deepEqual(savedCheck,{totalCount:25,savedCount:25,complete:true});
 }
 console.log('Embedding preparation passed: unchanged/reordered reuse, confirmed missing-only writes, wait/verify before query, partial retry, failed preparation stops routing, paged empty matches and concurrent deduplication.');

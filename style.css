@@ -525,7 +525,16 @@
 #scene-reader-dialog #sr-retrieval-key-row { display:grid; gap:4px; }
 #scene-reader-dialog #sr-retrieval-key-row[hidden] { display:none; }
 #scene-reader-dialog #sr-embedding-cancel[hidden] { display:none; }
-#scene-reader-dialog .sr-maintenance-actions .menu_button { font-size: max(var(--sr-text-min, 10px), calc(.76rem * var(--sr-text-scale, 1))); }
+#scene-reader-dialog .sr-settings-section .sr-maintenance-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#scene-reader-dialog .sr-settings-section .sr-maintenance-actions .menu_button { flex: 0 1 auto; width: auto; white-space: nowrap; word-break: keep-all; font-size: max(var(--sr-text-min, 10px), calc(.76rem * var(--sr-text-scale, 1))); }
+#scene-reader-dialog .sr-embedding-status-list { display: grid; gap: 5px; margin-top: 6px; padding: 8px; border: 1px solid var(--sr-border); border-radius: var(--sr-radius); background: var(--sr-surface-soft); }
+#scene-reader-dialog .sr-embedding-status-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px; border-bottom: 1px dashed var(--sr-border); font-size: max(var(--sr-text-min, 10px), calc(.76rem * var(--sr-text-scale, 1))); }
+#scene-reader-dialog .sr-embedding-status-row:last-child { border-bottom: 0; }
+#scene-reader-dialog .sr-embedding-status-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#scene-reader-dialog .sr-embedding-status-name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#scene-reader-dialog .sr-embedding-status-kind { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--sr-border); font-size: max(9px, calc(.68rem * var(--sr-text-scale, 1))); opacity: .82; white-space: nowrap; }
+#scene-reader-dialog .sr-embedding-status-count { flex: 0 0 auto; white-space: nowrap; opacity: .85; }
+#scene-reader-dialog .sr-embedding-status-row.is-complete .sr-embedding-status-count { color: var(--sr-success-color, #2b8a3e); font-weight: 600; opacity: 1; }
 @media (max-width:600px) {
     #scene-reader-dialog .sr-connection-card .sr-connection-grid { grid-template-columns:minmax(0,1fr); }
     #scene-reader-dialog .sr-connection-card .menu_button { min-height:40px; }
