@@ -20,7 +20,7 @@ export const RETRIEVAL_PROVIDERS = Object.freeze({
 
 const status = error => String(error?.message || error || '검색 오류').slice(0, 180);
 
-export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, onProgress = () => {}, onDiagnostic = () => {}, timeoutMs, requestTimeouts = {} }) {
+export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, onProgress = () => {}, onDiagnostic = () => {}, timeoutMs, requestTimeouts = {}, sleep: customSleep } = {}) {
     const queries = new Map();
     let cacheEpoch=0;
     function invalidateQueries(collectionId) {
@@ -28,6 +28,15 @@ export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, o
         if(!collectionId){queries.clear();return;}
         for(const [key,value] of queries)if(value.collectionId===collectionId)queries.delete(key);
     }
+    const waitMs = (ms, signal) => {
+        if (customSleep) return customSleep(ms, signal);
+        return new Promise((resolve, reject) => {
+            if (signal?.aborted) { reject(signal.reason || new DOMException('Aborted', 'AbortError')); return; }
+            const timer = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+            const onAbort = () => { clearTimeout(timer); reject(signal?.reason || new DOMException('Aborted', 'AbortError')); };
+            signal?.addEventListener('abort', onAbort, { once: true });
+        });
+    };
     let maintenanceCount=0;
     const schedule = createRetrievalSchedule();
     const budgets = {list:15000, insert:45000, delete:15000, query:15000, ...requestTimeouts};
@@ -88,6 +97,40 @@ export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, o
             throw failure;
         }
     }
+    async function insertBatches({ items, body, signal, recovery = false, forceRebuild = false, savedHashes = new Set(), validate = () => {}, onBatchInserted = () => {} }) {
+        // 구글 무료키(palm)는 분당 요청/토큰 한도 초과로 500/429가 잦아 배치 크기를 줄이고 간격·재시도를 둔다.
+        const isPalm = body.source === 'palm';
+        const isRemote = body.source !== 'transformers';
+        const batchLimit = isPalm ? 10 : 20;
+        const retryDelays = isRemote ? [5000, 15000, 30000] : [];
+        const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+        for (let offset = 0, batchIndex = 0; offset < items.length; batchIndex++) {
+            const batch = []; let chars = 0;
+            while (offset < items.length && batch.length < batchLimit) {
+                const entry = items[offset];
+                if (batch.length && chars + entry.text.length > 16000) break;
+                batch.push(entry); chars += entry.text.length; offset++;
+            }
+            if (isPalm && batchIndex > 0) await waitMs(1000, signal);
+            validate();
+            const replaceHashes = forceRebuild ? batch.map(entry => entry.hash).filter(hash => savedHashes.has(hash)) : [];
+            if (replaceHashes.length) await post('delete', { ...body, hashes: replaceHashes }, signal, recovery);
+            validate();
+            const payload = { ...body, items: batch.map(({ hash, index, text }) => ({ hash, index, text })) };
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    await post('insert', payload, signal, recovery);
+                    break;
+                } catch (error) {
+                    if (attempt >= retryDelays.length || !retryableStatuses.has(Number(error?.httpStatus))) throw error;
+                    await waitMs(retryDelays[attempt], signal);
+                    validate();
+                }
+            }
+            onBatchInserted(batch.length);
+            validate();
+        }
+    }
     function config() {
         const settings = getSettings();
         const source = RETRIEVAL_PROVIDERS[settings.retrievalProvider] ? settings.retrievalProvider : 'transformers';
@@ -143,22 +186,16 @@ export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, o
                 }
                 if (missing.length) progress({kind, phase:'indexing', count:missing.length});
                 // Bound batches by both count and text size, without dropping records.
-                for (let offset = 0; offset < missing.length;) {
-                    const batch = []; let chars = 0;
-                    while (offset < missing.length && batch.length < 20) {
-                        const entry = missing[offset];
-                        if (batch.length && chars + entry.text.length > 16000) break;
-                        batch.push(entry); chars += entry.text.length; offset++;
-                    }
-                    validate();
-                    // Native insert creates new vector IDs. Remove only this batch's old hashes to avoid duplicates.
-                    const replaceHashes = forceRebuild ? batch.map(entry=>entry.hash).filter(hash=>savedHashes.has(hash)) : [];
-                    if (replaceHashes.length) await post('delete',{...body,hashes:replaceHashes},bounded.signal,recovery);
-                    validate();
-                    await post('insert', { ...body, items:batch.map(({hash,index,text}) => ({hash,index,text})) }, bounded.signal,recovery);
-                    indexCounts.generatedCount+=batch.length;
-                    validate();
-                }
+                await insertBatches({
+                    items: missing,
+                    body,
+                    signal: bounded.signal,
+                    recovery,
+                    forceRebuild,
+                    savedHashes,
+                    validate,
+                    onBatchInserted: count => { indexCounts.generatedCount += count; },
+                });
                 // A successful HTTP insert is not proof that the index contains
                 // the records. Verify before deleting old entries or querying.
                 if(missing.length){
@@ -256,7 +293,16 @@ export function createVectorRetrieval({ fetch, getRequestHeaders, getSettings, o
             const saved=await post('list',body,signal,true);if(!Array.isArray(saved))throw new Error('검색 색인 목록 오류');const savedHashes=new Set(saved.map(Number));
             for await(const page of pages){validate();signal?.throwIfAborted();const missing=[];
                 for(let at=0;at<page.records.length;at++){const item=page.records[at],index=page.indices[at],text=recordText(kind,item),hashes=recordHashes(kind,item,index),hash=hashes.find(value=>savedHashes.has(value))??hashes[0];if(entries.has(hash))throw new Error('검색 기록 해시 충돌');entries.add(hash);if(!forceRebuild&&savedHashes.has(hash))reusedCount++;else missing.push({hash,index,text});}
-                for(let offset=0;offset<missing.length;){const batch=[];let chars=0;while(offset<missing.length&&batch.length<20){const entry=missing[offset];if(batch.length&&chars+entry.text.length>16000)break;batch.push(entry);chars+=entry.text.length;offset++;}validate();if(forceRebuild){const hashes=batch.map(item=>item.hash).filter(hash=>savedHashes.has(hash));if(hashes.length)await post('delete',{...body,hashes},signal,true);}validate();await post('insert',{...body,items:batch},signal,true);generatedCount+=batch.length;}
+                await insertBatches({
+                    items: missing,
+                    body,
+                    signal,
+                    recovery: true,
+                    forceRebuild,
+                    savedHashes,
+                    validate,
+                    onBatchInserted: inserted => { generatedCount += inserted; },
+                });
                 onProgress({kind,phase:'syncing',totalCount:count,reusedCount,generatedCount});
             }
             validate();if(entries.size!==count)throw new Error('일부 인물 기록을 읽지 못해 임베딩 완료로 처리하지 않았습니다.');

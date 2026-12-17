@@ -70,4 +70,33 @@ const overlap=fixture(),same=overlap.make();await Promise.all([same.search(args)
 assert.equal(overlap.calls.filter(call=>call.route==='insert').flatMap(call=>call.data.items).length,44);
 const abort=new AbortController();abort.abort();const calls=overlap.calls.length;
 await assert.rejects(same.search({...args,signal:abort.signal}),{name:'AbortError'});assert.equal(overlap.calls.length,calls);
+// palm(구글 무료키)은 배치 크기 10개 제한·배치 간 1초 대기·500/429 자동 재시도로 끊김 없이 완료된다.
+{
+ const palmBank=new Map(),waits=[],insertCounts=[];let insertAttempt=0;
+ const palmItems=items.slice(0,25);
+ const palmEngine=createVectorRetrieval({
+  getSettings:()=>({retrievalProvider:'palm'}),
+  getRequestHeaders:()=>({}),
+  sleep:async ms=>{waits.push(ms);},
+  fetch:async(url,{body})=>{
+   const data=JSON.parse(body),route=url.split('/').at(-1);
+   if(route==='list')return {ok:true,json:async()=>[...palmBank.keys()]};
+   if(route==='insert'){
+    insertAttempt++;
+    insertCounts.push(data.items.length);
+    if(insertAttempt===2)return {ok:false,status:500};
+    if(insertAttempt===3)return {ok:false,status:429};
+    for(const item of data.items)palmBank.set(item.hash,item);
+    return {ok:true};
+   }
+   if(route==='query')return {ok:true,json:async()=>({metadata:[...palmBank.values()].slice(0,data.topK)})};
+   throw new Error(route);
+  },
+ });
+ const res=await palmEngine.search({kind:'character',bankId:bankIdentity('character','palm-room',palmItems,true),items:palmItems,transcript:'Workshop.'});
+ assert.equal(res.status,'ready');
+ assert.equal(palmBank.size,25);
+ assert.deepEqual(insertCounts,[10,10,10,10,5]);
+ assert.deepEqual(waits,[1000,5000,15000,1000]);
+}
 console.log('Embedding preparation passed: unchanged/reordered reuse, confirmed missing-only writes, wait/verify before query, partial retry, failed preparation stops routing, paged empty matches and concurrent deduplication.');
