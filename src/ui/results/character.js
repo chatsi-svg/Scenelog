@@ -80,7 +80,14 @@ function renderCharacterTurnResults() {
         const emotion=bars ? bars+(notes?`<p class="sr-help">${deps.escapeHtml(notes)}</p>`:'') : `<p class="sr-empty-small">${deps.escapeHtml(emotionMessage)}</p>`;
         emotionCards.push(`<details class="sr-character-emotion-card sr-character-turn-card" ${bars?'open':''}><summary class="sr-character-card-heading">${deps.escapeHtml(person.name)} · 감정값</summary><div class="sr-character-card-body">${emotion}</div></details>`);
         if(person.emotionOnly)return '';
-        const recordKoById=new Map((entry?.recordBank?.records||[]).map((rec,idx)=>[entry.recordBank.recordIds?.[idx]||'',rec?.display_ko?.rule||'']).filter(([id,text])=>id&&text));
+        const recordKoById=new Map();
+        for(const [idx,rec] of (entry?.recordBank?.records||[]).entries()){
+            const koRule=rec?.display_ko?.rule;
+            if(!koRule)continue;
+            const realIndex=entry.recordBank.recordIndices?.[idx]??idx;
+            if(entry?.id)recordKoById.set(`record:${entry.id}:${realIndex}`,koRule);
+            if(entry.recordBank.recordIds?.[idx])recordKoById.set(entry.recordBank.recordIds[idx],koRule);
+        }
         const lines=(person.injectedLines||[]).map((line,index)=>{
             const displayText=(line.id&&recordKoById.get(line.id))||line.text;
             return `<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(displayText)}</strong></div>`;
