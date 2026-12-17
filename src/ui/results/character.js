@@ -80,16 +80,39 @@ function renderCharacterTurnResults() {
         const emotion=bars ? bars+(notes?`<p class="sr-help">${deps.escapeHtml(notes)}</p>`:'') : `<p class="sr-empty-small">${deps.escapeHtml(emotionMessage)}</p>`;
         emotionCards.push(`<details class="sr-character-emotion-card sr-character-turn-card" ${bars?'open':''}><summary class="sr-character-card-heading">${deps.escapeHtml(person.name)} · 감정값</summary><div class="sr-character-card-body">${emotion}</div></details>`);
         if(person.emotionOnly)return '';
+        const recordList=entry?.recordBank?.records||[];
         const recordKoById=new Map();
-        for(const [idx,rec] of (entry?.recordBank?.records||[]).entries()){
+        for(const [idx,rec] of recordList.entries()){
             const koRule=rec?.display_ko?.rule;
             if(!koRule)continue;
             const realIndex=entry.recordBank.recordIndices?.[idx]??idx;
             if(entry?.id)recordKoById.set(`record:${entry.id}:${realIndex}`,koRule);
             if(entry.recordBank.recordIds?.[idx])recordKoById.set(entry.recordBank.recordIds[idx],koRule);
         }
+        const localizeSystemLine=raw=>{
+            let text=String(raw||'').trim();
+            let prefix='';
+            const uncertain=text.match(/^If .+? participates, apply the following stored constraint; this does not introduce or summon them\.\s*/);
+            if(uncertain){prefix='[참여 시 적용] ';text=text.slice(uncertain[0].length).trim();}
+            if(/Apply stored characterization through the established remote contact/i.test(text))return prefix+'원격 연락(메시지·통화) 상황 · 기존 성격 유지, 직접 보지 않은 정보는 알지 못함';
+            if(/Preserve established presence, constraints and unfinished intent/i.test(text))return prefix+'이전 장면의 참여 상태·제약·남은 의도 유지 (침묵해도 사라지거나 억지 발언 강제 안 함)';
+            if(/Do not treat unshared scene or reference material as this person's knowledge/i.test(text))return prefix+'공유되지 않은 장면·참고 자료를 이 인물의 지식으로 취급하지 않음';
+            if(/Use only established identity and current RP; do not invent missing traits or knowledge/i.test(text))return prefix+'등록 인물 기본 유지 · 확인된 정체성과 현재 대화만 사용 (없는 설정·지식 창작 금지)';
+            if(/Opposition follows established motives and limits/i.test(text))return prefix+'갈등·대립 시 확인된 동기와 한계 안에서 행동';
+            const roleMatch=text.match(/\b(ally|villain|mixed) role: let established motives and limits color relevant conduct/i);
+            if(roleMatch){
+                const roleKo={ally:'선역',villain:'악역',mixed:'양면'}[roleMatch[1].toLowerCase()]||roleMatch[1];
+                return prefix+`NPC 역할 참고 (${roleKo}) · 기존 동기와 한계 안에서 행동`;
+            }
+            const matchedRec=recordList.find(rec=>rec?.display_ko?.rule&&rec?.rule&&text.includes(rec.rule));
+            if(matchedRec)return prefix+matchedRec.display_ko.rule;
+            return prefix+text;
+        };
         const lines=(person.injectedLines||[]).map((line,index)=>{
-            const displayText=(line.id&&recordKoById.get(line.id))||line.text;
+            const koById=line.id&&recordKoById.get(line.id);
+            const displayText=koById
+                ? (/^If .+? participates, apply the following stored constraint/.test(String(line.text||''))?'[참여 시 적용] '+koById:koById)
+                : localizeSystemLine(line.text);
             return `<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(displayText)}</strong></div>`;
         }).join('');
         const entries=lines||'<p class="sr-empty-small">이번 인물의 별도 주입 엔트리가 없습니다.</p>';

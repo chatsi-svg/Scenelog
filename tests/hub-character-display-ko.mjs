@@ -128,14 +128,23 @@ test('turn results view and person preview modal both render Korean display_ko',
                 characterTrace: [{
                     id: entry.id, name: entry.name, kind: 'character', index: 0, presence: 'active',
                     injected: true, recordMode: true, recordStatus: 'current', profileIds: [`record:${entry.id}:0`],
-                    injectedLines: [{ id: `record:${entry.id}:0`, text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' }],
+                    injectedLines: [
+                        { id: '', text: 'Morgan Hawk: Preserve established presence, constraints and unfinished intent; silence does not remove them or require a new speech or action.' },
+                        { id: '', text: 'Morgan Hawk: Do not treat unshared scene or reference material as this person\'s knowledge.' },
+                        { id: '', text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' },
+                        { id: `record:${entry.id}:0`, text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' },
+                    ],
                 }],
             },
         }),
         selectCharacter: () => {},
     });
     view.renderCharacterTurnResults();
-    assert.ok(nodes['sr-character-turn-results'].innerHTML.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
+    const turnHtml = nodes['sr-character-turn-results'].innerHTML;
+    assert.ok(turnHtml.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
+    assert.ok(turnHtml.includes('이전 장면의 참여 상태·제약·남은 의도 유지'), 'system presence line must render in Korean');
+    assert.ok(turnHtml.includes('공유되지 않은 장면·참고 자료를 이 인물의 지식으로 취급하지 않음'), 'denied knowledge line must render in Korean');
+    assert.ok(!turnHtml.includes('Preserve established presence'), 'English system line must not appear in UI');
 
     openPersonPreview(doc, esc, { entry });
     const previewHtml = nodes['sr-character-analysis-result'].innerHTML;
