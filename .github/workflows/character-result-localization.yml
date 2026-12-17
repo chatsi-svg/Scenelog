@@ -1,7 +1,5 @@
 name: Character result localization regression
 on:
-  push:
-    branches: ['fix/character-result-display-ko-20261217']
   pull_request:
     paths:
       - 'src/ui/results/**'
@@ -31,3 +29,8 @@ jobs:
           node tests/regression/character-live-current.mjs
           node tests/regression/character-volume.mjs
           node tests/hub-character-context.mjs
+          node tests/hub-auto-injection.mjs
+          node tests/hub-independent-delivery.mjs
+          node tests/hub-request-regression.mjs
+          node tests/regression/jev-assembly.mjs
+          node tests/regression/lifecycle-races.mjs
