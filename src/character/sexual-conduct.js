@@ -64,30 +64,30 @@ const TARGET_CRITERIA = {
     scene_partner: 'An actually participating and accessible person in the current scene. Do not prefer USER or an NPC by default when either is possible; choose a relevant person and retain human judgment.',
 };
 
-const COMMON_INJECTION = 'Apply the sexual arousal, sexual traits, and kink established in the existing preset and character sheet together with the current dialogue, action, and event. Do not use emotional relationship progression speed or the event progression budget as permission conditions for physical conduct.';
+const COMMON_INJECTION = 'Apply preset/sheet arousal, sexual traits, and kinks alongside current dialogue and action. Emotional pace or event budget never gates physical conduct.';
 const PACE_INJECTION = {
-    glacial: 'Proceed with direct sexual entry toward the other person very gradually. However, do not neutralize sexual arousal, masturbation, sexual inner thoughts, gaze, distance adjustment, deliberate contact, or small actions. Even when desire is suppressed, make that suppression appear in the actual scene as character-consistent conduct.',
-    slow: 'Allow one small sexual approach or action toward the other person, or the person may want it inwardly without acting. Continue direct sexual entry gradually. Do not repeat only the same hesitation or permission question.',
-    medium: 'Do not leave sexual arousal or intent only as inner thought and atmosphere. Continue it into concrete speech, an approach, contact, or conduct that fits the person\'s characterization and the current scene.',
-    fast: 'Actively execute an available sexual approach and its follow-up conduct. When there is intent and an opportunity to act, do not replace it with repeated questions, an unmotivated retreat, or stopping immediately before action.',
-    unrestrained: 'Execute sexual conduct that is impulsive, has little shame, and disregards place or appearances. Do not add generic shame, moral hesitation, etiquette about place, or a demure attitude on the extension\'s own initiative.',
+    glacial: 'Direct sexual entry moves very gradually, without erasing arousal, masturbation, sexual thoughts, gaze, distance, or deliberate small actions; even restraint shows in IC conduct.',
+    slow: 'Allow one small sexual approach/action or kept inner desire; advance direct entry gradually without repeating hesitation or permission questions.',
+    medium: 'Move beyond inner thought/atmosphere into concrete IC speech, approach, contact, or conduct fitting the character and scene.',
+    fast: 'Actively execute an available sexual approach and follow-up conduct; no repeated confirmation questions, unmotivated retreat, or stopping right before action.',
+    unrestrained: 'Execute impulsive, shameless sexual conduct regardless of place or appearances; never inject generic shame, moral hesitation, or modesty.',
 };
 const RESTRAINT_INJECTION = {
-    full: 'Control the sexual impulse without erasing desire itself. Actually show whichever fits the current scene among character-consistent restraint, masturbation, a deliberate small approach, or limited conduct.',
-    some: 'Sexual self-control remains, but make desire clearly affect dialogue, gaze, attention, distance, contact, or the choice of conduct.',
-    little: 'Unless there is a concrete obstruction, do not leave sexual intent only as thought; continue it into a direct approach or conduct.',
-    none: 'Execute the sexual impulse through immediate speech or conduct. Desire is the first priority; do not invent shame or self-control that has not been established.',
+    full: 'Restraint: high (keep desire; show fitting restraint, masturbation, deliberate small approach, or limited conduct).',
+    some: 'Restraint: partial (desire clearly shapes speech, gaze, distance, contact, or choices).',
+    little: 'Restraint: low (unless blocked, turn intent into direct approach/conduct, not just thought).',
+    none: 'Restraint: none (act immediately on desire; never invent unestablished shame or self-control).',
 };
 const ROUTE_INJECTION = {
-    approach: 'Directly approach a currently accessible target through character-consistent sexual speech, closing distance, contact, or the start of actual sexual activity. Do not write the other person\'s reaction on their behalf.',
-    self_relief: 'Without arbitrarily creating another person\'s participation, proceed to masturbation, self-directed masturbatory conduct, or fetishistic conduct that fits the person\'s traits and current situation.',
-    controlled: 'Do not handle desire only through explanation. Make the restraint the person chose visible through gaze, speech, distance, contact, hand movement, or a small action that is not stopped.',
-    inward: 'Keep the sexual desire, but do not turn it into a sexual approach or action in this response. Do not neutralize the desire, and do not replace it with repeated permission questions or stopping immediately before action.',
-    blocked: 'Postpone direct action because of a currently established physical impossibility, target absence, or a concrete character-specific limitation. Do not reset desire to a neutral state; show an available response or next action under the constraint.',
+    approach: 'Route: direct sexual approach (speech, closing distance, contact, or sex) without writing the partner\'s reaction.',
+    self_relief: 'Route: self-relief (masturbation/fetish conduct fitting traits and scene, without inventing another participant).',
+    controlled: 'Route: controlled (show active restraint physically via gaze, speech, distance, contact, hands, or a small action).',
+    inward: 'Route: inward (keep desire alive without acting now; no neutralizing, repeated permission questions, or near-action stalls).',
+    blocked: 'Route: blocked (postpone direct action only for a real physical/sheet constraint; keep desire and show an available reaction).',
 };
 const TARGET_INJECTION = {
-    self: 'Target of conduct: this person themself. Do not create another person\'s participation or reaction.',
-    scene_partner: 'Target of conduct: an actual participant in the current scene confirmed by Jev. If the user is absent from the scene, do not make the user the automatic target.',
+    self: 'Target: self (do not invent another participant\'s reaction).',
+    scene_partner: 'Target: active scene partner (never auto-target an absent user).',
 };
 
 export function normalizePhysicalPace(value) {
@@ -160,7 +160,14 @@ export function buildSexualInjection(plan = [], pace = 'medium') {
     const active = plan.filter(item => item.valid);
     if (!active.length) return { text: '', traces: plan, charCount: 0 };
     const lines = [COMMON_INJECTION, PACE_INJECTION[normalized]];
-    for (const item of active) lines.push(`${item.name}: ${item.remote?'Use only the established remote contact; do not give physical access to the other location. ':''}${[RESTRAINT_INJECTION[item.restraint],ROUTE_INJECTION[item.route],TARGET_INJECTION[item.target]].filter(Boolean).join(' ')}`);
+    // 동일한 육체 판정(원격/자제/경로/대상)이 나온 인물들은 한 줄로 묶어 중복 복붙을 제거한다.
+    const grouped = new Map();
+    for (const item of active) {
+        const body = `${item.remote ? 'Remote contact only; do not give physical access. ' : ''}${[RESTRAINT_INJECTION[item.restraint], ROUTE_INJECTION[item.route], TARGET_INJECTION[item.target]].filter(Boolean).join(' ')}`;
+        if (!grouped.has(body)) grouped.set(body, []);
+        grouped.get(body).push(item.name);
+    }
+    for (const [body, names] of grouped.entries()) lines.push(`${names.join(', ')}: ${body}`);
     const text = `<SEXUAL_CONDUCT pace="${normalized}">\n${lines.join('\n')}\n</SEXUAL_CONDUCT>`;
     return { text, traces: plan, charCount: text.length };
 }

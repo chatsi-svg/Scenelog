@@ -116,6 +116,7 @@ test('turn results view and person preview modal both render Korean display_ko',
     const doc = { getElementById: id => nodes[id] || null, createElement: () => ({ className: '', textContent: '', addEventListener() {}, append() {} }) };
     const esc = s => String(s || '');
 
+    let ownerUnlocked = false;
     const view = createCharacterView({
         document: doc,
         escapeHtml: esc,
@@ -124,7 +125,7 @@ test('turn results view and person preview modal both render Korean display_ko',
         characterCardOpen: new Map(),
         getContext: () => ({ chatId: 'c1', chat: [] }),
         stableFingerprint: JSON.stringify,
-        readState: () => ({ settings: {}, characterStore: imported.store }),
+        readState: () => ({ settings: { ownerUnlocked }, characterStore: imported.store }),
         record: () => ({
             lastJudgment: {
                 characterInjectionChars: 400,
@@ -148,8 +149,15 @@ test('turn results view and person preview modal both render Korean display_ko',
     assert.ok(turnHtml.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
     assert.ok(!turnHtml.includes('Keep prior presence'), 'system presence prompt must not clutter person record list');
     assert.ok(!turnHtml.includes('observed access only'), 'system message access prompt must not clutter person record list');
-    assert.match(turnHtml, /약 \d+토큰/, 'estimated token count must be shown alongside character count');
-    assert.match(nodes['sr-caption-character-turn'].textContent, /약 \d+토큰/, 'character turn caption must include estimated tokens');
+    assert.match(turnHtml, /<summary>전체 인물 주입문<\/summary>/, 'full character prompt must remain visible without metrics when locked');
+    assert.doesNotMatch(turnHtml, /약 \d+토큰/, 'estimated tokens must stay hidden for regular users');
+    assert.doesNotMatch(nodes['sr-caption-character-turn'].textContent, /약 \d+토큰/, 'caption tokens must stay hidden for regular users');
+
+    ownerUnlocked = true;
+    view.renderCharacterTurnResults();
+    const unlockedHtml = nodes['sr-character-turn-results'].innerHTML;
+    assert.match(unlockedHtml, /약 \d+토큰/, 'estimated token count must be shown when creator lock is unlocked');
+    assert.match(nodes['sr-caption-character-turn'].textContent, /약 \d+토큰/, 'character turn caption must include estimated tokens when unlocked');
 
     openPersonPreview(doc, esc, { entry });
     const previewHtml = nodes['sr-character-analysis-result'].innerHTML;

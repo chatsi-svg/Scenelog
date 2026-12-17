@@ -6,6 +6,7 @@ import {selectCapabilities} from '../shared/capabilities.js';
 import {MEMORY_REFERENCE_ENABLED} from "../context/memory.js";
 
 import {memoryStatusText} from "../context/memory.js";
+import {fmtCharsTokens} from "./presentation.js";
 
 
 
@@ -115,9 +116,7 @@ function renderAll() {
     const storageCaption = document.getElementById('sr-caption-storage');
     if (storageCaption) {
         const raw = String(activeInjectionPayload || '');
-        const nonAscii = (raw.match(/[^\x00-\x7F]/g) || []).length;
-        const estTokens = raw ? Math.max(1, Math.round(nonAscii * 0.65 + (raw.length - nonAscii) * 0.25)) : 0;
-        storageCaption.textContent = raw ? `통합 ${raw.length.toLocaleString()}자 (약 ${estTokens.toLocaleString()}토큰)` : '채팅방별 기록';
+        storageCaption.textContent = settings?.ownerUnlocked && raw ? `통합 ${fmtCharsTokens(raw.length, raw)}` : '채팅방별 기록';
     }
 }
 

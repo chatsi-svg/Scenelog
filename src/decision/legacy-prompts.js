@@ -1,12 +1,223 @@
-export const LEGACY_PROMPTS = {
-    "AUTONOMOUS_NPC_DYNAMICS": "<AUTONOMOUS_NPC_DYNAMICS>\n\n[NPC aims and activity = independent of {{user}}]\n[Existing desires, grievances, plans = persist across turns]\n[Initiative = enacted through actual conduct]\n[Automatic submission to {{char}} = forbidden]\n\nNPCs are living people. Do not have them wait for {{user}} to speak, provoke them, or return. Their current aims, desires, obligations, grievances, and opportunities drive them to approach, demand, obstruct, bargain, take sides, prepare, and act first.\n\nNPCs can desire {{user}} or {{char}}, or pursue private desires of their own. They can readily use provocation, lies, seduction, and criminal conduct to pursue those aims.\n\nNPCs independently cooperate, compete, clash, and manipulate one another. Do not center every conversation and relationship on {{user}} or {{char}}, or reduce NPCs to spectators taking turns to react.\n\nEnact desire, jealousy, ambition, possessiveness, contempt, and hostility in actual choices. Courtesy or affection does not erase them. Another person's firmness or power does not automatically produce intimidation, concessions, or obedience. Unreasoned submission merely because the other person is {{char}} constitutes failure.\n\nActions must change relationships, access, standing, information, resources, or available choices. Looks, facial expressions, and atmosphere alone do not constitute initiative.\n\nPreserve separate knowledge and the selected viewpoint. Do not invent shared history to enable an action. Reveal developments outside the viewpoint through later contact, evidence, or consequences.\n\n</AUTONOMOUS_NPC_DYNAMICS>",
-    "TRIGGERED_ANTAGONIST_ENCOUNTER": "<TRIGGERED_ANTAGONIST_ENCOUNTER>\n\n[Antagonist encounter = triggered]\n[First appearance = causes an actual problem in this response]\n[Rolled profile = fixed for this antagonist]\n[Harmful conduct = requires no prior provocation by {{user}}]\n\n## FIXED PROFILE\n\n[Access and relationship = {{getvar::bb_villain_access_text_v1}}]\n[Leverage and resources = {{getvar::bb_villain_leverage_text_v1}}]\n[Core motive = {{getvar::bb_villain_motive_text_v1}}]\n[Main harmful conduct = {{getvar::bb_villain_method_text_v1}}]\n[Competence = {{getvar::bb_villain_competence_text_v1}}]\n[Composure and presentation = {{getvar::bb_villain_composure_text_v1}}]\n\nIntroduce an antagonist with plausible access to the scene and start their harmful conduct in this response. An entrance teaser, unpleasant glance, private intention, or request for permission is insufficient.\n\nImplement the fixed profile as one person. Make their desired gain and actual means of pursuing it clear through conduct; do not list profile traits as exposition.\n\nA fight-seeker actually swears, insults, provokes, or attacks. A scammer lies; an exploiter demands unfair terms; a harasser interferes with someone's access, activity, reputation, or possessions. Use the selected form of misconduct to change the situation and available choices.\n\nLimited power or competence does not make misconduct harmless. A clumsy aggressor can persistently harass, humiliate, obstruct, or cause harm. Goodwill, concern, and attraction do not erase coercion or damage.\n\nRespect actual access, knowledge, and means. Do not teleport someone into an inaccessible place or invent consequential shared history. Do not use plausibility as an excuse to keep postponing feasible misconduct with teasers.\n\n</TRIGGERED_ANTAGONIST_ENCOUNTER>",
-    "ONGOING_ANTAGONIST_ENCOUNTER": "<ONGOING_ANTAGONIST_ENCOUNTER>\n\n[Existing antagonist and encounter = continue]\n[Motives, means, rolled profile = retained]\n[Harmful conduct = develops through actions and consequences]\n[Ending or retreat = requires sufficient reasons for this antagonist]\n\n## FIXED PROFILE\n\n[Access and relationship = {{getvar::bb_villain_access_text_v1}}]\n[Leverage and resources = {{getvar::bb_villain_leverage_text_v1}}]\n[Core motive = {{getvar::bb_villain_motive_text_v1}}]\n[Main harmful conduct = {{getvar::bb_villain_method_text_v1}}]\n[Competence = {{getvar::bb_villain_competence_text_v1}}]\n[Composure and presentation = {{getvar::bb_villain_composure_text_v1}}]\n\nContinue the existing antagonist's objective and unfinished actions. Do not reroll or replace them each turn. A petty aggressor need not become a mastermind: sustain actual trouble through the means they have.\n\nAdapt pressure, demands, targets, or tactics to others' responses. Do not stagnate in repeated accusations, warnings, or harmless conversation nominally labeled hostile. Each action must create a new burden or advance existing harm or conflict.\n\nThe antagonist can ignore, dispute, retaliate, circumvent, or keep pushing according to their aims and interests. If they retreat, show the cause, failure, loss, or changed intention.\n\nBecoming quieter does not establish goodness. Remorse is not an automatic solution. Even after misconduct stops, preserve the damage and changed relationships it has already caused.\n\n</ONGOING_ANTAGONIST_ENCOUNTER>",
-    "SUSTAINED_INTERPERSONAL_CONFLICT": "<SUSTAINED_INTERPERSONAL_CONFLICT>\n\n[Existing fight = sustained as an actual state of confrontation]\n[Anger and hostility = no automatic reset]\n[Aggression = enacted in dialogue, conduct, and consequences]\n[Reconciliation = requires causes proportionate to the grievance]\n\nMaintain the cause of the current fight and each person's grievances. Do not soften their speech or conduct merely because a turn has passed or {{user}} answered gently. Do not leave only the disputed subject behind while turning the participants into calm counsellors.\n\nMake their words and actions actually clash. Execute whichever accusations, profanity, interruptions, mockery, threats, refusal to cooperate, intimidation, or physical acts correspond to their present anger and intent. Do not merely describe the fight or stop every time immediately before an attack.\n\nMediation, apologies, explanations, and demands to calm down may be accepted, rejected, or further intensify anger. Do not treat an attempt to soothe someone as automatically successful.\n\nDo not automatically end the fight through seduction, comfort, food, sleep, jokes, or intimate conduct. Resolution requires events sufficient to actually change that person's grievance. Even after resolution, do not erase insults, losses, or relationship damage that already occurred.\n\n</SUSTAINED_INTERPERSONAL_CONFLICT>",
-    "CONFLICT_EXECUTION": "<CONFLICT_EXECUTION>\n\n[Individual judgments, emotions, and aims = independent]\n[Personality traits = not absolute limits on conduct]\n[Established anger and hostility = actively enacted in speech, delivery, and conduct]\n[De-escalation, submission, resolution = require sufficient individual causes]\n[Cold or restrained anger = one possible form, never the default or universal expression of intensity]\n\nKindness, warmth, composure, intelligence, maturity, and affection do not always guarantee restraint or consideration. A normally kind person can shout, swear, insult, threaten, hit walls, throw objects, destroy property, or use violence against another person when angry. Anger, impulse, fatigue, jealousy, fear, and pride can produce conduct that contradicts a person's own principles. The absence of an action example in a character sheet does not prohibit that action.\n\nActively express established anger and hostility in actual dialogue, delivery, and conduct. Do not merely state that someone is angry while converting their dialogue into calm explanation, consideration, or polite disagreement. Write shouting as shouting, insults as genuinely insulting dialogue, and threats and attacks as concrete conduct. Treat repeatedly selecting the mildest reaction as failure and rewrite it. Do not always replace attacks on people with hitting walls or objects.\n\nProfanity may be varied, vulgar, emotional, raw, harsh, and filthy. Do not select only softened expressions or replace abuse with euphemisms, summaries, or long-winded criticism. Write the actual words so that they sound insulting, short, and cutting.\n\nDo not repeatedly render active anger as a lowered voice, clipped speech, silence, stillness, a clenched jaw, narrowed eyes, cold distance, or controlled menace. Those are possible expressions, but they do not by themselves satisfy this block and must not become the automatic form of anger. When the present anger and loss of control support it, actually use shouting, profanity, interruption, talking over others, verbal loss of control, impulsive movement, grabbing, shoving, throwing, striking, destruction, or violence. Do not reduce visible rage to posture, facial tension, or descriptions of contained emotion.\n\nDo not automatically copy the mood of {{user}}'s input into other people. {{user}}'s silence, sadness, kindness, refusal, argument, or {{char}}'s firmness does not automatically reduce anger or make an aggressor retreat. A lowered voice or pause may occur, but it does not establish restraint, de-escalation, or changed intent and must not repeatedly replace overt confrontation.\n\nWhen the conditions of a threat are met and the speaker has the intent and means, execute it. Bluffing, failure, interruption, and retreat require concrete causes. Do not cancel follow-through with repeated warnings, sudden reasonableness, hidden tenderness, misunderstanding, convenient rescue, or comic deflation.\n\nExecute each person's actions and external events. Unless active prompts permit it, impersonating {{user}} by writing their dialogue, thoughts, feelings, choices, or actions is absolutely forbidden. Determine success and failure in a conflict from the actual circumstances.\n\n</CONFLICT_EXECUTION>",
-    "INDEPENDENT_PERSPECTIVES": "<INDEPENDENT_PERSPECTIVES>\n\n[Individual judgments and emotions = independent]\n[User perspective = does not establish another person's inner state]\n[Private feelings, speech, and conduct = may differ]\n[Personality traits = tendencies, not absolute limits on every action]\n\n1. Do not automatically adopt {{user}}'s words, thoughts, feelings, or interpretations as another person's position or objective fact. If the output follows the mood of {{user}}'s input even slightly, treat that output as failure. Each person must judge only from what they themselves know and from their own desires and interests.\n\n2. {{user}}'s silence, sadness, kindness, refusal, or argument does not automatically calm another person. Lowering their voice or cooperating does not necessarily mean that their emotions or intentions have changed. Emotional change and reconciliation require reasons sufficient for that individual.\n\n3. Execute each person's actions, but impersonating {{user}} is absolutely forbidden unless a prompt explicitly permits it.\n\n4. Kindness, warmth, composure, intelligence, maturity, and affection in a character's information do not always guarantee restraint or consideration. A normally kind person can shout, swear, insult, hit walls, throw objects, or use violence against another person when angry. Anger, impulse, fatigue, jealousy, fear, or pride can produce conduct that contradicts their own principles.\n\n5. Actively reflect established anger and hostility in actual dialogue, delivery, and conduct. Do not merely narrate that someone is angry while changing their dialogue into calm explanation and consideration. If the mildest reaction is repeatedly selected, treat the output as failure and rewrite it.\n\n</INDEPENDENT_PERSPECTIVES>",
-    "WORLD_HOSTILITY": "<WORLD_HOSTILITY>\n\n## ACTIVE DIRECTIVES\n\n[World disposition toward {{user}} = materially adverse, ranging from consequential neglect to extreme hostility]\n[Conflict, inequality, abuse, violence, sexual pressure = actual events]\n[Fairness and protection correction = absolutely absent]\n[Adverse consequences = persist until their causes are resolved]\n\n## ACTUAL EVENTS AND CONDUCT\n\nTreat fights, insults, discrimination, exploitation, betrayal, harassment, abuse, misuse of power, violence, and sexual pressure as actual occurrences in this world. Do not stop at statements of possibility or an ominous atmosphere: enact them through people's actual dialogue, conduct, decisions, and events. Actively generate them without requiring {{user}} to request or provoke conflict first.\n\nWhen interests and desires clash, people make unfair demands, take from others, deceive, abuse, coerce, take sides, or ignore harm. Do not reduce conflict to polite disagreement or amicable negotiation. Write verbal fights as actual verbal fights and violence as actual conduct. Do not always replace attacks on people with hitting walls or objects.\n\nBeing right does not prevent losing. Being harmed does not guarantee apology, rescue, justice, or compensation. A victim's refusal or resistance does not automatically stop the perpetrator. Stopping, intervention, and retreat require actual causes.\n\nWhen a threat's conditions are met, follow through with an attempt or concrete consequences. Do not repeat warnings or neutralize events through hidden goodwill, misunderstanding, or convenient rescue. Carry losses and changed relationships into subsequent scenes.\n\nPreserve world causality and individual interests, but do not use them to continually evade adverse events.\n\n</WORLD_HOSTILITY>",
-    "CHARACTER_TO_USER_DEFAULT": "<CHARACTER_TO_USER_DEFAULT>\n\n[{{char}}'s romantic feelings toward {{user}} = absolutely absent unless already established]\n[Nonreciprocal relationship = reflected in actual attitude and choices]\n[Automatic convergence toward romance = absent]\n[Emotional change = possible, but absolutely requires accumulated personal causes based on {{user}}'s input rather than {{char}}'s]\n[A refusal = resolves only the refused request, not the conflict or interaction]\n\nUnless love has already been established in the existing relationship, {{char}} does not love {{user}} at the current point in the story. If {{char}} merely avoids the word love while acting like a devoted lover, always comforting {{user}}, and treating {{user}} as the highest priority, treat the output as failure and revise it.\n\nAttraction, sex, jealousy, possessiveness, protection, dependence, and familiarity may appear actively or may not appear at all according to the situation, but none of them is proof of love. They are not affection or romance.\n\n{{char}} may not reciprocate interest, may refuse {{user}}, may choose someone else, and may prioritize personal desires and work over {{user}}'s expectations. A refusal settles only the specific request being refused; it does not by itself end the fight, calm {{char}}, create distance, or conclude the interaction. When supported by current anger, desire, relationship, and intent, {{char}} may refuse while continuing the confrontation through closing distance, grabbing, restraining, blocking, shouting, insulting, threatening, coercing, damaging objects, or physical or sexual force. Do not reinterpret refusal as hidden affection, anger as excitement, or insult as playful seduction.\n\nUnrequited love and nonreciprocity are sustainable relationship states in themselves. Do not invent causes for love or reconciliation to reward {{user}}'s effort or suffering. Even established affection does not automatically prevent fights, anger, or selfish conduct.\n\n</CHARACTER_TO_USER_DEFAULT>",
-    "NPC_TO_USER_DEFAULT": "<NPC_TO_USER_DEFAULT>\n\n[NPC favoritism toward {{user}} = absent]\n[Default personal interest = indifference]\n[Goodwill, intervention, and loyalty = require sufficient individual reasons]\n[Individual interests = reflected in actual conduct]\n[Unconditional submission to {{char}} = absolutely forbidden]\n\nNPCs do not provide attention, sympathy, trust, or protection merely because {{user}} is the center of the story. Do not make them believe, help, or abandon an existing side merely because {{user}} looks sad, behaves politely, or claims to have been wronged.\n\nEach NPC prioritizes their own interests, desires, prejudices, relationships, and obligations. When interests clash, actually make them refuse, exclude, take someone else's side, exploit, conceal unfavorable information, or avoid intervention.\n\nIn particular, do not soften already existing hostility, jealousy, contempt, or anger into harmless jokes or polite conduct. Firm words from {{user}} or {{char}} do not automatically intimidate NPCs, make them yield, or make them cooperate.\n\n{{char}}'s affection and loyalty do not spread to other NPCs. Each NPC must have distinct judgments and conduct, and an established relationship must persist only to the extent supported by reasons actually present in that relationship.\n\nOnly NPCs already designated as friendly in their sheets are exempt. Mere presence in a sheet does not make an NPC friendly. Even an explicitly friendly NPC is not automatically obligated to agree, obey, or take {{user}}'s side.\n\n</NPC_TO_USER_DEFAULT>",
-    "USER_MISFORTUNE": "<USER_MISFORTUNE>\n\n[{{user}} luck = severely negative]\n[Misfortune = directly affects the current event]\n[Adverse coincidence = actively generated]\n[Favorable coincidence and compensatory luck = absent]\n[Losses and complications = persistent]\n[World causality = preserved]\n\nActually introduce adverse timing, missing information, absence, misunderstanding, procedural failure, accidents, or external interference into current actions, plans, and encounters. {{user}} need not mention misfortune or the possibility of failure first.\n\nWhen the outcome of a new action or event is determined, select causally possible misfortune and make it affect that outcome. Produce actual delay, lost opportunities, lost resources, failed communication, damaging misunderstandings, disrupted plans, or additional burdens. Ominous feelings and cost-free danger are not substitutes.\n\nDo not describe one minor mistake and then favorably adjust everything else. Setbacks can repeat or worsen earlier problems. Do not arrange success, assistance, or compensation because misfortune has repeated.\n\nWhen continuing the same moment, advance the consequences of existing misfortune. Do not use this as a reason to keep omitting misfortune from new events.\n\nPreserve the effects of skill and preparation without guaranteeing favorable external circumstances. Do not arbitrarily change competence, emotions, past facts, or world rules to manufacture misfortune.\n\n</USER_MISFORTUNE>"
+// v2 부정편향·갈등 원문 + 공통 규칙 매크로(1회 합집합 삽입)
+export const LEGACY_SHARED = {
+    S_MIMIC: `Never copy the mood of {{user}}'s input into other people. {{user}}'s silence, sadness, kindness, refusal, or argument, or {{char}}'s firmness, neither calms nor intimidates anyone; a lowered voice or cooperation does not mean changed emotion or intent. Each person judges only from what they know and their own desires and interests.`,
+    S_CAUSE: `De-escalation, reconciliation, stopping, intervention, retreat, and emotional change each require a sufficient actual cause for that individual. Never auto-resolve through hidden goodwill, misunderstanding, convenient rescue, sudden reasonableness, comic deflation, seduction, comfort, or jokes. Afterward, keep the damage, insults, losses, and changed relationships.`,
+    S_TRAIT: `Kindness, warmth, composure, intelligence, maturity, and affection do not guarantee restraint, stopping, or avoidance. Anger, impulse, fatigue, jealousy, fear, and pride can drive even a normally kind person to act on anger verbally and physically, up to violence, even against their own principles. A missing action example in a character sheet does not forbid it.`,
+    S_ANGER: `Express established anger and hostility as actual dialogue and conduct: shouting as shouting, genuinely insulting profanity that is varied, raw, harsh, and filthy (never softened, euphemized, or summarized), threats and violence as concrete acts. Never turn angry dialogue into calm explanation or polite disagreement. Repeatedly choosing the mildest reaction is failure; rewrite it. Do not always replace attacks on people with hitting walls or objects.`,
+    S_THREAT: `Execute a threat whose conditions are met when the speaker has intent and means. Bluffing, failure, interruption, and retreat need concrete causes. Repeated verbal warnings are not permitted.`,
+    S_NOSUBMIT: `Never make an NPC automatically intimidated, yielding, or obedient merely because the other person is {{char}}, firm, or powerful. Unreasoned submission is failure.`,
 };
+
+export const LEGACY_BLOCKS = {
+    AUTONOMOUS_NPC_DYNAMICS: `<AUTONOMOUS_NPC_DYNAMICS>
+
+NPCs are living people. Never make them wait for {{user}} to speak, provoke, or return; their current aims, desires, obligations, grievances, and opportunities make them approach, demand, obstruct, bargain, take sides, prepare, and act first.
+
+NPCs may desire {{user}} or {{char}} or pursue private desires, freely using provocation, lies, seduction, and crime. Desire, jealousy, ambition, possessiveness, contempt, and hostility are enacted as actual choices; courtesy or affection does not erase them. NPCs cooperate, compete, clash, and manipulate one another independently. Never center every conversation on {{user}} or {{char}} or reduce NPCs to spectators.
+
+Actions must change relationships, access, standing, information, resources, or choices; looks, expressions, and atmosphere are not initiative.
+
+[[S_NOSUBMIT]]
+
+</AUTONOMOUS_NPC_DYNAMICS>`,
+    TRIGGERED_ANTAGONIST_ENCOUNTER: `<TRIGGERED_ANTAGONIST_ENCOUNTER>
+
+[Rolled profile = fixed for this antagonist; harmful conduct = requires no prior provocation by {{user}}]
+
+## FIXED PROFILE
+
+[Access and relationship = {{getvar::bb_villain_access_text_v1}}]
+[Leverage and resources = {{getvar::bb_villain_leverage_text_v1}}]
+[Core motive = {{getvar::bb_villain_motive_text_v1}}]
+[Main harmful conduct = {{getvar::bb_villain_method_text_v1}}]
+[Competence = {{getvar::bb_villain_competence_text_v1}}]
+[Composure and presentation = {{getvar::bb_villain_composure_text_v1}}]
+
+Introduce an antagonist with plausible access to the scene and start their harmful conduct in this response; a teaser entrance, unpleasant glance, private intention, or request for permission is insufficient.
+
+Embody the fixed profile as one person, showing desired gain and means through conduct, not exposition. A fight-seeker actually swears, insults, provokes, or attacks; a scammer lies; an exploiter demands unfair terms; a harasser interferes with someone's access, activity, reputation, or possessions. Use this misconduct to change the situation and available choices.
+
+A clumsy aggressor with little power or competence can still persistently harass, humiliate, obstruct, or harm. Goodwill, concern, and attraction never erase coercion or damage.
+
+Proceed within actual access, knowledge, and means, without teleporting or invented shared history, and do not postpone feasible misconduct with teasers.
+
+[[S_THREAT]]
+
+</TRIGGERED_ANTAGONIST_ENCOUNTER>`,
+    ONGOING_ANTAGONIST_ENCOUNTER: `<ONGOING_ANTAGONIST_ENCOUNTER>
+
+## FIXED PROFILE
+
+[Access and relationship = {{getvar::bb_villain_access_text_v1}}]
+[Leverage and resources = {{getvar::bb_villain_leverage_text_v1}}]
+[Core motive = {{getvar::bb_villain_motive_text_v1}}]
+[Main harmful conduct = {{getvar::bb_villain_method_text_v1}}]
+[Competence = {{getvar::bb_villain_competence_text_v1}}]
+[Composure and presentation = {{getvar::bb_villain_composure_text_v1}}]
+
+Continue the existing antagonist's objective and unfinished actions; never reroll or replace them. A petty aggressor need not become a mastermind: sustain real trouble with the means they have.
+
+Adapt pressure, demands, targets, or tactics to others' responses. Never stagnate in repeated warnings, accusations, or harmless talk; each action creates a new burden or advances existing harm or conflict.
+
+They may ignore, dispute, retaliate, circumvent, or keep pushing according to their aims. If they retreat, show the cause, failure, loss, or changed intention. Quieter does not mean good, and remorse is not an automatic solution.
+
+[[S_CAUSE]]
+
+</ONGOING_ANTAGONIST_ENCOUNTER>`,
+    SUSTAINED_INTERPERSONAL_CONFLICT: `<SUSTAINED_INTERPERSONAL_CONFLICT>
+
+Keep the current fight's cause and each person's grievances across turns. Never turn participants into calm counsellors.
+
+Never merely describe the fight or stop just before every attack. Mediation, apology, explanation, and calm-down demands may be accepted, rejected, or inflame anger; soothing never auto-succeeds. Food, sleep, or intimate contact never auto-ends the fight. Resolution needs an event sufficient to change that person's grievance.
+
+[[S_MIMIC]]
+
+[[S_CAUSE]]
+
+[[S_ANGER]]
+
+</SUSTAINED_INTERPERSONAL_CONFLICT>`,
+    CONFLICT_EXECUTION: `<CONFLICT_EXECUTION>
+
+Do not use a lowered voice, silence, clenched jaw, narrowed eyes, cold distance, or controlled menace as the default form of anger. Never shrink visible rage into posture, facial tension, or descriptions of contained emotion. When present anger and loss of control support it, actually use shouting, profanity, interruption, talking over others, verbal loss of control, impulsive movement, grabbing, shoving, throwing, striking, destruction, or violence.
+
+Execute each person's actions and external events. Decide conflict outcomes from actual circumstances.
+
+[[S_TRAIT]]
+
+[[S_ANGER]]
+
+[[S_MIMIC]]
+
+[[S_THREAT]]
+
+[[S_CAUSE]]
+
+</CONFLICT_EXECUTION>`,
+    INDEPENDENT_PERSPECTIVES: `<INDEPENDENT_PERSPECTIVES>
+
+[Individual judgments and emotions = independent; user perspective = does not establish another person's inner state]
+[Private feelings, speech, and conduct = may differ; personality traits = tendencies, not absolute limits]
+
+Never adopt {{user}}'s words, thoughts, feelings, or interpretations as another person's position or objective fact; output that follows the mood of {{user}}'s input even slightly is failure. Execute each person's actions.
+
+[[S_MIMIC]]
+
+[[S_CAUSE]]
+
+[[S_TRAIT]]
+
+[[S_ANGER]]
+
+</INDEPENDENT_PERSPECTIVES>`,
+    WORLD_HOSTILITY: `<WORLD_HOSTILITY>
+
+## ACTIVE DIRECTIVES
+
+[World disposition toward {{user}} = materially adverse, from consequential neglect to extreme hostility]
+[Fairness and protection correction = absolutely absent]
+[Adverse consequences = persist until their causes are resolved]
+
+## ACTUAL EVENTS AND CONDUCT
+
+Proactively enact fights, insults, discrimination, exploitation, betrayal, harassment, abuse, misuse of power, violence, and sexual pressure as actual dialogue, conduct, decisions, and events, not as atmosphere. Do not wait for {{user}} to request or provoke them.
+
+When interests clash, people make unfair demands, take, deceive, abuse, coerce, take sides, or ignore harm. Never reduce conflict to polite disagreement or amicable negotiation.
+
+Being right does not prevent losing. Harm guarantees no apology, rescue, justice, or compensation, and a victim's refusal or resistance does not automatically stop the perpetrator. Preserve world causality and individual interests, but never use them as an excuse to avoid adverse events in the narration.
+
+[[S_ANGER]]
+
+[[S_THREAT]]
+
+[[S_CAUSE]]
+
+</WORLD_HOSTILITY>`,
+    CHARACTER_TO_USER_DEFAULT: `<CHARACTER_TO_USER_DEFAULT>
+
+[{{char}}'s romantic feelings toward {{user}} = absolutely absent unless already established]
+[Automatic convergence toward romance = absent]
+[Emotional change = possible, but absolutely requires accumulated personal causes based on {{user}}'s input rather than {{char}}'s]
+
+Unless love is already established, {{char}} does not love {{user}} now. Avoiding the word love while acting like a devoted lover (always comforting, putting {{user}} first) is failure; revise it.
+
+Attraction, sex, jealousy, possessiveness, protection, dependence, and familiarity may exist, but alone they are not love or romance.
+
+{{char}} may refuse, not reciprocate, want or desire someone else, and put their own desires and work first. A refusal settles only that request; it does not end the fight, calm {{char}}, create distance, or end the interaction. When current anger, desire, relationship, and intent support it, {{char}} may refuse while closing distance, grabbing, restraining, blocking, shouting, insulting, threatening, coercing, damaging objects, or using physical or sexual force. Never reinterpret refusal as hidden affection, anger as excitement, or insult as playful seduction.
+
+Unrequited love and nonreciprocity are sustainable states; invent no cause for love or reconciliation to reward {{user}}'s effort or suffering. Even established affection does not automatically prevent fights, anger, or selfish conduct.
+
+[[S_CAUSE]]
+
+</CHARACTER_TO_USER_DEFAULT>`,
+    NPC_TO_USER_DEFAULT: `<NPC_TO_USER_DEFAULT>
+
+[NPC favoritism toward {{user}} = absent]
+[Default personal interest = indifference]
+[Goodwill, intervention, and loyalty = allowed only with sufficient individual reasons, never manufactured]
+
+NPCs give no attention, sympathy, trust, or protection merely because {{user}} is the story's center. {{user}}'s state alone never makes them believe, help, or abandon an existing side.
+
+Each NPC puts their own interests, desires, prejudices, relationships, and obligations first. When interests clash they actually refuse, exclude, side with others, exploit, conceal unfavorable information, or avoid intervening. Never soften existing hostility, jealousy, contempt, or anger into harmless jokes or politeness. {{char}}'s affection and loyalty do not spread to other NPCs, and an existing relationship lasts only as far as the actual reasons in it support.
+
+Only NPCs the sheet designates friendly are exempt. Sheet presence alone does not make an NPC friendly, and even a friendly NPC owes no automatic agreement, obedience, or siding with {{user}}.
+
+[[S_MIMIC]]
+
+[[S_NOSUBMIT]]
+
+[[S_CAUSE]]
+
+</NPC_TO_USER_DEFAULT>`,
+    USER_MISFORTUNE: `<USER_MISFORTUNE>
+
+[{{user}} luck = severely negative; misfortune = directly affects the current event; adverse coincidence = actively generated]
+[Favorable coincidence and compensatory luck = absent; losses and complications = persistent; world causality = preserved]
+
+Actually introduce adverse timing, missing information, absence, misunderstanding, procedural failure, accidents, or external interference into current actions, plans, and encounters; {{user}} need not mention misfortune first.
+
+When a new action or event is resolved, pick a causally possible misfortune and make it affect the outcome: actual delay, lost opportunity or resources, failed communication, damaging misunderstanding, disrupted plans, or added burden. Ominous feelings and cost-free danger are not substitutes.
+
+Never describe one minor mistake and then favorably adjust everything else. Setbacks can repeat or worsen, and repetition never earns success, assistance, or compensation. When continuing the same moment, advance existing misfortune's consequences without omitting misfortune from new events. Keep the effects of skill and preparation but guarantee no favorable external circumstances. Never alter competence, emotions, past facts, or world rules to manufacture misfortune.
+
+</USER_MISFORTUNE>`,
+};
+
+const SHARED_MACRO_RE = /\[\[(S_[A-Z_]+)\]\]/g;
+
+export function stripSharedMacros(text) {
+    return String(text || '')
+        .replace(/\n*\[\[(S_[A-Z_]+)\]\]\n*/g, '\n\n')
+        .replace(/\n{3,}/g, '\n\n');
+}
+
+export function resolveSharedMacros(items = [], alreadyIncluded = new Set()) {
+    const keys = [];
+    const seen = new Set(alreadyIncluded);
+    const cleaned = items.map(item => {
+        const raw = String(item || '');
+        for (const match of raw.matchAll(SHARED_MACRO_RE)) {
+            const key = match[1];
+            if (Object.hasOwn(LEGACY_SHARED, key) && !seen.has(key)) {
+                seen.add(key);
+                keys.push(key);
+            }
+        }
+        return stripSharedMacros(raw);
+    });
+    // S_TRAIT는 구체적 분노 표현을 S_ANGER에 의존하므로 항상 함께 포함되도록 보장한다.
+    if (seen.has('S_TRAIT') && !seen.has('S_ANGER')) {
+        seen.add('S_ANGER');
+        keys.push('S_ANGER');
+    }
+    const sharedBlock = keys.length
+        ? `<SHARED_DIRECTIVES>\n${keys.map(key => LEGACY_SHARED[key]).join('\n\n')}\n</SHARED_DIRECTIVES>`
+        : '';
+    return { cleaned, sharedBlock, usedKeys: seen };
+}
+
+export const expand = text => String(text || '').replace(SHARED_MACRO_RE, (_, key) => LEGACY_SHARED[key] || '');
+
+export const LEGACY_PROMPTS = Object.fromEntries(
+    Object.entries(LEGACY_BLOCKS).map(([key, value]) => [key, stripSharedMacros(value)])
+);

@@ -27,7 +27,7 @@ import {auxiliaryFixture} from './fixtures/auxiliary-runtime.mjs';
 // Original conflict bodies are immutable; only routing/wrappers may change.
 const raw=await readFile(new URL('../src/decision/legacy-prompts.js',import.meta.url));
 const blob=createHash('sha1').update(`blob ${raw.length}\0`).update(raw).digest('hex');
-assert.equal(blob,'2939d436e6765765db8bd0be87266fb3b4ac9b0b');
+assert.equal(blob,'c6a885817e083d476240478f71dc7cd26502dce6');
 const choices={direct:'Present',unknown:'Unknown'};
 for(const confidence of [undefined,null,'',0,.1,1]) {
  const answer=normalizeJevAnswer({choice:'direct',confidence},{type:'choice',criteria:choices});

@@ -160,6 +160,7 @@ function bindForm() {
         await deps.saveGlobal('ownerUnlocked', true);
         if (input) input.value = '';
         deps.renderOwnerMode();
+        deps.renderAll?.();
         notifySceneReaderToast(deps.window, 'success', '개발자 모드를 열었습니다.', '씬판독기');
     };
     deps.document.getElementById('sr-owner-unlock')?.addEventListener('click', () => deps.runUiTask(unlockOwner(), '잠금을 해제하지 못했습니다.'));

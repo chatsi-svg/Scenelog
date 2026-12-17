@@ -146,7 +146,7 @@ for(const kind of ['missing','legacy','empty','scene_missing','disabled']) {
     const hashes={
         dynamic:['bdb0f915cf1cb9889a6aed7f5a1d8abd0f36e4f2610cf31cd5588932b4ae2880','daf717f463fede3912b432cffc88c8a5586ab9d89b10f3ef3a5ea8c3c816e597'],
         positive:['da1bbd5c10f2a2995f1e331281d950ee96ad0e8ea5e3e47d82bef358fa905dac','c119b15d557c2f2d00f118a6ddaf95dc15167fc9edeff573731554f154a0f031'],
-        hostile:['852f285f28e2c613455b2200dad3b6a835353890f9870612028764328206279f','e18297ef15ca9f6aec62ffa834cb9e407067f8a0976e433c81f1d9b75397ee3c'],
+        hostile:['f26764fdbd690eeea508a2c45bfcb95204f508ff2e3267997a16929fbd0b53e4','3b4a8ccf3e64324d5715fe049d7d47eb91de94a2dd74af10f4ba4d99aab2c588'],
     };
     for(const relationshipDirection of ['dynamic','positive','hostile'])for(const advancedEnabled of [false,true])for(const characters of ['',characterBlock]) {
         const fixture={...input,settings:{...CHAT_DEFAULTS,relationshipDirection,advancedEnabled},characterBlock:characters,characterContextBlock:''};

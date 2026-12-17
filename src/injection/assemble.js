@@ -3,7 +3,7 @@ import {characterBehaviorPrompt} from './character-behavior.js';
 import {COMMON_EXECUTION} from './opportunity-prompts.js';
 import {LANGUAGE_SCOPE} from './language-scope.js';
 import { BASIC_MOVES, DEVELOPMENT_GUIDANCE, normalizeDevelopmentPreferences } from '../decision/settings.js';
-import { LEGACY_PROMPTS as L } from "../decision/legacy-prompts.js";
+import { LEGACY_BLOCKS, LEGACY_PROMPTS as L, resolveSharedMacros } from "../decision/legacy-prompts.js";
 import { buildAdvancedInjection } from "../world/advanced-library.js";
 import {buildStoryDirection} from '../world/story-direction.js';
 import { selectExecutionCorrectionKeys } from '../scene/correction-selection.js';
@@ -211,6 +211,16 @@ export function antagonistPrompt(profile, first) {
         .replaceAll('{{getvar::bb_villain_competence_text_v1}}', profile.competence)
         .replaceAll('{{getvar::bb_villain_composure_text_v1}}', profile.composure);
 }
+function antagonistBlockPrompt(profile, first) {
+    const base = first ? LEGACY_BLOCKS.TRIGGERED_ANTAGONIST_ENCOUNTER : LEGACY_BLOCKS.ONGOING_ANTAGONIST_ENCOUNTER;
+    return base
+        .replaceAll('{{getvar::bb_villain_access_text_v1}}', profile.access)
+        .replaceAll('{{getvar::bb_villain_leverage_text_v1}}', profile.leverage)
+        .replaceAll('{{getvar::bb_villain_motive_text_v1}}', profile.motive)
+        .replaceAll('{{getvar::bb_villain_method_text_v1}}', profile.method)
+        .replaceAll('{{getvar::bb_villain_competence_text_v1}}', profile.competence)
+        .replaceAll('{{getvar::bb_villain_composure_text_v1}}', profile.composure);
+}
 
 export function genreNpcPrompt(profile, route) {
     if (!profile) return '';
@@ -262,12 +272,12 @@ export function fixedSceneSettings(settings, privatePrompt, includePerspectives 
     const directions = [part(LANGUAGE_SCOPE), part(WORLD_PROMPTS[settings.worldDirection] || WORLD_PROMPTS.natural)];
     if (settings.relationshipDirection !== 'hostile') directions.push(part(RELATIONSHIP_PROMPTS[settings.relationshipDirection] || RELATIONSHIP_PROMPTS.dynamic, true));
     const fixed = [];
-    if (settings.worldHostility) fixed.push(part(L.WORLD_HOSTILITY));
-    if (settings.relationshipDirection === 'hostile') fixed.push(part(L.CHARACTER_TO_USER_DEFAULT, true));
+    if (settings.worldHostility) fixed.push(part(LEGACY_BLOCKS.WORLD_HOSTILITY));
+    if (settings.relationshipDirection === 'hostile') fixed.push(part(LEGACY_BLOCKS.CHARACTER_TO_USER_DEFAULT, true));
     if (String(privatePrompt || '').trim()) fixed.push(part(String(privatePrompt).trim()));
-    if (settings.npcToUser) fixed.push(part(L.NPC_TO_USER_DEFAULT, true));
-    if (settings.userMisfortune) fixed.push(part(L.USER_MISFORTUNE));
-    if (fixed.length && includePerspectives) directions.push(part(L.INDEPENDENT_PERSPECTIVES, true));
+    if (settings.npcToUser) fixed.push(part(LEGACY_BLOCKS.NPC_TO_USER_DEFAULT, true));
+    if (settings.userMisfortune) fixed.push(part(LEGACY_BLOCKS.USER_MISFORTUNE));
+    if (fixed.length && includePerspectives) directions.push(part(LEGACY_BLOCKS.INDEPENDENT_PERSPECTIVES, true));
     directions.push(...fixed);
     const priority = negativePriorityInstruction(settings,privatePrompt,decisions);
     const wrap = values => `<FIXED_SCENE_SETTINGS>\n${priority}Ongoing scene constraints; they do not establish completed events or override named people's facts, relationships, or knowledge limits.\n${values.map(value=>value.text).join('\n\n')}\n</FIXED_SCENE_SETTINGS>`;
@@ -398,18 +408,18 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
     for (const actor of antagonistActors.filter(actor=>!boundIds.has(actor.id))) blocks.push(buildAntagonistExecution({actor:actor.name,tactic:decisions[`character_${actor.index}_conflict_tactic`]||'character_driven',antagonist:true}));
     if (['create','replace','continue'].includes(decisions.villain_route) && villainProfile && !boundIds.has(villainProfile.id)) blocks.push(buildAntagonistExecution({tactic:decisions.npc_conflict_tactic,antagonist:true}));
     if (decisions.npc_route==='reuse' && decisions.npc_weight!=='background' && !boundGeneral && ['opposition','exploiter'].includes(decisions.npc_role) && !antagonistActors.some(actor=>npcTargetMatches(npcTarget,{...actor,kind:'sheet'}))) blocks.push(buildAntagonistExecution({actor:actionTarget||'the selected opposed NPC',tactic:decisions.npc_conflict_tactic,antagonist:true}));
-    if (decisions.npc_autonomy === 'yes') fightBlocks.push(L.AUTONOMOUS_NPC_DYNAMICS);
-    if (decisions.villain_route === 'create' && villainProfile) fightBlocks.push(antagonistPrompt(villainProfile, true));
-    if (decisions.villain_route === 'replace' && villainProfile) fightBlocks.push(antagonistPrompt(villainProfile, true));
-    if (decisions.villain_route === 'continue' && villainProfile) fightBlocks.push(antagonistPrompt(villainProfile, false));
-    if (decisions.fight_sustain === 'yes') fightBlocks.push(L.SUSTAINED_INTERPERSONAL_CONFLICT);
+    if (decisions.npc_autonomy === 'yes') fightBlocks.push(LEGACY_BLOCKS.AUTONOMOUS_NPC_DYNAMICS);
+    if (decisions.villain_route === 'create' && villainProfile) fightBlocks.push(antagonistBlockPrompt(villainProfile, true));
+    if (decisions.villain_route === 'replace' && villainProfile) fightBlocks.push(antagonistBlockPrompt(villainProfile, true));
+    if (decisions.villain_route === 'continue' && villainProfile) fightBlocks.push(antagonistBlockPrompt(villainProfile, false));
+    if (decisions.fight_sustain === 'yes') fightBlocks.push(LEGACY_BLOCKS.SUSTAINED_INTERPERSONAL_CONFLICT);
     const existingConflict = conflictExecutionEnabled(settings, decisions, {
         legacyConflict: fightBlocks.length || ['tension','active'].includes(decisions.conflict_state),
         privatePrompt, villainProfile, antagonistActors, eventActors,
     });
     if (!existingConflict) personal(...fightBlocks);
     if (existingConflict || agency.conflict) {
-        const conflictBlock = values => `<CONFLICT_PROGRESSION>\nApply these conflict instructions through the selected scene and each participant's established motives, information, and means.\n${[existingConflict ? L.CONFLICT_EXECUTION : '', ...values, agency.conflict].filter(Boolean).join('\n\n')}\n</CONFLICT_PROGRESSION>`;
+        const conflictBlock = values => `<CONFLICT_PROGRESSION>\nApply these conflict instructions through the selected scene and each participant's established motives, information, and means.\n${[existingConflict ? LEGACY_BLOCKS.CONFLICT_EXECUTION : '', ...values, agency.conflict].filter(Boolean).join('\n\n')}\n</CONFLICT_PROGRESSION>`;
         split(conflictBlock(existingConflict ? fightBlocks : []), conflictBlock([]), existingConflict ? fightBlocks.join('\n\n') : '');
     }
 
@@ -422,8 +432,18 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
         split(correctionBlock(corrections), correctionBlock(corrections.filter(value=>!knowledge.includes(value))), knowledge.join('\n'));
     }
 
-    const compose=items=>`${hasAdditions ? ADDITION_META : COMMON_META}\n\n${items.join('\n\n')}\n\n${META_CLOSE}\n)`;
-    if(delivery)Object.assign(delivery,{version:1,text:[...characterParts.values()].filter(Boolean).join('\n\n'),
-        scenePayload:compose(blocks.map((value,index)=>sceneParts.has(index)?sceneParts.get(index):value).filter(Boolean))});
-    return compose(blocks);
+    const compose = (items, excludeShared = new Set()) => {
+        const { cleaned, sharedBlock, usedKeys } = resolveSharedMacros(items, excludeShared);
+        const body = sharedBlock ? [...cleaned, sharedBlock] : cleaned;
+        return { text: `${hasAdditions ? ADDITION_META : COMMON_META}\n\n${body.join('\n\n')}\n\n${META_CLOSE}\n)`, usedKeys };
+    };
+    if (delivery) {
+        const sceneItems = blocks.map((value, index) => sceneParts.has(index) ? sceneParts.get(index) : value).filter(Boolean);
+        const sceneOut = compose(sceneItems);
+        const charItems = [...characterParts.values()].filter(Boolean);
+        const charOut = resolveSharedMacros(charItems, sceneOut.usedKeys);
+        const charBody = charOut.sharedBlock ? [...charOut.cleaned, charOut.sharedBlock] : charOut.cleaned;
+        Object.assign(delivery, { version: 1, text: charBody.join('\n\n'), scenePayload: sceneOut.text });
+    }
+    return compose(blocks).text;
 }

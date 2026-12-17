@@ -1,7 +1,7 @@
 import {drawStatusText} from '../../decision/draw-diagnostics.js';
 import { DECISION_LABELS } from "../../../prompt-library.js";
 import { selectExecutionCorrectionKeys } from "../../scene/correction-selection.js";
-import { displayValue, verificationText } from "../presentation.js";
+import { displayValue, verificationText, fmtCharsTokens } from "../presentation.js";
 import {appearanceRollText} from '../appearance-status.js';
 import {opportunityRows} from '../opportunity-results.js';
 import {ADVANCED_ELEMENTS} from '../../world/advanced-library.js';
@@ -41,9 +41,13 @@ function renderWorldTurnResults() {
     const baseCards=[hint&&body.includes(`World context: ${hint}`)?card('세계관 개요',hintDisplay):'',fixed&&body.includes(fixed)?card('고정 세계관',fixedDisplay):''].filter(Boolean).join('');
     const appliedRows=rows.filter(row=>row.applied).map(row=>row.html).join('');
     const excludedRows=rows.filter(row=>!row.applied).map(row=>row.html).join('');
+    const { settings } = deps.readState();
+    const showMetrics = Boolean(settings?.ownerUnlocked);
     const worldTitle=deps.getWorldName?.(judgment)||judgment.worldId||'선택 없음';
-    if(caption)caption.textContent=appliedCount?`${worldTitle} · ${appliedCount}건 적용`:(body?`${worldTitle} · 기본 규칙 적용`:`${worldTitle} · 적용 없음`);
-    root.innerHTML=`<section class="sr-character-turn-card sr-world-result-status"><strong>${deps.escapeHtml(worldTitle)}</strong><div class="sr-world-status-grid"><div><span>기록</span><strong>${candidateCount}개 후보 → ${appliedCount}개 적용</strong></div><div><span>판독</span><strong>${deps.escapeHtml(status)}</strong></div><div><span>전송</span><strong>${deps.escapeHtml(delivery)}</strong></div></div></section>${baseCards?`<section class="sr-world-result-group"><h4>기본 세계관</h4>${baseCards}</section>`:''}${appliedRows?`<section class="sr-world-result-group"><h4>통과한 기록 · ${appliedCount}개</h4>${appliedRows}</section>`:''}${seasonal?`<section class="sr-world-result-group"><h4>날짜·행사 참고</h4>${card('이번 날짜 참고',seasonal)}</section>`:''}${excludedRows?`<details class="sr-trace sr-world-result-group"><summary>이번 장면에서 제외 · ${candidateCount-appliedCount}개</summary>${excludedRows}</details>`:''}${!baseCards&&!appliedRows&&!seasonal?`<p class="sr-empty-small">${deps.escapeHtml(reason)}</p>`:''}`;
+    const bodyMetrics=showMetrics&&body?` · ${fmtCharsTokens(body.length,body)}`:'';
+    if(caption)caption.textContent=appliedCount?`${worldTitle} · ${appliedCount}건 적용${bodyMetrics}`:(body?`${worldTitle} · 기본 규칙 적용${bodyMetrics}`:`${worldTitle} · 적용 없음`);
+    const fullWorldBlock=body?`<details class="sr-trace"><summary>전체 세계관 주입문${bodyMetrics}</summary><pre class="sr-preview">${deps.escapeHtml(body)}</pre></details>`:'';
+    root.innerHTML=`<section class="sr-character-turn-card sr-world-result-status"><strong>${deps.escapeHtml(worldTitle)}</strong><div class="sr-world-status-grid"><div><span>기록</span><strong>${candidateCount}개 후보 → ${appliedCount}개 적용</strong></div><div><span>판독</span><strong>${deps.escapeHtml(status)}</strong></div><div><span>전송</span><strong>${deps.escapeHtml(delivery)}</strong></div></div></section>${baseCards?`<section class="sr-world-result-group"><h4>기본 세계관</h4>${baseCards}</section>`:''}${appliedRows?`<section class="sr-world-result-group"><h4>통과한 기록 · ${appliedCount}개</h4>${appliedRows}</section>`:''}${seasonal?`<section class="sr-world-result-group"><h4>날짜·행사 참고</h4>${card('이번 날짜 참고',seasonal)}</section>`:''}${excludedRows?`<details class="sr-trace sr-world-result-group"><summary>이번 장면에서 제외 · ${candidateCount-appliedCount}개</summary>${excludedRows}</details>`:''}${!baseCards&&!appliedRows&&!seasonal?`<p class="sr-empty-small">${deps.escapeHtml(reason)}</p>`:''}${fullWorldBlock}`;
 }
 function decisionTitle(key) {
     if(key==='story_element')return '이번 전개 방향';
