@@ -149,7 +149,7 @@ test('turn results view and person preview modal both render Korean display_ko',
     assert.ok(turnHtml.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
     assert.ok(!turnHtml.includes('Keep prior presence'), 'system presence prompt must not clutter person record list');
     assert.ok(!turnHtml.includes('observed access only'), 'system message access prompt must not clutter person record list');
-    assert.match(turnHtml, /<summary>전체 인물 주입문<\/summary>/, 'full character prompt must remain visible without metrics when locked');
+    assert.ok(!turnHtml.includes('전체 인물 주입문'), 'redundant full character injection preview must be removed');
     assert.doesNotMatch(turnHtml, /약 \d+토큰/, 'estimated tokens must stay hidden for regular users');
     assert.doesNotMatch(nodes['sr-caption-character-turn'].textContent, /약 \d+토큰/, 'caption tokens must stay hidden for regular users');
 

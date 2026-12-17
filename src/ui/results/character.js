@@ -106,7 +106,6 @@ function renderCharacterTurnResults() {
         return `<details class="sr-character-turn-card" data-character-card-key="${deps.escapeHtml(cardKey)}" ${deps.characterCardOpen.get(cardKey)?'open':''}><summary class="sr-character-card-heading"><span>` + deps.escapeHtml(person.name) + ' <small>' + deps.escapeHtml(person.kind === 'npc' ? 'NPC' : person.kind === 'persona' ? '페르소나' : '캐릭터') + ' · ' + status + '</small></span></summary><div class="sr-character-card-body">' + entries + '<details class="sr-trace"><summary>선택·제외 판정</summary>' + rows + (person.excludedReason ? '<p class="sr-help">' + deps.escapeHtml(person.excludedReason) + '</p>' : '') + (settings.showConfidence ? audit + relevance : '') + '</details></div></details>';
     }).join('');
     const fullCharacterText=String(judgment.characterDelivery?.text||'');
-    if(fullCharacterText)root.insertAdjacentHTML('beforeend',`<details class="sr-trace"><summary>전체 인물 주입문${showMetrics?` · ${fmtCharsTokens(fullCharacterText.length, fullCharacterText)}`:''}</summary><pre class="sr-preview">${deps.escapeHtml(fullCharacterText)}</pre></details>`);
     if (caption) {
         const activePeople = trace.filter(person => !person.emotionOnly);
         const chars = Number(judgment.characterInjectionChars) || fullCharacterText.length || 0;
