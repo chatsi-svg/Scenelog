@@ -42,7 +42,7 @@ export function importRecordVersion(store, input, saveName, form = null) {
     const conflict=allEntries(next).find(entry=>entry.kind!==output.entity_type && [entry.name,...entry.aliases].some(name=>normalized(name)===normalized(output.entity_name)));
     if (conflict) throw new Error(`“${output.entity_name}”은 이미 다른 인물 종류로 등록돼 있습니다. 기존 등록을 확인하세요.`);
     const entry={...(existing || {}),id:existing?.id || uid(),kind:output.entity_type,name:output.entity_name,
-        source:form?.source || existing?.source || '',selectedLore:form?.selectedLore || existing?.selectedLore || [],aliases:[...new Set([...(existing?.aliases || []),...(existing && existing.name!==output.entity_name?[existing.name]:[])])],
+        source:form?.source || existing?.source || '',selectedLore:form?.selectedLore || existing?.selectedLore || [],aliases:[...new Set([...(existing?.aliases || []),...(form?.aliases || []),...(existing && existing.name!==output.entity_name?[existing.name]:[])])],
         sourceVisibleToMain:form?.sourceVisibleToMain ?? existing?.sourceVisibleToMain ?? output.entity_type!=='npc',npcRole:form?.npcRole || existing?.npcRole || (output.entity_type==='npc'?'mixed':''),updatedAt:new Date().toISOString()};
     if(form?.sourceHash)entry.sourceHash=form.sourceHash;
     if(form?.cardCast)entry.cardCast=structuredClone(form.cardCast);

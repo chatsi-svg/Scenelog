@@ -37,7 +37,8 @@ test('selectActiveEntries matches full-name NPCs by first name and unique surnam
 test('character import preserves optional display_ko on records and intimacy_reference while keeping English RP injection', () => {
     const bilingual = {
         entity_type: 'character',
-        entity_name: 'Aria',
+        entity_name: 'Aria Vance',
+        aliases: ['Aria', '아리아'],
         intimacy_reference: {
             text: 'Becomes quiet when embarrassed.',
             source_ids: ['S001'],
@@ -65,8 +66,11 @@ test('character import preserves optional display_ko on records and intimacy_ref
     assert.equal(outputs[0].records[0].display_ko.rule, bilingual.records[0].display_ko.rule);
     assert.equal(outputs[0].intimacy_reference.display_ko, bilingual.intimacy_reference.display_ko);
 
-    const imported = importRecordBundle(baseStore(), JSON.stringify(bilingual), 'Aria', { kind: 'character', importMode: 'single', name: 'Aria' });
+    const imported = importRecordBundle(baseStore(), JSON.stringify(bilingual), 'Aria Vance', { kind: 'character', importMode: 'single', name: 'Aria Vance' });
     assert.equal(recordBankIsCurrent(imported.entry), true, 'imported bilingual recordBank must stay current');
+    assert.deepEqual(imported.entry.aliases, ['Aria', '아리아'], 'aliases in JSON must populate entry.aliases automatically');
+    const matchedKo = selectActiveEntries(imported.store, '아리아가 조용히 고개를 끄덕였다.', 'Other');
+    assert.ok(matchedKo.some(e => e.id === imported.entry.id), 'imported Korean alias must match in Korean RP');
     const exported = bankOutput(imported.entry.recordBank);
     assert.deepEqual(exported.records[0].display_ko, bilingual.records[0].display_ko);
     assert.equal(exported.intimacy_reference.display_ko, bilingual.intimacy_reference.display_ko);
@@ -101,10 +105,12 @@ test('legacy English-only character JSON remains fully compatible', () => {
 test('single and multi character compiler prompts instruct display_ko for Korean UI only', () => {
     const single = singleCharacterCompilerPrompt({ entity_type: 'npc', entity_name: 'Vance', npc_role: 'antagonist', sources: [] });
     assert.match(single, /display_ko/);
+    assert.match(single, /aliases/);
     assert.match(single, /excluded from embeddings, Jev judgment, and actual RP injection/);
 
     const multi = castCompilerPrompt({ kind: 'character', importMode: 'multi', castNames: 'Aria, Vance', name: '', source: '', selectedLore: [] });
     assert.match(multi, /display_ko/);
+    assert.match(multi, /aliases/);
     assert.match(multi, /UI-only and never sent to embeddings, Jev, or RP injection/);
 });
 

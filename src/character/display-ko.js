@@ -32,19 +32,42 @@ export function parseIntimacyDisplayKo(raw) {
     return optionalString(raw, '추가 참고 정보 한글 표시(display_ko)', 4000) || undefined;
 }
 
-// 핀 고정된 코어 검증기(9개 영문 필드 계약)를 깨지 않도록 display_ko를 분리해 보관한다.
+export function parseCharacterAliases(raw) {
+    if (raw === undefined || raw === null || raw === '') return undefined;
+    const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,\n]/) : null;
+    if (!list) throw new Error('인물 별명(aliases)은 문자열 배열이어야 합니다.');
+    if (list.length > 24) throw new Error('인물 별명(aliases)은 최대 24개까지 입력할 수 있습니다.');
+    const seen = new Set();
+    const out = [];
+    for (const item of list) {
+        const value = optionalString(item, '인물 별명(aliases)', 80);
+        if (!value) continue;
+        const key = value.toLocaleLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(value);
+    }
+    return out.length ? out : undefined;
+}
+
+// 핀 고정된 코어 검증기(9개 영문 필드 계약)를 깨지 않도록 display_ko와 aliases를 분리해 보관한다.
 export function stripCharacterDisplayKo(input) {
     let parsed = input;
     let wasString = false;
     if (typeof input === 'string') {
         const text = input.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
         try { parsed = JSON.parse(text); wasString = true; }
-        catch { return { cleanInput: input, recordKo: [], intimacyKo: undefined }; }
+        catch { return { cleanInput: input, recordKo: [], intimacyKo: undefined, aliases: undefined }; }
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { cleanInput: input, recordKo: [], intimacyKo: undefined };
+        return { cleanInput: input, recordKo: [], intimacyKo: undefined, aliases: undefined };
     }
     const clean = structuredClone(parsed);
+    let aliases;
+    if (Object.hasOwn(clean, 'aliases')) {
+        aliases = parseCharacterAliases(clean.aliases);
+        delete clean.aliases;
+    }
     const recordKo = [];
     if (Array.isArray(clean.records)) {
         clean.records = clean.records.map((record, index) => {
@@ -64,7 +87,7 @@ export function stripCharacterDisplayKo(input) {
         clean.intimacy_reference = { ...clean.intimacy_reference };
         delete clean.intimacy_reference.display_ko;
     }
-    return { cleanInput: wasString ? JSON.stringify(clean) : clean, recordKo, intimacyKo };
+    return { cleanInput: wasString ? JSON.stringify(clean) : clean, recordKo, intimacyKo, aliases };
 }
 
 export function attachCharacterDisplayKo(output, recordKo = [], intimacyKo = undefined) {
@@ -79,7 +102,7 @@ export function attachCharacterDisplayKo(output, recordKo = [], intimacyKo = und
 }
 
 export function validateImportWithDisplayKo(input) {
-    const { cleanInput, recordKo, intimacyKo } = stripCharacterDisplayKo(input);
+    const { cleanInput, recordKo, intimacyKo, aliases } = stripCharacterDisplayKo(input);
     const validated = validateImport(cleanInput);
-    return { ...validated, output: attachCharacterDisplayKo(validated.output, recordKo, intimacyKo) };
+    return { ...validated, ...(aliases ? { aliases } : {}), output: attachCharacterDisplayKo(validated.output, recordKo, intimacyKo) };
 }

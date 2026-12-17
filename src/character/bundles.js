@@ -38,7 +38,7 @@ export function validateRecordBundle(input) {
         try { return validateImportWithDisplayKo(value); }
         catch(error) { throw new Error(`${isBundle ? `인물 ${index+1}: ` : ''}${error.message}`); }
     });
-    const outputs = results.map(result => ({...result.output, ...(result.source_set_id ? {source_set_id:result.source_set_id} : {})}));
+    const outputs = results.map(result => ({...result.output, ...(result.aliases ? {aliases:result.aliases} : {}), ...(result.source_set_id ? {source_set_id:result.source_set_id} : {})}));
     castNames(outputs.map(output => output.entity_name));
     if (outputs.length > 1 && outputs.some(output => output.entity_type !== 'character')) throw new Error('여러 인물 묶음은 캐릭터 기록만 함께 저장할 수 있습니다.');
     return { outputs, results, isBundle };
@@ -54,7 +54,7 @@ export function castCompilerPrompt(form) {
     if(!COMPILER_PROMPT.includes(outputMarker))throw new Error('다인 분석 명령문의 형식 기준을 확인하지 못했습니다. 확장을 업데이트해 주세요.');
     const rules = adaptCompilerRules(COMPILER_PROMPT.split(outputMarker)[0]);
     const recordExample={type:'core',target:'',when:['quiet conversation'],rule:'FORMAT EXAMPLE ONLY: replace this with a source-supported proposition about this person.',modality:'tendency',basis:'explicit',source_ids:[draft.sources[0]?.id || 'S001'],knowledge_domain:'none',knowledge_state:'none',display_ko:{when:['조용한 대화'],rule:'UI 표시용 한글 규칙 예시 — 원문 근거에 맞는 자연스러운 한국어 설명으로 교체하세요.'}};
-    const skeleton = {entities:(names.length?names:['ACTUAL_PERSON_1','ACTUAL_PERSON_2']).map(name=>({entity_type:'character',entity_name:name,intimacy_reference:{text:'',source_ids:[]},records:[recordExample]}))};
+    const skeleton = {entities:(names.length?names:['ACTUAL_PERSON_1','ACTUAL_PERSON_2']).map(name=>({entity_type:'character',entity_name:name,aliases:['first name or nickname','한글 이름'],intimacy_reference:{text:'',source_ids:[]},records:[recordExample]}))};
     const rosterGuide=names.length ? `Only these people are output entities, in this order: ${JSON.stringify(names)}. Keep their names exactly as supplied.` : 'The actual cast is not supplied yet. Ask for the 2–6 intended main characters with the source, or use an explicitly designated main cast in that source. Never count relatives or mentioned NPCs as additional main characters. ACTUAL_PERSON_1/2 are layout placeholders, not actual names or a two-person limit. Replace them with the confirmed cast and include everyone; ask when ambiguous.';
     const countGuide=names.length ? `${names.length} named entities` : '2–6 confirmed main characters';
     return `# Scene Reader Hub · Multi-character record file compilation
@@ -80,7 +80,7 @@ ${JSON.stringify(skeleton,null,2)}
 
 ## INVALID OUTPUT AND HOW TO FIX IT
 - The sole root field is an entities array. Do not rename it to characters, people, character_1, or character_2, or output separate JSON files for each person.
-- Each person requires entity_type: "character", the designated entity_name, an intimacy_reference object, and a records array. Match the supplied name list exactly, or use the actual main character names confirmed with the source.
+- Each person requires entity_type: "character", the designated entity_name, an intimacy_reference object, and a records array, and should include an aliases array (first name, nicknames, Korean name equivalents) so the extension matches them reliably in RP. Match the supplied name list exactly, or use the actual main character names confirmed with the source.
 - Sheet category objects such as appearance_details, personality, origin, speech, and sexuality are not retrieval records. Convert each qualifying proposition into one of the nine record types above instead of repackaging the source under those headings. overview, source_file, and world_setting are not root fields either.
 - records is an array of objects, not a list of strings or category objects. Every object requires the nine English fields (type, target, when, rule, modality, basis, source_ids, knowledge_domain, knowledge_state) and should include display_ko ({"when":["한글 조건"],"rule":"자연스러운 한글 규칙"}) for Korean UI display. display_ko is UI-only and never sent to embeddings, Jev, or RP injection. Do not translate field names or invent other arbitrary fields.
 - type must be fact/core/value/relationship/knowledge/reaction/expression/boundary/capability. preference/habit are modality values, not types.
@@ -113,8 +113,12 @@ export function importRecordBundle(store, input, saveName, form = null) {
     for (const output of outputs) {
         const cardCast = (isBundle || names.length) && output.entity_type === 'character'
             ? { cardName: form?.cardCast?.cardName || form?.name || '', names: outputs.map(item => item.entity_name) } : form?.cardCast;
-        const personForm = (isBundle || names.length) ? { ...form, name: output.entity_name, cardCast } : form;
-        const result = importRecordVersion(next, output, saveName || form?.name || output.entity_name, personForm);
+        const mergedAliases = [...new Set([...(form?.aliases || []), ...(output.aliases || [])].map(v => String(v || '').trim()).filter(Boolean))];
+        const cleanOutput = { ...output };
+        delete cleanOutput.aliases;
+        const baseForm = (isBundle || names.length) ? { ...form, name: output.entity_name, cardCast } : form;
+        const personForm = mergedAliases.length ? { ...(baseForm || {}), aliases: mergedAliases } : baseForm;
+        const result = importRecordVersion(next, cleanOutput, saveName || form?.name || output.entity_name, personForm);
         next = result.store;
         entries.push(result.entry);
     }
