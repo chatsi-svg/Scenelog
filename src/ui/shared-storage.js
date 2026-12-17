@@ -52,14 +52,20 @@ export function createSharedStorageUi(deps) {
         return [...ids];
     }
     async function runVectorCleanup(mode) {
-        if(!deps.storagePost)throw new Error('서버 플러그인 연결을 찾지 못했습니다.');
+        const fetchFn = deps.fetch || globalThis.fetch;
+        if(typeof fetchFn !== 'function')throw new Error('서버 플러그인 연결을 찾지 못했습니다.');
         if(mode==='all'&&deps.window?.confirm&&!deps.window.confirm('씬판독기 임베딩 캐시를 전부 비울까요?\n(원본 JSON·채팅·100로그 기억·백업은 지워지지 않으며, 다음 판독이나 🔄 버튼으로 다시 만들 수 있어요.)'))return {cancelled:true};
         const keepCollectionIds=mode==='unused'?activeVectorCollectionIds():[];
-        let data;
-        try{data=await deps.storagePost('retrieval/cleanup-vectors',{mode,keepCollectionIds});}
-        catch(error){
-            if(/404|not found/i.test(String(error?.message||'')))throw new Error('임베딩 정리를 사용하려면 서버 플러그인을 업데이트하고 SillyTavern을 재시작해 주세요.');
-            throw error;
+        const headers = { ...(deps.getRequestHeaders?.() || {}), 'Content-Type': 'application/json', Accept: 'application/json' };
+        const response = await fetchFn('/api/plugins/scene-reader-jev/retrieval/cleanup-vectors', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({ mode, keepCollectionIds }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            if (response.status === 404) throw new Error('임베딩 정리를 사용하려면 서버 플러그인을 업데이트하고 SillyTavern을 재시작해 주세요.');
+            throw new Error(data?.error || `임베딩 정리에 실패했습니다 (${response.status}).`);
         }
         const count=Number(data?.removedFolders)||0,bytes=Number(data?.removedBytes)||0;
         const msg=count

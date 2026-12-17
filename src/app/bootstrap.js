@@ -1037,7 +1037,7 @@ installGenerationInterceptor({window,prepareFallback,requestInput,
     ready:()=>startupPromise||Promise.resolve()});
 const vaultNotice=message=>notifySceneReaderToast(window,'info',message,'씬판독기',{timeOut:1800});
 const vaultLauncher=createVaultLauncher({document,window,notify:vaultNotice});
-const sharedStorageUi=createSharedStorageUi({document,window,service:sharedStorage,storagePost,availableWorlds,characterStore:()=>runtime.characterStore,getContext,record,chatKey:stateChatKey,
+const sharedStorageUi=createSharedStorageUi({document,window,fetch,getRequestHeaders,service:sharedStorage,storagePost,availableWorlds,characterStore:()=>runtime.characterStore,getContext,record,chatKey:stateChatKey,
     ready:()=>runtime.chatReadyKey===stateChatKey(),isBusy:()=>Boolean(runtime.judgeInFlight||runtime.pendingGenerationType),
     hydrate:async()=>{runtime.chatReadyKey='';if(await hydrateServerState())runtime.chatReadyKey=stateChatKey();else throw new Error('저장 상태를 다시 불러오지 못했습니다. 원본 복구나 백업 복원을 사용해 주세요.');},
     refresh:()=>{setFormValues();renderAll();},notify:vaultNotice});
