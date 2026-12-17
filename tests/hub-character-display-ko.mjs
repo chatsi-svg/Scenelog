@@ -5,6 +5,8 @@ import { singleCharacterCompilerPrompt } from '../src/character/compiler-prompt.
 import { recordBankIsCurrent } from '../src/character/records.js';
 import { bankOutput } from '../src/character/versions.js';
 import { scopedRecordLine } from '../src/character/record-selection.js';
+import { createCharacterView } from '../src/ui/results/character.js';
+import { openPersonPreview } from '../src/ui/person-preview.js';
 
 const baseStore = () => ({ enabled: true, characters: [], npcs: [], persona: null, recordGroups: [] });
 
@@ -80,4 +82,64 @@ test('single and multi character compiler prompts instruct display_ko for Korean
     const multi = castCompilerPrompt({ kind: 'character', importMode: 'multi', castNames: 'Aria, Vance', name: '', source: '', selectedLore: [] });
     assert.match(multi, /display_ko/);
     assert.match(multi, /UI-only and never sent to embeddings, Jev, or RP injection/);
+});
+
+test('turn results view and person preview modal both render Korean display_ko', () => {
+    const bilingual = {
+        entity_type: 'character',
+        entity_name: 'Morgan Hawk',
+        intimacy_reference: { text: 'English ref', source_ids: ['S001'], display_ko: '한글 참고 정보' },
+        records: [{
+            type: 'fact', target: '', when: ['ranch ownership'],
+            rule: 'Morgan Hawk is a 35-year-old rancher.',
+            modality: 'fact', basis: 'explicit', source_ids: ['S001'],
+            knowledge_domain: 'none', knowledge_state: 'none',
+            display_ko: { when: ['목장 소유'], rule: '모건 호크는 35세 목장주다.' },
+        }],
+    };
+    const imported = importRecordBundle(baseStore(), JSON.stringify(bilingual), 'Morgan Hawk', { kind: 'character', importMode: 'single', name: 'Morgan Hawk' });
+    const entry = imported.entry;
+    const mkEl = () => ({ innerHTML: '', textContent: '', hidden: false, classList: { toggle() {} }, prepend() {}, insertAdjacentHTML(_, html) { this.innerHTML += html; }, querySelectorAll: () => [] });
+    const nodes = {
+        'sr-character-turn-results': mkEl(),
+        'sr-character-emotion-results': mkEl(),
+        'sr-caption-character-turn': mkEl(),
+        'sr-character-preview': mkEl(),
+        'sr-character-preview-source-tab': mkEl(),
+        'sr-character-preview-record-tab': mkEl(),
+        'sr-character-preview-source': mkEl(),
+        'sr-character-analysis-result': mkEl(),
+        'sr-character-preview-title': mkEl(),
+    };
+    const doc = { getElementById: id => nodes[id] || null, createElement: () => ({ className: '', textContent: '', addEventListener() {}, append() {} }) };
+    const esc = s => String(s || '');
+
+    const view = createCharacterView({
+        document: doc,
+        escapeHtml: esc,
+        CHARACTER_TURN_LABELS: { presence: { active: '참여' }, direction: {} },
+        SEXUAL_TURN_LABELS: { pace: {}, restraint: {}, route: {}, target: {} },
+        characterCardOpen: new Map(),
+        getContext: () => ({ chatId: 'c1', chat: [] }),
+        stableFingerprint: JSON.stringify,
+        readState: () => ({ settings: {}, characterStore: imported.store }),
+        record: () => ({
+            lastJudgment: {
+                characterTrace: [{
+                    id: entry.id, name: entry.name, kind: 'character', index: 0, presence: 'active',
+                    injected: true, recordMode: true, recordStatus: 'current', profileIds: [`record:${entry.id}:0`],
+                    injectedLines: [{ id: `record:${entry.id}:0`, text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' }],
+                }],
+            },
+        }),
+        selectCharacter: () => {},
+    });
+    view.renderCharacterTurnResults();
+    assert.ok(nodes['sr-character-turn-results'].innerHTML.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
+
+    openPersonPreview(doc, esc, { entry });
+    const previewHtml = nodes['sr-character-analysis-result'].innerHTML;
+    assert.ok(previewHtml.includes('모건 호크는 35세 목장주다.'), 'person preview must render display_ko.rule');
+    assert.ok(previewHtml.includes('목장 소유'), 'person preview must render display_ko.when');
+    assert.ok(previewHtml.includes('한글 참고 정보'), 'person preview must render intimacy_reference.display_ko');
 });
