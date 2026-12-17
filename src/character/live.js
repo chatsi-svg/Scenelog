@@ -1,5 +1,6 @@
 import {selectRecordCandidates, scopedRecordLine} from "./record-selection.js";
 import {currentRecords, recordBankIsCurrent} from "./records.js";
+import {characterSelectionBudget} from "./selection-policy.js";
 import {splitOocText} from "../context/messages.js";
 import {currentProfileItems, profileIsCurrent, buildCore} from "./profile.js";
 import {selectRelevantChunks} from "./selection.js";
@@ -66,7 +67,7 @@ function contextItems(entry, selected, knowledge, memory, transcript) {
     }
     return items.filter(item => item.text.length <= 1800).sort((a,b) => b.score - a.score).slice(0, 4).map(({score,...item}) => item);
 }
-export function buildLiveCharacterPlan(entries = [], { selected = [], transcript = '', knowledge = [], memory = null, persona = null, canonicalOnly = false, volume = 'generous', npcSlots = 3, retrievalResults = new Map(), categoryHints = [], protection = true } = {}) {
+export function buildLiveCharacterPlan(entries = [], { selected = [], transcript = '', knowledge = [], memory = null, persona = null, canonicalOnly = false, volume = 'generous', npcSlots = 3, selectionMode = '', retrievalResults = new Map(), categoryHints = [], protection = true } = {}) {
     const bounds=characterVolume(volume);
     return entries.map((entry, index) => {
         const slots = entry.kind === 'npc' ? npcRecordLimit(npcSlots) : bounds.slots;
@@ -90,7 +91,9 @@ export function buildLiveCharacterPlan(entries = [], { selected = [], transcript
         prefilterStats.retrievalStatus = retrieved.status;
         prefilterStats.retrievalCode = retrieved.code || '';
         if (retrieved.error) prefilterStats.retrievalError = retrieved.error;
-        return { index, id: entry.id, name: entry.name, kind: entry.kind, ...(entry.cardCast ? {cardCast:entry.cardCast} : {}), volume, profileSlotLimit:slots, ...(recordMode?{profileBudgetChars:entry.kind==='npc'?npcRecordChars(npcSlots):bounds.chars}:{}), storedRecordCount:entry.recordBank?.pagedRecords?.count || entry.recordBank?.records?.length || 0, prefilterStats, npcRole: entry.kind === 'npc' ? entry.npcRole || (entry.antagonist ? 'villain' : 'mixed') : '', antagonist: Boolean(entry.antagonist), trackArousal: entry.trackArousal === true, sourceVisibleToMain: entry.sourceVisibleToMain,
+        const baseBudget = entry.kind==='npc'?npcRecordChars(npcSlots):bounds.chars;
+        const effectiveBudget = characterSelectionBudget(selectionMode, baseBudget, entry.sourceVisibleToMain);
+        return { index, id: entry.id, name: entry.name, kind: entry.kind, ...(entry.cardCast ? {cardCast:entry.cardCast} : {}), volume, profileSlotLimit:slots, ...(recordMode?{profileBudgetChars:effectiveBudget}:{}), storedRecordCount:entry.recordBank?.pagedRecords?.count || entry.recordBank?.records?.length || 0, prefilterStats, npcRole: entry.kind === 'npc' ? entry.npcRole || (entry.antagonist ? 'villain' : 'mixed') : '', antagonist: Boolean(entry.antagonist), trackArousal: entry.trackArousal === true, sourceVisibleToMain: entry.sourceVisibleToMain,
             intimacyReference: recordBankIsCurrent(entry) ? String(entry.recordBank?.intimacy_reference?.text || '').trim() : '',
             core: recordMode ? { name:entry.name, aliases:entry.aliases || [], excerpts:[] } : buildCore(entry), coreEnglish: recordMode ? '' : entry.coreEnglish || '',
             recordStatus: recordMode ? (recordBankIsCurrent(entry) ? 'current' : entry.recordBank ? 'stale' : entry.profile || entry.legacyProfile ? 'legacy' : 'missing') : 'legacy',

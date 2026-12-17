@@ -3,7 +3,7 @@ export const CHARACTER_MACRO = 'scene-reader-character';
 export const CHARACTER_OPEN = '[SCENE_READER_CHARACTER]';
 export const CHARACTER_CLOSE = '[/SCENE_READER_CHARACTER]';
 let nextSlot=0;
-export const CHARACTER_GUIDANCE = "Filter these records through each person's present feelings, goals and situation—not as a script or checklist. Never force every trait in; preserve facts, knowledge boundaries and the line between prior states and proposed actions.";
+export const CHARACTER_GUIDANCE = "Priority highlights distilled from existing character sheets for this exact moment—not extra lore or a checklist. Filter them through each person's present feelings, goals and situation; never force every trait in, and preserve facts, knowledge boundaries and the line between prior states and proposed actions.";
 export function characterEnvelope(text) {
     return String(text || '').trim() ? `${CHARACTER_OPEN}\n${CHARACTER_GUIDANCE}\n\n${text}\n${CHARACTER_CLOSE}` : '';
 }

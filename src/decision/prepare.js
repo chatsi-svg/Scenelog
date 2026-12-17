@@ -96,9 +96,9 @@ if (frame.prefs.settingsContract >= 3) {
     run.assert();
     (frame.liveCharacters = deps.characterStore.enabled ? deps.buildLiveCharacterPlan(frame.activeCharacters, {
         selected: frame.context.selected.map((message) => ({ ...message, _sceneReaderIndex: frame.context.sourceIndex?.(message) ?? deps.getContext().chat?.indexOf(message) ?? -1 })),
-        transcript: frame.characterTurn.query, knowledge: frame.continuityContext.knowledge, memory: frame.memory, persona: deps.characterStore.persona, canonicalOnly: true, volume:frame.prefs.characterVolume, npcSlots:frame.prefs.npcRecordLimit, retrievalResults: frame.retrievalResults, categoryHints: frame.categoryHints,
+        transcript: frame.characterTurn.query, knowledge: frame.continuityContext.knowledge, memory: frame.memory, persona: deps.characterStore.persona, canonicalOnly: true, volume:frame.prefs.characterVolume, npcSlots:frame.prefs.npcRecordLimit, selectionMode:frame.prefs.characterSelectionMode, retrievalResults: frame.retrievalResults, categoryHints: frame.categoryHints,
     }) : []);
-    frame.futureCast=deps.buildLiveCharacterPlan(future,{transcript:`${castQuery}\n${frame.characterTurn.query}`,canonicalOnly:true,volume:frame.prefs.characterVolume,npcSlots:frame.prefs.npcRecordLimit,retrievalResults:frame.retrievalResults,protection:false})
+    frame.futureCast=deps.buildLiveCharacterPlan(future,{transcript:`${castQuery}\n${frame.characterTurn.query}`,canonicalOnly:true,volume:frame.prefs.characterVolume,npcSlots:frame.prefs.npcRecordLimit,selectionMode:frame.prefs.characterSelectionMode,retrievalResults:frame.retrievalResults,protection:false})
         .map((person,index)=>({...person,index:frame.liveCharacters.length+index,profileCandidates:person.profileCandidates.slice(0,(person.profileSlotLimit||3)+3),contextCandidates:[],priorState:null,plannedOnly:true}));
     for (const person of frame.liveCharacters) person.priorState = frame.priorStates.get(person.id) || null;
     for (const person of frame.liveCharacters) person.sexualConductManaged = sexualEligible(person);
