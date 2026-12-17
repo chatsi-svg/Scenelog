@@ -49,7 +49,8 @@ function bindForm() {
         if(kind==='character') {
             const character=context.characters?.[context.characterId], card=character?.data || character;
             name=card?.name || character?.name || context.name2 || '';
-            source=[['DESCRIPTION',card?.description],['PERSONALITY',card?.personality]].filter(([,value])=>String(value || '').trim()).map(([label,value])=>`${label}:\n${value}`).join('\n\n');
+            const kit=await globalThis.weaveKitReaderSource?.(character);
+            source=kit?.sheet ?? [['DESCRIPTION',card?.description],['PERSONALITY',card?.personality]].filter(([,value])=>String(value || '').trim()).map(([label,value])=>`${label}:\n${value}`).join('\n\n');
         } else if(kind==='persona') {
             const revision=deps.characterEditorRevision;
             const personas=await import('/scripts/personas.js').catch(()=>null);

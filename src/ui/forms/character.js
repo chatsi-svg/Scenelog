@@ -160,12 +160,13 @@ async function refreshEditorLore() {
     const activePersona=personas[avatar]||Object.values(personas).find(item=>item?.name===context.name1);
     const personaNames=[context.powerUserSettings?.persona_description_lorebook,activePersona?.lorebook].filter(Boolean);
     const characterNames=deps.linkedCharacterBooks(context,world?.world_info);
-    const names=[...new Set(kind==='persona'?personaNames:kind==='npc'?[...characterNames,...personaNames]:characterNames)];
+    const kit=kind==='persona'?null:await globalThis.weaveKitReaderSource?.(context.characters?.[context.characterId]);
+    const names=[...new Set(kind==='persona'?personaNames:kind==='npc'?[...characterNames,...personaNames,...(kit?.books||[])]:[...characterNames,...(kit?.books||[])])];
     if(!names.length){deps.availableEditorLore=[];deps.editorLore=[];renderEditorLore('연결된 로어북 없음');return;}
-    if(!world?.loadWorldInfo)throw new Error('연결 로어북을 읽을 수 없습니다.');
+    if(!world?.loadWorldInfo&&!kit)throw new Error('연결 로어북을 읽을 수 없습니다.');
     renderEditorLore('연결 로어북을 읽는 중…');
     const loaded=await Promise.all(names.map(async book=>{
-        const data=await world.loadWorldInfo(book);
+        const data=kit&&book===kit.book?{entries:kit.entries}:await world.loadWorldInfo(book);
         if(!data?.entries)throw new Error('연결 로어북을 읽지 못했습니다.');
         return Object.entries(data.entries).filter(([,entry])=>!entry?.disable && typeof entry?.content==='string' && entry.content.trim())
             .map(([uid,entry])=>({book,uid,title:entry.comment||(entry.key||[]).join(', ')||uid,content:entry.content}));
