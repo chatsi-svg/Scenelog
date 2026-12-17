@@ -1,5 +1,18 @@
 // A dedicated typed-decision transport. Never forwards chat presets or billing overrides.
-const MODELS = new Set(['typesafe/jev-1.14', 'typesafe/jev-1.13']);
+const isAllowedNanoModel = model => typeof model === 'string' && /^typesafe\/jev-[a-z0-9._-]{1,40}$/i.test(model);
+const DEFAULT_NANO_MODELS = ['typesafe/jev-1.16', 'typesafe/jev-1.15', 'typesafe/jev-1.14', 'typesafe/jev-1.13'];
+const DEFAULT_OFFICIAL_MODELS = ['jev-latest', 'jev-1.16.0', 'jev-1.15.0', 'jev-1.14.0', 'jev-1.13.0'];
+const compareJevVersion = (a, b) => {
+    if (a === 'jev-latest') return -1;
+    if (b === 'jev-latest') return 1;
+    const nums = s => (String(s).match(/\d+/g) || []).map(Number);
+    const av = nums(a), bv = nums(b);
+    for (let i = 0; i < Math.max(av.length, bv.length); i++) {
+        const diff = (bv[i] || 0) - (av[i] || 0);
+        if (diff !== 0) return diff;
+    }
+    return String(b).localeCompare(String(a));
+};
 const BASE = 'https://api.nano-gpt.com/api/v1';
 const failure = (code, message, status = 400) => Object.assign(new Error(message), {code, status, nanoSafe:true});
 async function readResponse(response) {
@@ -32,7 +45,7 @@ function readAnswers(data, questions) {
 }
 async function decide({key, body, signal, fetchImpl = fetch}) {
     if (!key) throw failure('NANO_KEY_MISSING', '나노GPT API 키를 먼저 저장하세요.', 401);
-    if (!MODELS.has(body?.model)) throw failure('NANO_MODEL_INVALID', 'Jev 1.14 또는 Jev 1.13을 선택하세요.');
+    if (!isAllowedNanoModel(body?.model)) throw failure('NANO_MODEL_INVALID', '올바른 나노GPT Jev 모델을 선택하세요.');
     if (!body.questions || typeof body.questions !== 'object' || Array.isArray(body.questions) || !Object.keys(body.questions).length)
         throw failure('NANO_QUESTIONS_MISSING', 'Jev 판독 질문이 없습니다.');
     const payload = JSON.stringify({model:body.model, messages:[{role:'user', content:JSON.stringify(body.state ?? {})}], stream:false, response_format:{type:'questions', questions:body.questions}});
@@ -52,6 +65,36 @@ function register(router, {pathsFor, load, save, storageHandler}) {
         if(key)saved.nanoJevKey=key;else delete saved.nanoJevKey;
         await save(files.root,files.secret,saved);
         res.json({ok:true,keyStatus:key?'저장됨':'저장된 키 없음'});
+    }));
+    router.post('/storage/jev/models', storageHandler(async (req, res) => {
+        const provider = req.body?.provider === 'nanogpt' ? 'nanogpt' : 'typesafe';
+        const files = pathsFor(req), saved = await load(files.root, files.secret, {});
+        const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
+        try {
+            if (provider === 'nanogpt') {
+                const headers = { Accept: 'application/json' };
+                if (saved.nanoJevKey) headers.Authorization = `Bearer ${saved.nanoJevKey}`;
+                const response = await fetch(`${BASE}/models`, { headers, signal: controller.signal, redirect: 'error' });
+                if (!response.ok) return res.json({ ok: true, provider, models: DEFAULT_NANO_MODELS, live: false });
+                const data = await response.json().catch(() => ({}));
+                const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+                const found = [...new Set(list.map(item => String(item?.id || item || '').trim()).filter(isAllowedNanoModel))].sort(compareJevVersion);
+                return res.json({ ok: true, provider, models: found.length ? found : DEFAULT_NANO_MODELS, live: found.length > 0 });
+            }
+            const headers = { Accept: 'application/json' };
+            if (saved.jevKey) headers.Authorization = `Bearer ${saved.jevKey}`;
+            const response = await fetch('https://api.typesafe.ai/v1/models', { headers, signal: controller.signal, redirect: 'error' });
+            if (!response.ok) return res.json({ ok: true, provider, models: DEFAULT_OFFICIAL_MODELS, live: false });
+            const data = await response.json().catch(() => ({}));
+            const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+            const found = [...new Set(list.map(item => String(item?.id || item || '').trim()).filter(id => /^jev-[a-z0-9._-]{1,40}$/i.test(id)))];
+            const merged = [...new Set(['jev-latest', ...found])].sort(compareJevVersion);
+            return res.json({ ok: true, provider, models: found.length ? merged : DEFAULT_OFFICIAL_MODELS, live: found.length > 0 });
+        } catch {
+            return res.json({ ok: true, provider, models: provider === 'nanogpt' ? DEFAULT_NANO_MODELS : DEFAULT_OFFICIAL_MODELS, live: false });
+        } finally {
+            clearTimeout(timer);
+        }
     }));
     async function handleNanoJev(req,res) {
         const controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),30000);

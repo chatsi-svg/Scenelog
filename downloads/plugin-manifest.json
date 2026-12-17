@@ -1,6 +1,6 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.1.14",
+  "version": "1.1.15",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -25,7 +25,7 @@
     {
       "path": "diagnostic-build.json",
       "bytes": 687,
-      "sha256": "db751bb4e18664b2cf08b2517a3bfbc98f6c6e2d2f8786c3a8dfe13069ad9596"
+      "sha256": "619714e51de3edcdd58d971d380ad2b1b10d18cc273c7bbfd0a987dcf9e4c26d"
     },
     {
       "path": "execution.cjs",
@@ -44,8 +44,8 @@
     },
     {
       "path": "nanogpt-jev.cjs",
-      "bytes": 5564,
-      "sha256": "6fe206b6a85645414b91b21678dd2f1cec420d839d1316951e787297a611e3dd"
+      "bytes": 8709,
+      "sha256": "dc987ba195ad54bb08fb865ec8e263329880e33827759cad04d28d26e26aa062"
     },
     {
       "path": "native-config.cjs",
@@ -89,8 +89,8 @@
     },
     {
       "path": "official-jev.cjs",
-      "bytes": 1113,
-      "sha256": "3128c7ca86b7363990f42576252ea7a082db99f66a8fbeaaf165eb1d846e5009"
+      "bytes": 1135,
+      "sha256": "0364618eb52b726e9d72987476ff607f393a92af1b79c791fc8ee8efe9b17583"
     },
     {
       "path": "open-chat.cjs",
@@ -100,7 +100,7 @@
     {
       "path": "package.json",
       "bytes": 157,
-      "sha256": "c2f3aba8c220c3435e429026703f4060e746c9fc35a46f519be06d055e373b07"
+      "sha256": "322984eb2c35cf1e906c7f39cf3e6360c17bd73071eb00cacfa1415dddb3411e"
     },
     {
       "path": "plugin-update.cjs",

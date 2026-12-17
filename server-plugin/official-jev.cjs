@@ -5,7 +5,7 @@ function prepare(key, body) {
     if (!body || typeof body !== 'object' || Array.isArray(body))
         throw Object.assign(new Error('A JSON request body is required.'), {status:400});
     const model = body.model || DEFAULT_MODEL;
-    if (!['jev-latest','jev-1.14.0','jev-1.13.0'].includes(model))
+    if (typeof model !== 'string' || !/^jev-(?:latest|[a-z0-9._-]{1,40})$/i.test(model))
         throw Object.assign(new Error('Unsupported TypeSafe Jev model.'), {status:400});
     const payload = JSON.stringify({...body, model});
     if (Buffer.byteLength(payload, 'utf8') > 1_000_000)
