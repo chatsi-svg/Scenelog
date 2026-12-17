@@ -16,5 +16,5 @@ assert.equal(out.body.code,'ADMIN_REQUIRED');
 out=response();
 routes.get('GET /plugin-update/status')({user:{profile:{admin:true},directories:{root:'synthetic'}}},out);
 assert.equal(out.body.stage,'idle');
-assert.equal(out.body.currentVersion,'1.1.13');
+assert.equal(out.body.currentVersion,require('../server-plugin/package.json').version);
 console.log('plugin update authorization and idle status passed');

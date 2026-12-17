@@ -1,4 +1,5 @@
 const fs=require('node:fs/promises');
+const {realpathSync}=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
@@ -21,15 +22,29 @@ async function serverRoot(){
     return root;
 }
 function restartAvailable(root){
-    // Windows(Start.bat 등)에서 숨김 프로세스로 재시작되면 콘솔 창이 사라지므로 수동 재시작으로 안내
-    return process.platform!=='win32'&&process.pid!==1&&!process.env.pm_id&&!process.env.PM2_HOME&&!process.env.INVOCATION_ID&&!process.env.KUBERNETES_SERVICE_HOST&&
-        Boolean(process.argv[1])&&path.resolve(process.argv[1])===path.join(root,'server.js');
+    // Windows(Start.bat 등)는 콘솔 창이 사라지므로 제외, 그 외(Termux·macOS·Linux)는 자동 재시작 허용
+    if(process.platform==='win32'||process.pid===1||process.env.KUBERNETES_SERVICE_HOST)return false;
+    if(!process.argv[1])return false;
+    try{return realpathSync(process.argv[1])===path.join(root,'server.js');}
+    catch{return path.resolve(process.argv[1])===path.join(root,'server.js');}
 }
 function restart(root){
-    const code="const {spawn}=require('node:child_process');setTimeout(()=>{const args=JSON.parse(process.env.SCENELOG_RESTART_ARGS);const root=process.env.SCENELOG_RESTART_ROOT;delete process.env.SCENELOG_RESTART_ARGS;delete process.env.SCENELOG_RESTART_ROOT;const child=spawn(process.execPath,args,{cwd:root,env:process.env,detached:true,stdio:'ignore',windowsHide:true});child.unref()},1800)";
-    const child=spawn(process.execPath,['-e',code],{cwd:root,env:{...process.env,SCENELOG_RESTART_ARGS:JSON.stringify(process.argv.slice(1)),SCENELOG_RESTART_ROOT:root},detached:true,stdio:'ignore',windowsHide:true});
+    // pm2 관리 중이면 종료 시 pm2가 자동 재시작 (중복 spawn으로 인한 포트 충돌 방지)
+    if(process.env.pm_id!==undefined){
+        setTimeout(()=>process.exit(0),1000).unref();
+        return;
+    }
+    // systemd 서비스(오라클 클라우드 등)는 on-failure/always 모두 재시작되도록 비정상 코드로 종료
+    if(process.env.INVOCATION_ID){
+        setTimeout(()=>process.exit(1),1000).unref();
+        return;
+    }
+    // 일반 Linux/macOS/Termux 직접 실행은 새 server.js를 띄운 뒤 기존 프로세스 종료
+    const args=[path.join(root,'server.js'),...process.argv.slice(2)];
+    const code="const {spawn}=require('node:child_process');setTimeout(()=>{const args=JSON.parse(process.env.SCENELOG_RESTART_ARGS);const root=process.env.SCENELOG_RESTART_ROOT;delete process.env.SCENELOG_RESTART_ARGS;delete process.env.SCENELOG_RESTART_ROOT;const child=spawn(process.execPath,args,{cwd:root,env:process.env,detached:true,stdio:'ignore'});child.unref()},2200)";
+    const child=spawn(process.execPath,['-e',code],{cwd:root,env:{...process.env,SCENELOG_RESTART_ARGS:JSON.stringify(args),SCENELOG_RESTART_ROOT:root},detached:true,stdio:'ignore'});
     child.unref();
-    setTimeout(()=>process.exit(0),1200).unref();
+    setTimeout(()=>process.exit(0),1000).unref();
 }
 function compareVersions(left,right){
     const a=left.split('.').map(Number),b=right.split('.').map(Number);
@@ -56,7 +71,7 @@ function authorized(request,response){
     if(request.user?.profile?.admin!==true||!request.user?.directories?.root){response.status(403).json({ok:false,code:'ADMIN_REQUIRED'});return false;}
     return true;
 }
-function publicJob(){return {ok:true,id:job?.id||'',stage:job?.stage||'idle',currentVersion,targetVersion:job?.targetVersion||'',code:job?.code||''};}
+function publicJob(){return {ok:true,id:job?.id||'',stage:job?.stage||'idle',currentVersion,targetVersion:job?.targetVersion||'',code:job?.code||'',platform:process.platform};}
 function register(router){
     router.post('/plugin-update/start',async(request,response)=>{
         if(!authorized(request,response))return;
