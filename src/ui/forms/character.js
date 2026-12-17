@@ -150,6 +150,42 @@ function renderEditorLore(message='') {
     characterCopyNotice(deps.document,deps.editorLore);
 }
 
+async function resolveWeaveKit(context, ch) {
+    if (!ch) return null;
+    const kit = await globalThis.weaveKitReaderSource?.(ch);
+    if (!kit) return null;
+    const entries = { ...(kit.entries || {}) };
+    if (context?.extensionSettings?.weaveKit?.enabled === true && context.chatId && typeof globalThis.fetch === 'function' && typeof context.getRequestHeaders === 'function') {
+        try {
+            const response = await globalThis.fetch('/api/plugins/weave-kit/state', {
+                method: 'POST',
+                headers: context.getRequestHeaders(),
+                body: JSON.stringify({ avatar: ch.avatar, name: ch.name }),
+            });
+            if (response.ok) {
+                const state = await response.json();
+                const slotId = state?.bindings?.[context.chatId];
+                const slot = state?.slots?.find(s => s.id === slotId);
+                if (slot?.groups) {
+                    const labels = ['성격', '킨크', 'NPC'];
+                    const categoryOf = (g, i) => (i < 3 ? i : g.category);
+                    for (const [i, g] of slot.groups.entries()) {
+                        if (!g?.enabled || !String(g.text || '').trim()) continue;
+                        const uid = String(g.uid ?? i);
+                        if (Object.hasOwn(entries, uid)) continue;
+                        const cat = categoryOf(g, i);
+                        const n = slot.groups.slice(0, i + 1).filter((x, j) => categoryOf(x, j) === cat).length;
+                        entries[uid] = { uid, comment: (labels[cat] || '분리 정보') + ' ' + n, content: g.text, disable: false };
+                    }
+                }
+            }
+        } catch { /* 위브키트 서버 보강 실패 시 기본 entries 유지 */ }
+    }
+    const books = [...(kit.books || [])];
+    if (kit.book && Object.keys(entries).length && !books.includes(kit.book)) books.push(kit.book);
+    return { ...kit, entries, books };
+}
+
 async function refreshEditorLore() {
     const revision=deps.characterEditorRevision, kind=deps.characterEditorKind;
     const world=deps.worldInfoModule, context=deps.getContext();
@@ -160,7 +196,8 @@ async function refreshEditorLore() {
     const activePersona=personas[avatar]||Object.values(personas).find(item=>item?.name===context.name1);
     const personaNames=[context.powerUserSettings?.persona_description_lorebook,activePersona?.lorebook].filter(Boolean);
     const characterNames=deps.linkedCharacterBooks(context,world?.world_info);
-    const kit=kind==='persona'?null:await globalThis.weaveKitReaderSource?.(context.characters?.[context.characterId]);
+    const kit=kind==='persona'?null:await resolveWeaveKit(context,context.characters?.[context.characterId]);
+    if(revision!==deps.characterEditorRevision || kind!==deps.characterEditorKind)throw new deps.StaleRunError();
     const names=[...new Set(kind==='persona'?personaNames:kind==='npc'?[...characterNames,...personaNames,...(kit?.books||[])]:[...characterNames,...(kit?.books||[])])];
     if(!names.length){deps.availableEditorLore=[];deps.editorLore=[];renderEditorLore('연결된 로어북 없음');return;}
     if(!world?.loadWorldInfo&&!kit)throw new Error('연결 로어북을 읽을 수 없습니다.');
