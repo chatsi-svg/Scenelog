@@ -66,7 +66,6 @@
     "src/continuity/fallback.js": "a5b027d0b725686e6afd36a9dfd23d00fc06396d787862c4d6d4c73264f1a6b5",
     "src/continuity/json-parser.js": "b9dd3b5fb81862c1583cb13e90b34f4528bd63c65e25beb03ffe05ef73386407",
     "src/continuity/pending-analysis.js": "08670f67a1ab82f2161d659d8c9b70378dda46819d983dd966a24a46a8d2bda9",
-    "src/continuity/repetition.js": "203b63fcef8a8987b6fa820148923b9ff3d3aaa3183dead1825a6ad1c35df11f",
     "src/continuity/request-budget.js": "2fb98bd32b848b0cd7510ae7375a4b16da13c8990bcafc22ef9f611e66ecf65b",
     "src/continuity/response.js": "55b7eb156c7730ca6704ac0770d7a0fc801126457e3c1ea053ad604cdd338f19",
     "src/continuity/runtime.js": "92afc0e3c2e5587cca545e5ab2a82bc3184851322c5bd324eb4cfba41d2e8325",
