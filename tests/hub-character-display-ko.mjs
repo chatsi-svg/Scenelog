@@ -7,6 +7,8 @@ import { bankOutput } from '../src/character/versions.js';
 import { scopedRecordLine } from '../src/character/record-selection.js';
 import { createCharacterView } from '../src/ui/results/character.js';
 import { openPersonPreview } from '../src/ui/person-preview.js';
+import { characterResultRecordLabels, localizeCharacterResultLine } from '../src/ui/results/character-localization.js';
+import { buildCharacterInjection } from '../src/character/live.js';
 
 const baseStore = () => ({ enabled: true, characters: [], npcs: [], persona: null, recordGroups: [] });
 
@@ -129,6 +131,7 @@ test('turn results view and person preview modal both render Korean display_ko',
                     id: entry.id, name: entry.name, kind: 'character', index: 0, presence: 'active',
                     injected: true, recordMode: true, recordStatus: 'current', profileIds: [`record:${entry.id}:0`],
                     injectedLines: [
+                        { id: '', text: "Morgan Hawk: may respond to Cecilia Ashbourne's message 416 only through observed access; a statement, claim, question, suspicion, or plan is not automatically a world fact or completed action." },
                         { id: '', text: 'Morgan Hawk: Preserve established presence, constraints and unfinished intent; silence does not remove them or require a new speech or action.' },
                         { id: '', text: 'Morgan Hawk: Do not treat unshared scene or reference material as this person\'s knowledge.' },
                         { id: '', text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' },
@@ -145,10 +148,59 @@ test('turn results view and person preview modal both render Korean display_ko',
     assert.ok(turnHtml.includes('이전 장면의 참여 상태·제약·남은 의도 유지'), 'system presence line must render in Korean');
     assert.ok(turnHtml.includes('공유되지 않은 장면·참고 자료를 이 인물의 지식으로 취급하지 않음'), 'denied knowledge line must render in Korean');
     assert.ok(!turnHtml.includes('Preserve established presence'), 'English system line must not appear in UI');
+    assert.match(turnHtml, /Cecilia Ashbourne의 416번 메시지/);
+    assert.ok(!turnHtml.includes('may respond to Cecilia'), 'message access guard must render in Korean');
 
     openPersonPreview(doc, esc, { entry });
     const previewHtml = nodes['sr-character-analysis-result'].innerHTML;
     assert.ok(previewHtml.includes('모건 호크는 35세 목장주다.'), 'person preview must render display_ko.rule');
     assert.ok(previewHtml.includes('목장 소유'), 'person preview must render display_ko.when');
     assert.ok(previewHtml.includes('한글 참고 정보'), 'person preview must render intimacy_reference.display_ko');
+});
+
+
+test('character result labels use selected immutable record IDs ahead of current bank order', () => {
+    const entry={
+        id:'person-1',
+        recordBank:{
+            recordIndices:[2,9],
+            recordIds:['old-a','old-b'],
+            records:[
+                {rule:'English anchor A',display_ko:{rule:'앵커 A'}},
+                {rule:'English anchor B',display_ko:{rule:'앵커 B'}},
+            ],
+        },
+    };
+    const selected={recordSelections:[
+        {id:'record:person-1:9',rule:'English selected',display_ko:{rule:'선택된 저장본의 한글'}},
+        {id:'record:person-1:15',rule:'English paged',display_ko:{rule:'페이지 저장 기록의 한글'}},
+    ]};
+    const labels=characterResultRecordLabels(selected,entry);
+    assert.equal(labels.get('record:person-1:2'),'앵커 A');
+    assert.equal(labels.get('record:person-1:9'),'선택된 저장본의 한글');
+    assert.equal(localizeCharacterResultLine({id:'record:person-1:15',text:'P: English paged'},labels), '페이지 저장 기록의 한글');
+    assert.equal(localizeCharacterResultLine({id:'record:person-2:9',text:'P: English anchor B'},labels), 'P: English anchor B');
+    assert.equal(localizeCharacterResultLine({id:'record:person-1:99',text:'P: English anchor B'},labels,entry.recordBank.records), 'P: English anchor B',
+        'an unknown ID must never be guessed from similar text');
+});
+
+test('snapshot carries Korean only as UI metadata while actual injected text remains English', () => {
+    const item={
+        id:'record:char-test:7',type:'value',target:'self',when:['always'],
+        rule:'Mara keeps her promises.',modality:'habit',
+        source_ids:['S001'],knowledge_state:'none',display_ko:{rule:'마라는 약속을 지킨다.'},
+    };
+    const person={
+        id:'char-test',name:'Mara',kind:'character',index:0,
+        presence:'active',presenceUncertain:false,participationEvidence:'direct',
+        profileIds:[item.id],jevSelectedRuleIds:[item.id],profileItems:[item],
+        profileCandidates:[item],recordMode:true,recordStatus:'current',
+        denied:[],contextIds:[],contextItems:[],direction:'none',
+        sourceVisibleToMain:true,recordScores:{},volume:'generous',
+    };
+    const result=buildCharacterInjection([person]);
+    assert.match(result.text,/Mara keeps her promises\./);
+    assert.doesNotMatch(result.text,/마라는 약속을 지킨다/);
+    assert.equal(result.traces[0].recordSelections[0].display_ko.rule,'마라는 약속을 지킨다.');
+    assert.equal(result.traces[0].injectedLines.find(line=>line.id===item.id)?.text.includes('Mara keeps her promises'),true);
 });
