@@ -5,12 +5,34 @@ import { singleCharacterCompilerPrompt } from '../src/character/compiler-prompt.
 import { recordBankIsCurrent } from '../src/character/records.js';
 import { bankOutput } from '../src/character/versions.js';
 import { scopedRecordLine } from '../src/character/record-selection.js';
+import { selectActiveEntries } from '../src/character/selection.js';
 import { createCharacterView } from '../src/ui/results/character.js';
 import { openPersonPreview } from '../src/ui/person-preview.js';
 import { characterResultRecordLabels, localizeCharacterResultLine } from '../src/ui/results/character-localization.js';
 import { buildCharacterInjection } from '../src/character/live.js';
 
 const baseStore = () => ({ enabled: true, characters: [], npcs: [], persona: null, recordGroups: [] });
+
+test('selectActiveEntries matches full-name NPCs by first name and unique surname case-insensitively', () => {
+    const store = {
+        enabled: true,
+        characters: [{ id: 'c1', kind: 'character', name: 'Morgan Hawk', aliases: [] }],
+        persona: { id: 'p1', kind: 'persona', name: 'Cecilia Ashbourne', aliases: [] },
+        npcs: [
+            { id: 'n1', kind: 'npc', name: 'Amy Sullivan', aliases: [] },
+            { id: 'n2', kind: 'npc', name: 'Thomas Ashbourne', aliases: [] },
+        ],
+    };
+    const byFirst = selectActiveEntries(store, 'AMY knocked on the door and brought tea.', 'Morgan Hawk');
+    assert.ok(byFirst.some(e => e.id === 'n1'), 'Amy Sullivan must match by case-insensitive first name');
+    assert.ok(!byFirst.some(e => e.id === 'n2'), 'unrelated NPC must not match');
+
+    const byUniqueLast = selectActiveEntries(store, 'sullivan waited in the hallway.', 'Morgan Hawk');
+    assert.ok(byUniqueLast.some(e => e.id === 'n1'), 'Amy Sullivan must match by unique surname');
+
+    const bySharedLast = selectActiveEntries(store, 'The Ashbourne carriage arrived.', 'Morgan Hawk', [], { allowUserImpersonation: true });
+    assert.ok(!bySharedLast.some(e => e.id === 'n2'), 'shared family surname must not falsely trigger another NPC');
+});
 
 test('character import preserves optional display_ko on records and intimacy_reference while keeping English RP injection', () => {
     const bilingual = {

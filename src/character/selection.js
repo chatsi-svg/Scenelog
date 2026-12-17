@@ -60,14 +60,40 @@ export function selectRelevantChunks(source, query, limit = 2) {
     return ranked.slice(0, safeLimit).map((v) => v.text);
 }
 
+const NAME_TITLES = new Set(['mr', 'mrs', 'ms', 'miss', 'dr', 'prof', 'sir', 'lady', 'lord', 'captain', 'capt', 'major', 'colonel', 'general', 'sergeant', 'detective', 'inspector', 'father', 'mother', 'sister', 'brother', 'uncle', 'aunt', 'king', 'queen', 'prince', 'princess', 'duke', 'duchess', 'count', 'baron', 'master', 'madam', 'madame']);
+
+function nameTokens(fullName) {
+    return String(fullName || '')
+        .trim()
+        .split(/[\s,·]+/)
+        .map(part => part.replace(/^[."'()[\]]+|[."'()[\]]+$/g, '').toLocaleLowerCase())
+        .filter(part => part && !NAME_TITLES.has(part));
+}
+
 export function selectActiveEntries(store, transcript, primaryCharacterName = '', carriedEntryIds = [], { allowUserImpersonation = false } = {}) {
     const normalized = normalizeCharacterStore(store);
     if (!normalized.enabled) return [];
     const haystack = String(transcript || '').toLocaleLowerCase();
     const primary = String(primaryCharacterName || '').trim().toLocaleLowerCase();
     const carried = new Set((Array.isArray(carriedEntryIds) ? carriedEntryIds : []).map(String));
-    const names = (entry) => [entry.name, ...(entry.aliases || [])].map((name) => String(name || '').trim().toLocaleLowerCase()).filter(Boolean);
-    const isPrimary = (entry) => Boolean(primary && names(entry).includes(primary));
+    const all = [...normalized.characters, ...normalized.npcs, ...(allowUserImpersonation && normalized.persona ? [normalized.persona] : [])];
+    // 같은 방의 다른 인물과 겹치는 성(예: 가족)은 오인식을 막기 위해 자동 부분 매칭에서 제외한다.
+    const tokenCounts = new Map();
+    for (const entry of all) {
+        for (const token of new Set(nameTokens(entry.name))) tokenCounts.set(token, (tokenCounts.get(token) || 0) + 1);
+    }
+    const explicitNames = (entry) => [entry.name, ...(entry.aliases || [])].map((name) => String(name || '').trim().toLocaleLowerCase()).filter(Boolean);
+    const names = (entry) => {
+        const list = new Set(explicitNames(entry));
+        const parts = nameTokens(entry.name);
+        if (parts.length >= 2) {
+            if (parts[0].length >= 2) list.add(parts[0]);
+            const last = parts.at(-1);
+            if (last && last.length >= 3 && tokenCounts.get(last) === 1) list.add(last);
+        }
+        return [...list];
+    };
+    const isPrimary = (entry) => Boolean(primary && explicitNames(entry).includes(primary));
     const mentionIndex = (name) => {
         if (!name) return -1;
         if (!/^[\p{L}\p{N}_]+$/u.test(name)) return haystack.lastIndexOf(name);
@@ -78,7 +104,6 @@ export function selectActiveEntries(store, transcript, primaryCharacterName = ''
         return latest;
     };
     const latestMention = (entry) => Math.max(-1, ...names(entry).map(mentionIndex));
-    const all = [...normalized.characters, ...normalized.npcs, ...(allowUserImpersonation && normalized.persona ? [normalized.persona] : [])];
     const soleCharacterId = normalized.characters.length === 1 ? normalized.characters[0].id : null;
     const scored = all.map((entry, order) => {
         const latest = latestMention(entry);
