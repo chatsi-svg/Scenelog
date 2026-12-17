@@ -1,0 +1,36 @@
+name: Character result localization regression
+on:
+  pull_request:
+    paths:
+      - 'src/ui/results/**'
+      - 'src/character/live.js'
+      - 'tests/hub-character-display-ko.mjs'
+      - '.github/workflows/character-result-localization.yml'
+permissions:
+  contents: read
+jobs:
+  character-result:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Result localization and preserved character injection
+        run: |
+          node --check src/ui/results/character-localization.js
+          node --check src/ui/results/character.js
+          node --check src/character/live.js
+          node --test tests/hub-character-display-ko.mjs
+          node --test tests/hub-world-result-view.mjs
+          node tests/hub-character-bundles.mjs
+          node tests/hub-record-protection.mjs
+          node tests/regression/character-live-current.mjs
+          node tests/regression/character-volume.mjs
+          node tests/hub-character-context.mjs
+          node tests/hub-auto-injection.mjs
+          node tests/hub-independent-delivery.mjs
+          node tests/hub-request-regression.mjs
+          node tests/regression/jev-assembly.mjs
+          node tests/regression/lifecycle-races.mjs
