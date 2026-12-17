@@ -185,7 +185,7 @@ export function buildCharacterInjection(plan = [], { conflictActive = false, vol
             presenceUncertain:person.presenceUncertain,participationEvidence:person.participationEvidence,presenceResolution:person.presenceResolution,
             profileIds: person.profileIds, contextIds: person.contextIds, deniedIds: person.denied.map(item => item.id), direction: person.direction, stateFields:states.traces.find(item=>item.index===person.index)?.fields||[], stateStatus:states.traces.find(item=>item.index===person.index)?.status||'no_state', priorAffect: person.priorState || null, recordMode:person.recordMode,
             recordStatus:person.recordStatus, storedRecordCount:person.storedRecordCount || 0, candidateCount:person.profileCandidates?.length || 0, prefilterStats:person.prefilterStats || {},
-            recordSelections:person.profileItems.map(item=>({id:item.id,type:item.type,rule:item.rule,source_ids:item.source_ids,knowledge_state:item.knowledge_state})), excludedReason: person.excludedReason });
+            recordSelections:person.profileItems.map(item=>({id:item.id,type:item.type,rule:item.rule,source_ids:item.source_ids,knowledge_state:item.knowledge_state,...(item.display_ko?.rule?{display_ko:{rule:item.display_ko.rule}}:{})})), excludedReason: person.excludedReason });
         if (person.presence !== 'active' && !(person.presence === 'background' && person.presenceUncertain)) continue;
         // Continuing actors retain constraints without being forced to speak or act.
         const chosen = [];
