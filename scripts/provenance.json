@@ -30,7 +30,7 @@
     "server-plugin/retrieval-cache.cjs": "fe3546ae43881614d52f668a30ce70281657eb38d8237f8608a31d9435873066",
     "server-plugin/retrieval/host.cjs": "12761df0af4c2d62ce382434393df048f3c72fbe46ec0a7c7b62d43b70bf9376",
     "server-plugin/retrieval/native-vectors.cjs": "a6c42965a310717d62fe9198b57e989c244f5c9a0b279ca5ad4e4fdde67255ab",
-    "server-plugin/retrieval/routes.cjs": "d30e33dc8c94a2d77847536b6597161be356a651bbc29ffc32a7b6cf9d17f7ae",
+    "server-plugin/retrieval/routes.cjs": "28e11c85fe59a92307f1b13c41a6485923a6c3e330db69f77e5b1f51537b17b2",
     "server-plugin/retrieval/scene-cache.cjs": "ebd7e179b607b20805766ea8a5d6e54d5d3a1eb2bb3ee4d6744349ae6e86d986",
     "server-plugin/room-storage.cjs": "479f16678a95d56b8d81368c3af5846ecd2082e84767546cd22f32410dfd5c76",
     "server-plugin/route-diagnostics.cjs": "03191128c4e010afadd8a05122afd1c235bc55dccdf96b8c5cdbcddf30d9b715",

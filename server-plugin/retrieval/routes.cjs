@@ -1,8 +1,22 @@
+const fs=require('node:fs/promises');
+const path=require('node:path');
 const {discoverHost}=require('./host.cjs');
 const {createSceneCache}=require('./scene-cache.cjs');
 const {registerNativeVectors}=require('./native-vectors.cjs');
 const SOURCES=new Set(['transformers','palm','vertexai','nanogpt']);
 const OWNED=/^scene-reader-(?:(?:character|world)-\d+|connection-test)$/;
+
+async function folderBytes(dir){
+    let total=0;
+    const entries=await fs.readdir(dir,{withFileTypes:true}).catch(()=>[]);
+    for(const entry of entries){
+        const full=path.join(dir,entry.name);
+        if(entry.isSymbolicLink())continue;
+        if(entry.isDirectory())total+=await folderBytes(full);
+        else if(entry.isFile())total+=(await fs.stat(full).catch(()=>({size:0}))).size;
+    }
+    return total;
+}
 
 function registerRetrieval(router,{host,cache=createSceneCache(),timeoutMs,getNanoKey=async()=>''}={}){
     let hostPromise;
@@ -34,6 +48,37 @@ function registerRetrieval(router,{host,cache=createSceneCache(),timeoutMs,getNa
             if(!response.destroyed&&result)return response.json(result);
         }catch(error){const status=Number(error.status||error.httpStatus||error.cause?.status);if(!response.destroyed)return response.status(Number.isInteger(status)&&status>=400&&status<=599?status:502).json({code:error.code||'RETRIEVAL_UPSTREAM_ERROR',timeoutMs:limitMs,error:'Shared embedding search failed. Retry or use record matching.'});}
         finally{clearTimeout(timer);}
+    });
+    router.post('/retrieval/cleanup-vectors',async(request,response)=>{
+        try{
+            if(!request.user?.directories?.root||!request.user.directories.vectors)return response.status(401).json({code:'AUTH_REQUIRED'});
+            const mode=request.body?.mode==='all'?'all':'unused';
+            const keepRaw=Array.isArray(request.body?.keepCollectionIds)?request.body.keepCollectionIds:[];
+            const keep=new Set(keepRaw.filter(id=>typeof id==='string'&&OWNED.test(id)));
+            const base=path.resolve(request.user.directories.vectors);
+            let realBase;
+            try{realBase=await fs.realpath(base);}catch(error){if(error.code==='ENOENT')return response.json({ok:true,mode,removedFolders:0,removedBytes:0,keptFolders:0});throw error;}
+            let removedFolders=0,removedBytes=0,keptFolders=0;
+            const sourceDirs=await fs.readdir(realBase,{withFileTypes:true}).catch(()=>[]);
+            for(const sourceEntry of sourceDirs){
+                if(!sourceEntry.isDirectory()||sourceEntry.isSymbolicLink())continue;
+                const sourcePath=path.join(realBase,sourceEntry.name);
+                const collections=await fs.readdir(sourcePath,{withFileTypes:true}).catch(()=>[]);
+                for(const colEntry of collections){
+                    if(!colEntry.isDirectory()||colEntry.isSymbolicLink()||!OWNED.test(colEntry.name))continue;
+                    if(mode==='unused'&&keep.has(colEntry.name)){keptFolders++;continue;}
+                    const colPath=path.join(sourcePath,colEntry.name);
+                    const realCol=await fs.realpath(colPath).catch(()=>null);
+                    if(!realCol||!realCol.startsWith(realBase+path.sep))continue;
+                    removedBytes+=await folderBytes(realCol);
+                    await fs.rm(realCol,{recursive:true,force:true});
+                    removedFolders++;
+                }
+            }
+            return response.json({ok:true,mode,removedFolders,removedBytes,keptFolders});
+        }catch(error){
+            return response.status(500).json({code:'VECTOR_CLEANUP_FAILED',error:error?.message||'임베딩 폴더 정리에 실패했습니다.'});
+        }
     });
 }
 module.exports={registerRetrieval};

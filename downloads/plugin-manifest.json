@@ -124,8 +124,8 @@
     },
     {
       "path": "retrieval/routes.cjs",
-      "bytes": 3549,
-      "sha256": "d30e33dc8c94a2d77847536b6597161be356a651bbc29ffc32a7b6cf9d17f7ae"
+      "bytes": 6247,
+      "sha256": "28e11c85fe59a92307f1b13c41a6485923a6c3e330db69f77e5b1f51537b17b2"
     },
     {
       "path": "retrieval/scene-cache.cjs",

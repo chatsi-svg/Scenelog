@@ -2269,3 +2269,24 @@
         min-height: 27px;
     }
 }
+
+/* 안 쓰는 옛날 자료 삭제하기 팝업 내 구역 카드 */
+.sr-story-dialog .sr-cleanup-card {
+    margin: 10px 0;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--SmartThemeBorderColor, #666) 65%, transparent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--SmartThemeBodyColor, #eee) 4%, transparent);
+}
+.sr-story-dialog .sr-cleanup-card h4 {
+    margin: 0 0 4px;
+    font-size: max(var(--sr-text-min, 12px), calc(.92rem * var(--sr-text-scale, 1)));
+}
+.sr-story-dialog .sr-cleanup-card .sr-help {
+    margin: 0 0 8px;
+}
+.sr-story-dialog .sr-cleanup-card .sr-action-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}

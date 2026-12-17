@@ -1,6 +1,9 @@
 import {attachStorageMaintenance} from './storage-maintenance.js';
 import {createRoomCleanupUi} from './room-cleanup.js';
 import {persistCleanChatMetadata} from '../storage/chat-cleanup.js';
+import {bankIdentity} from '../retrieval/bank-identity.js';
+const hash32=text=>{let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return h>>>0;};
+const formatBytes=bytes=>bytes>=1048576?`${(bytes/1048576).toFixed(1)} MB`:bytes>=1024?`${Math.round(bytes/1024)} KB`:`${bytes} B`;
 // User choices never hold a generation hook open. No model calls belong here.
 export function createSharedStorageUi(deps) {
     let dialog,seen='',scope='',accountScope,busy=false;const inspected=new Map();
@@ -12,7 +15,7 @@ export function createSharedStorageUi(deps) {
     async function action(button,task) {
         if(busy)return;busy=true;button.disabled=true;
         const current=deps.chatKey();
-        try{const result=await task();if(current===deps.chatKey()){close();await reload();deps.notify(result?.migrationComplete?'자료 이사 완료! 이제 최신 버전에서 사용할 수 있어요.':result?.deleted?'이야기 자료를 삭제했어요. 삭제 전 백업은 백업 목록에서 관리할 수 있어요.':result?.cleaned?'이전 파일을 정리했어요. 새 자료와 백업은 그대로 있어요.':'자료 연결과 저장을 확인했습니다.');if(result?.migrationComplete)await showCleanup();}}
+        try{const result=await task();if(result?.cancelled)return;if(current===deps.chatKey()){close();await reload();deps.notify(result?.customNotice||(result?.migrationComplete?'자료 이사 완료! 이제 최신 버전에서 사용할 수 있어요.':result?.deleted?'이야기 자료를 삭제했어요. 삭제 전 백업은 백업 목록에서 관리할 수 있어요.':result?.cleaned?'이전 파일을 정리했어요. 새 자료와 백업은 그대로 있어요.':'자료 연결과 저장을 확인했습니다.'));if(result?.migrationComplete)await showCleanup();}}
         catch(error){if(current===deps.chatKey()){
             // A server may have committed before the response failed. Read the
             // actual pointer before allowing another generation or save.
@@ -29,13 +32,77 @@ export function createSharedStorageUi(deps) {
         return dialog;
     }
     const show=()=>{if(!dialog.open)dialog.showModal();};
+    function activeVectorCollectionIds() {
+        const ids=new Set();
+        const add=(kind,bankId)=>{if(bankId)ids.add(`scene-reader-${kind}-${hash32(String(bankId))}`);};
+        for(const world of deps.availableWorlds?.()||[]){
+            if(!world?.id||world.id==='current')continue;
+            add('world',world.id);
+            const recs=world.advanced?.records||[];
+            if(recs.length)add('world',bankIdentity('world',world.id,recs,true));
+        }
+        const store=deps.characterStore?.();
+        const people=[...(store?.characters||[]),...(store?.npcs||[]),...(store?.persona?[store.persona]:[])];
+        for(const entry of people){
+            if(!entry?.id)continue;
+            add('character',entry.id);
+            const recs=entry.recordBank?.records||[];
+            if(recs.length)add('character',bankIdentity('character',entry.id,recs,true));
+        }
+        return [...ids];
+    }
+    async function runVectorCleanup(mode) {
+        if(!deps.storagePost)throw new Error('서버 플러그인 연결을 찾지 못했습니다.');
+        if(mode==='all'&&deps.window?.confirm&&!deps.window.confirm('씬판독기 임베딩 캐시를 전부 비울까요?\n(원본 JSON·채팅·100로그 기억·백업은 지워지지 않으며, 다음 판독이나 🔄 버튼으로 다시 만들 수 있어요.)'))return {cancelled:true};
+        const keepCollectionIds=mode==='unused'?activeVectorCollectionIds():[];
+        let data;
+        try{data=await deps.storagePost('retrieval/cleanup-vectors',{mode,keepCollectionIds});}
+        catch(error){
+            if(/404|not found/i.test(String(error?.message||'')))throw new Error('임베딩 정리를 사용하려면 서버 플러그인을 업데이트하고 SillyTavern을 재시작해 주세요.');
+            throw error;
+        }
+        const count=Number(data?.removedFolders)||0,bytes=Number(data?.removedBytes)||0;
+        const msg=count
+            ? (mode==='all'?`씬판독기 임베딩 캐시 ${count}개 (${formatBytes(bytes)})를 비웠어요.`:`안 쓰는 옛날 임베딩 ${count}개 (${formatBytes(bytes)})를 정리했어요.`)
+            : '정리할 옛날 임베딩 파일이 없어요. 이미 깨끗해요!';
+        return {customNotice:msg};
+    }
+    function cleanupCard(title,description,...controls) {
+        const card=node('section','','sr-cleanup-card');
+        card.append(node('h4',title),node('p',description,'sr-help sr-explanation'));
+        const row=node('div','','sr-action-row');
+        for(const ctrl of controls)row.append(ctrl);
+        card.append(row);
+        return card;
+    }
     async function showCleanup() {
-        const panel=create('이전 파일 정리','옛 버전 자료를 가져오거나, 이사가 끝난 이전 파일을 정리해요.');
-        panel.append(node('p','이 브라우저에 남아 있는 옛 추가 세계관을 서버로 가져와요. 채팅 기록은 가져오지 않아요.','sr-help sr-explanation'),
-            button('옛 세계관 가져오기',()=>deps.service.importBrowserWorlds()),
-            node('p','자료 이사를 마친 이전 파일만 삭제해요. 새 자료와 복구용 백업은 그대로 남아요.','sr-help sr-explanation'),
-            button('이관 전 파일 삭제',async()=>{await deps.service.account.cleanup();return {cleaned:true};}),
-            button('닫기',async()=>close(),true));show();
+        const panel=create('안 쓰는 옛날 자료 삭제하기','씬판독기에서 더 이상 쓰지 않는 옛 임베딩·저장 조각·이전 버전 찌꺼기를 골라 정리해요. 현재 대화·인물 원본·100로그 기억·백업은 절대 건드리지 않아요.');
+        panel.append(
+            cleanupCard(
+                '1. 안 쓰는 옛날 임베딩 정리 (추천)',
+                '지금 쓰는 세계관·인물 임베딩은 그대로 두고, 이미 지워졌거나 옛 버전에서 남은 임베딩 파일만 골라 지워요.',
+                button('안 쓰는 옛날 임베딩만 삭제',()=>runVectorCleanup('unused')),
+            ),
+            cleanupCard(
+                '2. 씬판독기 임베딩 캐시 전체 비우기',
+                '씬판독기 임베딩 파일(세계관·인물)을 전부 초기화해요. 다음 판독이나 상단 🔄 버튼을 누르면 현재 쓰는 자료만 깔끔하게 다시 만들어져요.',
+                button('임베딩 캐시 전체 비우기',()=>runVectorCleanup('all')),
+            ),
+        );
+        const maintCard=node('section','','sr-cleanup-card');
+        maintCard.append(node('h4','3. 저장 조각 · 임시 파일 정리'),node('p','안 쓰는 씬판독기 저장 조각과 끝난 임시 작업을 정리해요. 자동 정리 주기도 여기서 설정할 수 있어요.','sr-help sr-explanation'));
+        attachStorageMaintenance({document:doc,host:maintCard,service:deps.service.maintenance,chatKey:deps.chatKey,notify:deps.notify});
+        panel.append(
+            maintCard,
+            cleanupCard(
+                '4. 옛 버전 찌꺼기 정리',
+                '자료 이사를 마친 옛 저장 파일이나 채팅 파일 안에 남아 있던 옛 씬판독기 정보만 지워요. 대화 내용과 다른 확장은 유지돼요.',
+                button('이관 전 옛 파일 삭제',async()=>{await deps.service.account.cleanup();return {cleaned:true};}),
+                button('채팅의 옛 씬판독기 정보 정리',async()=>{await persistCleanChatMetadata(deps);return {customNotice:'채팅의 옛 씬판독기 정보를 정리했어요. 대화와 다른 확장 정보는 그대로예요.'};}),
+            ),
+            button('닫기',async()=>close(),true),
+        );
+        show();
     }
     async function showMigration() {
         const panel=create('자료도 새 버전으로 이사해요 📦','저장해 둔 인물·세계관·이야기 자료를 최신 버전에서 쓸 수 있게 옮겨요. 먼저 백업하고, 빠진 자료가 없는지도 확인해요. 이전 자료는 끝난 뒤 정리할지 선택할 수 있어요.');
@@ -137,8 +204,7 @@ export function createSharedStorageUi(deps) {
         const roomLink=button('이 방 자료 연결',async()=>open('room'),true);roomLink.id='sr-room-link';roomLink.hidden=true;
         const row=node('div','','sr-action-row');row.append(roomLink,button('이야기 연결',async()=>open('connect'),true));section.append(row);host.before(section);
         const cleaning=doc.getElementById('sr-cleanup-actions');
-        for(const [mode,title]of [['maintenance','저장 파일 정리'],['rooms','방 자료 삭제…'],['cleanup','이전 파일 정리']]){const item=button(title,async()=>open(mode),true);item.id='sr-cleanup-'+mode;cleaning?.append(item);}
-        const metadata=button('채팅의 옛 확장 정보 정리',async()=>{await persistCleanChatMetadata(deps);deps.notify('채팅의 옛 씬판독기 정보를 정리했어요. 대화와 다른 확장 정보는 그대로예요.');},true);metadata.id='sr-cleanup-chat-metadata';cleaning?.append(metadata);
+        for(const [mode,title]of [['cleanup','안 쓰는 옛날 자료 삭제하기'],['rooms','방 자료 삭제…']]){const item=button(title,async()=>open(mode),true);item.id='sr-cleanup-'+mode;cleaning?.append(item);}
         const migrationRow=node('div','','sr-migration-row');migrationRow.id='sr-migration-row';migrationRow.hidden=true;
         const move=button('📦 자료 이사',async()=>open('migrate'),true);move.id='sr-migration-button';move.classList.add('sr-migration-button');migrationRow.append(move);doc.querySelector('.sr-header')?.after(migrationRow);
         deps.service.account.subscribe(state=>{const progress=doc.getElementById('sr-migration-progress');if(progress)progress.textContent=state.status==='running'?`자료를 옮기고 있어요${state.files?.length?` · ${state.converted?.length||0}/${state.files.length}`:''}`:state.status==='completed'?'백업과 자료 확인을 마쳤어요.':'';if(['completed','cleaned'].includes(state.status))migrationRow.hidden=true;});
