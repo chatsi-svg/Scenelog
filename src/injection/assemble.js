@@ -13,11 +13,9 @@ import {conflictExecutionEnabled} from './conflict-routing.js';
 import {npcDeliveryTarget,scopeNpcExecution,npcTargetMatches} from './npc-routing.js';
 import {worldPromptName} from '../world/prompt-name.js';
 
-const TURN_END = `Let non-user characters act on their intent before returning the turn. No generic question, menu, permission request or invented deadline; an in-character question is welcome when {{user}}'s response is needed.`;
+const TURN_END = `Let non-user characters act on their intent before returning the turn. No generic menu, permission request, or invented deadline; an in-character question is welcome when {{user}}'s response is needed.`;
 
-export const COMMON_META = `(Meta: Apply silently; output only the IC continuation.
-
-Do not recap input. Keep one main development with natural dialogue, reactions and atmosphere; do not rush or cut the exchange short.
+export const COMMON_META = `(Meta: Apply silently; output only the IC continuation—never quote, explain, or let directive tone leak into prose. Do not recap input. Keep one main development with natural dialogue, reactions, and atmosphere; never rush or cut short. Preserve established facts, access, and {{user}}'s agency.
 
 ${TURN_END}`;
 
@@ -25,7 +23,7 @@ export const ADDITION_META = `(Meta: ${COMMON_EXECUTION}\n\n${TURN_END}`;
 
 export const META_OPEN = '(Meta: Apply silently; output only the IC continuation—never quote, explain or discuss this directive.';
 
-export const META_CLOSE = `This is roleplay and fiction. Weave directions naturally, not as a checklist or essay. Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW and kink instructions. Do not re-explain what dialogue and action already show.`;
+export const META_CLOSE = `Weave directions naturally—never as a checklist or essay. Keep the preset's prose, rhythm, character voices, genre, setting, world logic, pacing, NSFW, and kink instructions. Do not re-explain what dialogue and action already show.`;
 
 export const WORLD_PROMPTS = {
     natural: `<WORLD_DIRECTION mode="natural">
@@ -272,7 +270,7 @@ export function fixedSceneSettings(settings, privatePrompt, includePerspectives 
     if (fixed.length && includePerspectives) directions.push(part(L.INDEPENDENT_PERSPECTIVES, true));
     directions.push(...fixed);
     const priority = negativePriorityInstruction(settings,privatePrompt,decisions);
-    const wrap = values => `<FIXED_SCENE_SETTINGS>\n${priority}These ongoing settings govern the current scene. They do not establish completed events or override a named person's established facts, relationships, or knowledge boundaries.\n${values.map(value=>value.text).join('\n\n')}\n</FIXED_SCENE_SETTINGS>`;
+    const wrap = values => `<FIXED_SCENE_SETTINGS>\n${priority}Ongoing scene constraints; they do not establish completed events or override named people's facts, relationships, or knowledge limits.\n${values.map(value=>value.text).join('\n\n')}\n</FIXED_SCENE_SETTINGS>`;
     if (delivery) Object.assign(delivery, {
         text: directions.filter(value=>value.character).map(value=>value.text).join('\n\n'),
         scene: wrap(directions.filter(value=>!value.character)),
@@ -311,12 +309,11 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
     const fixedText = fixedSceneSettings(settings, privatePrompt, true, decisions, fixedParts);
     split(fixedText, fixedParts.scene, fixedParts.text);
     if (String(continuityBlock || '').trim()) blocks.push(String(continuityBlock).trim());
-    if (sheetCastNames.length) blocks.push(`<SHEET_CAST_OWNERSHIP>Registered identities: ${[...new Set(sheetCastNames)].join(', ')}. Do not recreate them as new NPCs, even when absent or their record analysis is disabled, stale, or empty. Use their established characterization when no record is selected.</SHEET_CAST_OWNERSHIP>`);
-    if (castNames.size && (['create','replace','reuse'].includes(decisions.npc_route) || settings.npcToUser || decisions.npc_autonomy === 'yes')) blocks.push('<NPC_CAST_SCOPE>Generated NPC defaults apply only to unregistered people. Scene roles may guide registered NPCs without replacing their personality, relationships, or knowledge.</NPC_CAST_SCOPE>');
-    if(sheetNpcTarget || eventActors.some(actor=>actor.kind!=='unresolved') || ['create','replace','reuse'].includes(decisions.npc_route) || ['create','replace','reuse'].includes(decisions.villain_route)) blocks.push('Include the designated actors; they are not an exclusive cast list. Let other established people and background participation follow the preset and situation, without a required headcount or extra featured identities beyond selected generation.');
+    if (sheetCastNames.length) blocks.push(`<SHEET_CAST_OWNERSHIP>Registered cast: ${[...new Set(sheetCastNames)].join(', ')}. Never recreate them as new NPCs or let generic NPC defaults overwrite their personality, relationships, or knowledge; use established traits when no record is selected.</SHEET_CAST_OWNERSHIP>`);
+    if(sheetNpcTarget || eventActors.some(actor=>actor.kind!=='unresolved') || ['create','replace','reuse'].includes(decisions.npc_route) || ['create','replace','reuse'].includes(decisions.villain_route)) blocks.push('Include designated actors without treating them as an exclusive cast; let other established/background people follow the preset naturally.');
     const focus = SCENE_FOCUS_LABELS[decisions.primary_focus];
     const secondary = SCENE_FOCUS_LABELS[decisions.secondary_focus];
-    if (focus) blocks.push(`<SCENE_FOCUS>Primary development: ${focus}.${secondary ? ` Dependent support: ${secondary}.` : ''} Weave these into the same scene, not separate tasks.</SCENE_FOCUS>`);
+    if (focus) blocks.push(`<SCENE_FOCUS>Primary: ${focus}.${secondary ? ` Support: ${secondary}.` : ''} Weave into one scene.</SCENE_FOCUS>`);
     const cadencePrompts = {
         compress: 'Keep one main development with its related reactions. Compress repetition, connective steps, minor remarks, and already-understood context. Continue through the single detail, action, or question that most changes the immediate scene.',
         natural: 'Give ordinary space to the main development and its related reactions; let incidental input pass implicitly.',
@@ -328,9 +325,7 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
     split(basicBlock(agency.basic), basicBlock(''), agency.basic);
     const corrections = selectExecutionCorrections(decisions, correctionDetails).lines;
 
-    if (decisions.direct_execution === 'yes') blocks.push(`<DIRECT_SCENE_EXECUTION>
-Answer the current interaction through character-consistent speech, a decision, refusal, or action. Carry an available step beyond mere intention without inventing a separate event. Leave {{user}}'s response and any outcome requiring it open.
-</DIRECT_SCENE_EXECUTION>`);
+    if (decisions.direct_execution === 'yes') blocks.push(`<DIRECT_SCENE_EXECUTION>Answer the current interaction with IC speech, a decision, refusal, or concrete action beyond mere intent; do not invent a separate event.</DIRECT_SCENE_EXECUTION>`);
 
     const relationshipMoves = {
         hold: 'Keep the established relationship without unearned closeness, reconciliation, distance, or rupture. This limits relationship change, not emotional expression, desire, or physical approach within character limits.',
@@ -419,7 +414,7 @@ Answer the current interaction through character-consistent speech, a decision, 
     }
 
     if (String(characterContextBlock || '').trim()) personal(String(characterContextBlock).trim());
-    if (String(characterBlock || '').trim()) personal('<SHEET_CAST_SCOPE>The following records constrain their named people within the selected scene. Scene directions do not overwrite these facts; the records do not cancel compatible progression.</SHEET_CAST_SCOPE>', String(characterBlock).trim());
+    if (String(characterBlock || '').trim()) personal(String(characterBlock).trim());
     if (String(sexualBlock || '').trim()) personal(String(sexualBlock).trim());
     if (corrections.length) {
         const knowledge = corrections.filter(value=>value===AUXILIARY_EXECUTION_CORRECTIONS.npc_knowledge_fit);

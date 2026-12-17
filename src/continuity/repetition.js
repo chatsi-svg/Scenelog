@@ -70,6 +70,6 @@ export function repetitionInjection(guard, {chat=[],chatKey,excluded=[],fingerpr
     if(guard.offeredFor && guard.offeredFor!==outputKey)return {text:'',status:'consumed'};
     const topic=String(guard.topic||'');
     if(!topic || topic.length>100 || /[<>\r\n]/.test(topic))return {text:'',status:'invalid_evidence'};
-    const text=`<TOPIC_BALANCE>\nMotif: ${JSON.stringify(topic)}. Do not make every line, thought or action revolve around it. Use it where relevant; respond to current input and other scene elements too. Preserve facts, commitments and ongoing actions. Renewed user focus takes priority. Do not force a new event.\n</TOPIC_BALANCE>`;
+    const text=`<TOPIC_BALANCE>\nMotif: ${JSON.stringify(topic)}. Do not center every line, thought, or action on it; use only where relevant and respond to current input and other scene elements too. Keep established facts, commitments, and ongoing actions; renewed user focus takes priority without forcing a new event.\n</TOPIC_BALANCE>`;
     return {text,status:'prepared',guard:{...guard,offeredFor:outputKey}};
 }

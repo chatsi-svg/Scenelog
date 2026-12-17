@@ -127,13 +127,14 @@ test('turn results view and person preview modal both render Korean display_ko',
         readState: () => ({ settings: {}, characterStore: imported.store }),
         record: () => ({
             lastJudgment: {
+                characterInjectionChars: 400,
+                characterDelivery: { text: '<CHARACTER_EXECUTION>\nMorgan Hawk: Morgan Hawk is a 35-year-old rancher.\n</CHARACTER_EXECUTION>' },
                 characterTrace: [{
                     id: entry.id, name: entry.name, kind: 'character', index: 0, presence: 'active',
-                    injected: true, recordMode: true, recordStatus: 'current', profileIds: [`record:${entry.id}:0`],
+                    injected: true, recordMode: true, recordStatus: 'current', blockChars: 120, profileIds: [`record:${entry.id}:0`],
                     injectedLines: [
-                        { id: '', text: "Morgan Hawk: may respond to Cecilia Ashbourne's message 416 only through observed access; a statement, claim, question, suspicion, or plan is not automatically a world fact or completed action." },
-                        { id: '', text: 'Morgan Hawk: Preserve established presence, constraints and unfinished intent; silence does not remove them or require a new speech or action.' },
-                        { id: '', text: 'Morgan Hawk: Do not treat unshared scene or reference material as this person\'s knowledge.' },
+                        { id: '', text: 'Morgan Hawk: Keep prior presence, limits, and unfinished intent; silence neither removes them nor forces speech.' },
+                        { id: '', text: "Morgan Hawk: may respond to Cecilia Ashbourne's msg 416 (observed access only)." },
                         { id: '', text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' },
                         { id: `record:${entry.id}:0`, text: 'Morgan Hawk: Morgan Hawk is a 35-year-old rancher.' },
                     ],
@@ -145,11 +146,10 @@ test('turn results view and person preview modal both render Korean display_ko',
     view.renderCharacterTurnResults();
     const turnHtml = nodes['sr-character-turn-results'].innerHTML;
     assert.ok(turnHtml.includes('모건 호크는 35세 목장주다.'), 'turn results must render display_ko.rule');
-    assert.ok(turnHtml.includes('이전 장면의 참여 상태·제약·남은 의도 유지'), 'system presence line must render in Korean');
-    assert.ok(turnHtml.includes('공유되지 않은 장면·참고 자료를 이 인물의 지식으로 취급하지 않음'), 'denied knowledge line must render in Korean');
-    assert.ok(!turnHtml.includes('Preserve established presence'), 'English system line must not appear in UI');
-    assert.match(turnHtml, /Cecilia Ashbourne의 416번 메시지/);
-    assert.ok(!turnHtml.includes('may respond to Cecilia'), 'message access guard must render in Korean');
+    assert.ok(!turnHtml.includes('Keep prior presence'), 'system presence prompt must not clutter person record list');
+    assert.ok(!turnHtml.includes('observed access only'), 'system message access prompt must not clutter person record list');
+    assert.match(turnHtml, /약 \d+토큰/, 'estimated token count must be shown alongside character count');
+    assert.match(nodes['sr-caption-character-turn'].textContent, /약 \d+토큰/, 'character turn caption must include estimated tokens');
 
     openPersonPreview(doc, esc, { entry });
     const previewHtml = nodes['sr-character-analysis-result'].innerHTML;

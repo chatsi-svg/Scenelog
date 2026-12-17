@@ -8,6 +8,24 @@ import {characterResultRecordLabels, localizeCharacterResultLine} from './charac
 
 export function createCharacterView(deps) {
 function characterTurnLabel(field, value) { return deps.CHARACTER_TURN_LABELS[field]?.[value] || '적용하지 않음'; }
+// 영문/한글 혼합 비율을 반영한 추정 토큰 수 계산
+function estimateTokens(textOrChars) {
+    if (typeof textOrChars === 'number') {
+        const n = Math.max(0, Number(textOrChars) || 0);
+        return n ? Math.max(1, Math.round(n / 4)) : 0;
+    }
+    const text = String(textOrChars || '');
+    if (!text) return 0;
+    const nonAscii = (text.match(/[^\x00-\x7F]/g) || []).length;
+    const ascii = text.length - nonAscii;
+    return Math.max(1, Math.round(nonAscii * 0.65 + ascii * 0.25));
+}
+function fmtCharsTokens(chars, text = '') {
+    const n = Number(chars) || 0;
+    if (!n) return '0자';
+    const tok = text ? estimateTokens(text) : estimateTokens(n);
+    return `${n.toLocaleString()}자 (약 ${tok.toLocaleString()}토큰)`;
+}
 
 function renderCharacterTurnResults() {
     const {settings, characterStore} = deps.readState();
@@ -39,7 +57,7 @@ function renderCharacterTurnResults() {
     }
     if (!trace.length) { root.innerHTML = '<div class="sr-empty-small">이번 판독 범위에서 개별 판정할 저장 인물이 없었습니다.</div>'; emotionRoot.innerHTML = '<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>'; if (caption) caption.textContent = '대상 인물 없음'; return; }
     const emotionCards=[];
-    root.innerHTML = `<p class="sr-help">인물 기록 ${Number(judgment.characterInjectionChars)||0} / ${Number(judgment.characterInjectionLimit)||5000}자 · 감정 자료 ${Number(judgment.characterStateChars)||0}자 · 육체 판정 ${Number(judgment.sexualInjectionChars)||0}자 · 갈등·세계관은 별도</p>` + trace.map((person) => {
+    root.innerHTML = `<p class="sr-help">인물 기록 ${fmtCharsTokens(Number(judgment.characterInjectionChars)||0)} / ${(Number(judgment.characterInjectionLimit)||5000).toLocaleString()}자 · 감정 자료 ${fmtCharsTokens(Number(judgment.characterStateChars)||0)} · 육체 판정 ${fmtCharsTokens(Number(judgment.sexualInjectionChars)||0)} · 갈등·세계관은 별도</p>` + trace.map((person) => {
         const prefix = 'character_' + person.index + '_';
         const presence = judgment.details?.[prefix + 'presence'];
         const direction = judgment.details?.[prefix + 'response_direction'];
@@ -50,7 +68,7 @@ function renderCharacterTurnResults() {
         const sexual = person.sexualConduct || judgment.sexualTrace?.find(item => item.id === person.id) || null;
         const rows = [
             ['이번 역할', person.presenceUncertain?'참여 불확실 · 부재로 확정하지 않음':characterTurnLabel('presence',person.presence)],
-            ...(person.recordMode ? [['판독 기록 상태', ({ current:'새 인물 기록 사용', stale:'기록이 오래됨 · 다시 추출 필요', legacy:'이전 방식만 저장됨 · 새 기록 추출 필요', missing:'저장된 인물 기록 없음' })[person.recordStatus] || '기록 상태 확인 필요'], ['검색 상태', ({ready:'임베딩 검색',cached:'검색 결과 재사용',fallback:'글자 검색으로 대체',lexical:'글자 검색',plain:'검색 대상 없음',failed:'기록 본문 읽기 실패'})[person.prefilterStats?.retrievalStatus] || person.prefilterStats?.retrievalStatus || '확인 필요'], ['저장 → 후보 → Jev 선택 → 주입문 포함', `${person.storedRecordCount || 0} → ${person.candidateCount || 0} → ${(person.jevSelectedRuleIds || person.profileIds).length} → ${(person.injectedRuleIds || []).length}개`],['기록 판독',person.reviewStatus==='failed'?'응답 확인 실패':person.reviewStatus==='partial'?`일부 미판독 ${person.unreviewedRecordCount}개`:person.reviewStatus==='not_requested'?'검토할 기록 없음':'검토 완료'],['인물별 주입 길이',`${person.blockChars || 0}자`],...(person.zeroReason?[['선택 0개 이유',person.zeroReason]]:[])] : []),
+            ...(person.recordMode ? [['판독 기록 상태', ({ current:'새 인물 기록 사용', stale:'기록이 오래됨 · 다시 추출 필요', legacy:'이전 방식만 저장됨 · 새 기록 추출 필요', missing:'저장된 인물 기록 없음' })[person.recordStatus] || '기록 상태 확인 필요'], ['검색 상태', ({ready:'임베딩 검색',cached:'검색 결과 재사용',fallback:'글자 검색으로 대체',lexical:'글자 검색',plain:'검색 대상 없음',failed:'기록 본문 읽기 실패'})[person.prefilterStats?.retrievalStatus] || person.prefilterStats?.retrievalStatus || '확인 필요'], ['저장 → 후보 → Jev 선택 → 주입문 포함', `${person.storedRecordCount || 0} → ${person.candidateCount || 0} → ${(person.jevSelectedRuleIds || person.profileIds).length} → ${(person.injectedRuleIds || []).length}개`],['기록 판독',person.reviewStatus==='failed'?'응답 확인 실패':person.reviewStatus==='partial'?`일부 미판독 ${person.unreviewedRecordCount}개`:person.reviewStatus==='not_requested'?'검토할 기록 없음':'검토 완료'],['인물별 주입 길이',fmtCharsTokens(person.blockChars || 0)],...(person.zeroReason?[['선택 0개 이유',person.zeroReason]]:[])] : []),
             ...((person.prefilterStats?.excludedByChars || person.prefilterStats?.excludedByLimit) ? [['후보에서 제외',`개수 한도 ${person.prefilterStats.excludedByLimit || 0}개 · 후보 길이 한도 ${person.prefilterStats.excludedByChars || 0}개`]]:[]),
             ...(person.protection ? [['인물 근거 보강',`추가 판독 ${person.protection.candidates}개 · 주입문에 포함 ${person.protection.injected}개`],
                 ['보강 미판독',`후보 개수 ${person.protection.omittedByCandidateLimit}개 · 후보 길이 ${person.protection.omittedByCandidateChars}개 · 전체 판독 길이 ${person.protection.omittedByRequest}개`],
@@ -83,19 +101,31 @@ function renderCharacterTurnResults() {
         if(person.emotionOnly)return '';
         const recordList=entry?.recordBank?.records||[];
         const recordKoById=characterResultRecordLabels(person,entry);
-        const lines=(person.injectedLines||[]).map((line,index)=>{
-            const displayText=localizeCharacterResultLine(line,recordKoById,recordList);
-            return `<div class="sr-decision-row"><span>엔트리 ${index+1}${line.id?' · '+deps.escapeHtml(line.id):''}</span><strong>${deps.escapeHtml(displayText)}</strong></div>`;
-        }).join('');
-        const entries=lines||'<p class="sr-empty-small">이번 인물의 별도 주입 엔트리가 없습니다.</p>';
+        const uncertainPrefixRe=/^(?:\[If .+? participates—do not summon\]|If .+? participates, apply the following stored constraint; this does not introduce or summon them\.)\s*/;
+        // 인물 카드 본문에는 확장이 붙인 시스템 지침을 제외하고 파일에서 뽑힌 인물 기록만 표시한다.
+        const fileRecordLines=(person.injectedLines||[]).map(line=>{
+            const rawText=String(line.text||'');
+            const isUncertain=uncertainPrefixRe.test(rawText);
+            const stripped=isUncertain?rawText.replace(uncertainPrefixRe,'').trim():rawText.trim();
+            const koById=line.id&&recordKoById.get(line.id);
+            if(koById)return {id:line.id,displayText:(isUncertain?'[참여 시 적용] ':'')+koById};
+            const matchedRec=!line.id&&recordList.find(rec=>rec?.rule&&stripped.includes(rec.rule));
+            if(matchedRec)return {id:'',displayText:(isUncertain?'[참여 시 적용] ':'')+(matchedRec.display_ko?.rule||matchedRec.rule)};
+            if(line.id)return {id:line.id,displayText:(isUncertain?'[참여 시 적용] ':'')+stripped};
+            return null;
+        }).filter(Boolean);
+        const lines=fileRecordLines.map((item,index)=>
+            `<div class="sr-decision-row"><span>엔트리 ${index+1}${item.id?' · '+deps.escapeHtml(item.id):''}</span><strong>${deps.escapeHtml(item.displayText)}</strong></div>`
+        ).join('');
+        const entries=lines||'<p class="sr-empty-small">이번 응답에 선택된 인물 파일 기록이 없습니다.</p>';
         return `<details class="sr-character-turn-card" data-character-card-key="${deps.escapeHtml(cardKey)}" ${deps.characterCardOpen.get(cardKey)?'open':''}><summary class="sr-character-card-heading"><span>` + deps.escapeHtml(person.name) + ' <small>' + deps.escapeHtml(person.kind === 'npc' ? 'NPC' : person.kind === 'persona' ? '페르소나' : '캐릭터') + ' · ' + status + '</small></span></summary><div class="sr-character-card-body">' + entries + '<details class="sr-trace"><summary>선택·제외 판정</summary>' + rows + (person.excludedReason ? '<p class="sr-help">' + deps.escapeHtml(person.excludedReason) + '</p>' : '') + (settings.showConfidence ? audit + relevance : '') + '</details></div></details>';
     }).join('');
     const fullCharacterText=String(judgment.characterDelivery?.text||'');
-    if(fullCharacterText)root.insertAdjacentHTML('beforeend',`<details class="sr-trace"><summary>전체 인물 주입문 · ${fullCharacterText.length}자</summary><pre class="sr-preview">${deps.escapeHtml(fullCharacterText)}</pre></details>`);
+    if(fullCharacterText)root.insertAdjacentHTML('beforeend',`<details class="sr-trace"><summary>전체 인물 주입문 · ${fmtCharsTokens(fullCharacterText.length, fullCharacterText)}</summary><pre class="sr-preview">${deps.escapeHtml(fullCharacterText)}</pre></details>`);
     if (caption) {
         const activePeople = trace.filter(person => !person.emotionOnly);
         const chars = Number(judgment.characterInjectionChars) || fullCharacterText.length || 0;
-        caption.textContent = activePeople.length ? `${activePeople.length}명${chars ? ` · ${chars.toLocaleString()}자` : ''}` : '감정값만 수집';
+        caption.textContent = activePeople.length ? `${activePeople.length}명${chars ? ` · ${fmtCharsTokens(chars, fullCharacterText.length===chars?fullCharacterText:'')}` : ''}` : '감정값만 수집';
     }
     emotionRoot.innerHTML=emotionCards.join('')||'<div class="sr-empty-small">이번 응답의 인물 감정값이 없습니다.</div>';
 }

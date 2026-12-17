@@ -44,5 +44,5 @@ export function buildStoryDirection(settings, direction) {
     const elements=storyElements(settings);
     if(!elements.length||!direction)return '';
     const focus=elements.includes(direction.focus)?STORY_DIRECTIONS[direction.focus].prompt:'';
-    return `<STORY_DIRECTION>\nEnabled elements: ${elements.map(key=>STORY_DIRECTIONS[key].name).join(', ')}.\n${focus?focus+'\n':''}These elements shape existing interactions as well as selected additions; they do not require a new incident in every reply.\n</STORY_DIRECTION>`;
+    return `<STORY_DIRECTION>\nEnabled elements: ${elements.map(key=>STORY_DIRECTIONS[key].name).join(', ')}.\n${focus?focus+'\n':''}Shape existing interactions and selected additions; no new incident is required each turn.\n</STORY_DIRECTION>`;
 }

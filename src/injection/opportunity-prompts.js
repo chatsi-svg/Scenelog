@@ -1,9 +1,9 @@
 import {GROUP_ARRIVAL} from './world-agency.js';
-export const COMMON_EXECUTION = `Silent directions: output only the IC continuation without quoting or discussing them.
+export const COMMON_EXECUTION = `Apply silently; output only the IC continuation—never quote, discuss, or let directive tone leak into prose.
 Respond in character without recapping input while executing every selected addition.
-EXECUTE_NOW means an observable action, interaction or changed condition starts this response—not vague signs, future plans or asking whether it happens. Starting implies neither success nor resolution.
-Keep one coherent scene. Connect event and person only with a supported common cause; no invented tie, extra subplot, forced cut or time skip. Relationship expression accompanies actions rather than replacing them.
-Never decide {{user}}'s speech, actions, thoughts, feelings, consent or choices. Preserve characterization, world rules, access, knowledge, injuries and consequences; no directive overrides a hard fact.`;
+EXECUTE_NOW: start an observable action, interaction, or changed condition this turn (not vague hints, plans, or asking permission); starting implies neither success nor resolution.
+Keep one coherent scene; link event and person only via a supported cause—no invented tie, extra subplot, forced cut, or time skip. Relationship expression accompanies actions rather than replacing them.
+Never decide {{user}}'s speech, actions, thoughts, feelings, consent, or choices. Preserve characterization, world rules, access, knowledge, injuries, and consequences; no directive overrides a hard fact.`;
 
 export const BASE_RESPONSE = `A direct response suffices when no addition is selected; otherwise execute the addition alongside it.`;
 export const DEVELOPMENT = {
@@ -35,7 +35,7 @@ export function renderAddition(candidate,{kind,spontaneous=false,style='balanced
     `Access and prerequisites: ${candidate.condition}`,
     `Selected action: ${candidate.action}`,`Required immediate effect: ${candidate.effect}`,
     DEVELOPMENT[style]||DEVELOPMENT.balanced,DIRECTIONS[direction]||DIRECTIONS.natural,
-    ongoing&&kind==='event'?KEEP_ONGOING_EVENT:'','Leave the user-dependent response and the later outcome open.','</SCENE_ADDITION>'].filter(Boolean).join('\n');
+    ongoing&&kind==='event'?KEEP_ONGOING_EVENT:'','</SCENE_ADDITION>'].filter(Boolean).join('\n');
 }
 
 export function renderAdvancedEvent(profile,{move='seed',ongoing=false,style='balanced',direction='natural'}={}) {
@@ -46,5 +46,5 @@ export function renderAdvancedEvent(profile,{move='seed',ongoing=false,style='ba
     `Use this trigger only if its prerequisites are supported: ${profile.trigger}`,
     `Open objective: ${profile.goal}`,`Bounded practical stake: ${profile.pressure}`,
     actions[move]||actions.advance,DEVELOPMENT[style]||DEVELOPMENT.balanced,DIRECTIONS[direction]||DIRECTIONS.natural,ongoing?KEEP_ONGOING_EVENT:'',
-    'Keep unsupported details unspecified. Do not invent a missing prerequisite, new private knowledge, or a new featured person to force the template. Use established actors, environmental causes or anonymous background; background people do not become recurring NPCs. Only the separately selected person addition authorizes one new featured arrival.','</ADVANCED_PROGRESSION>'].filter(Boolean).join('\n');
+    'Leave unsupported details unspecified; do not invent prerequisites, private knowledge, or new featured NPCs. Use established actors, environment, or anonymous background (non-recurring unless separately authorized).','</ADVANCED_PROGRESSION>'].filter(Boolean).join('\n');
 }

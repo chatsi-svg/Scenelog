@@ -14,7 +14,7 @@ import {buildCharacterStateInjection} from './state-injection.js';
 
 const DIRECTIONS = { none: 'No separate direction is needed.', speak: 'Let a direct line lead.', act: 'Let concrete conduct lead.', selective: 'Respond only to what matters to this person.', withhold: 'Withhold information for an established motive.', evade: 'Evade for an established motive.', deceive: 'Deceive only if the person has an established motive and knows what is being concealed.', withdraw: 'Withdraw when the person can actually do so.', confront: 'Confront a supported live issue.' };
 const ACCESS_LABELS = { observed: 'Directly perceived', reported: 'Was told', public: 'Publicly available', stored_knowledge: 'Previously established for this person', profile_supported: 'Within supported lived or role knowledge', private_access: 'Has established private access' };
-const CHARACTER_INJECTION_PREAMBLE='Scoped character constraints, not scripted actions. Preserve belief, report, ignorance and time scope; expertise does not require a lecture.';
+const CHARACTER_INJECTION_PREAMBLE='Scoped character records—not scripted actions; scene directions do not overwrite them, and they do not cancel compatible progression. Preserve belief, report, ignorance, and time scope; a claim, question, suspicion, or plan is not an established fact. Expertise needs no lecture.';
 const NEED_GROUPS = {
     identity: ['fact','core','value','boundary','capability'],
     relationship: ['relationship'],
@@ -169,12 +169,17 @@ function contextLine(person, item) {
         const source = item.sourceType === 'claim' || ['reported','told'].includes(item.source) ? 'Was told' :
             ['belief','believed'].includes(item.sourceType) ? 'Believes' : ['suspicion','suspected'].includes(item.sourceType) ? 'Suspects' :
             ['observed','direct'].includes(item.source) ? 'Directly observed' : item.source === 'public' ? 'Publicly available' :
-            'Previously established for this person';
-        return `${person.name} · ${source}${item.occurredAt ? ` (${item.occurredAt})` : ''}: ${item.text}. Preserve whether this was a report, belief, observation, or past state; do not silently make it a verified current fact.`;
+            'Previously established';
+        return `${person.name} · ${source}${item.occurredAt ? ` (${item.occurredAt})` : ''}: ${item.text}. Keep epistemic/time scope; not an automatic current fact.`;
     }
-    if (item.type === 'raw_message') return `${person.name}: may respond to ${item.speaker || 'another speaker'}'s message ${item.messageIndex ?? ''} only through ${item.access} access; a statement, claim, question, suspicion, or plan is not automatically a world fact or completed action.`;
-    const source = ACCESS_LABELS[item.access] || 'Has bounded access to';
-    return `${person.name} · ${source} this reference${item.occurredAt ? ` (${item.occurredAt})` : ''}; its truth and present validity are not established by access alone: ${item.text}`;
+    if (item.type === 'raw_message') {
+        const speaker = String(item.speaker || '').trim();
+        // 본인이 직접 발화한 메시지에 대한 중복 observed 안내는 생략한다.
+        if (item.access === 'observed' && speaker && speaker.toLocaleLowerCase() === String(person.name || '').trim().toLocaleLowerCase()) return '';
+        return `${person.name}: may respond to ${speaker || 'another speaker'}'s msg ${item.messageIndex ?? ''} (${item.access} access only).`;
+    }
+    const source = ACCESS_LABELS[item.access] || 'Bounded access to';
+    return `${person.name} · ${source} ref${item.occurredAt ? ` (${item.occurredAt})` : ''} (unverified): ${item.text}`;
 }
 export function buildCharacterInjection(plan = [], { conflictActive = false, volume = plan[0]?.volume || 'generous', maxChars:charBudget = null } = {}) {
     const maxChars=Math.min(characterVolume(volume).chars,charBudget??Infinity);
@@ -189,35 +194,37 @@ export function buildCharacterInjection(plan = [], { conflictActive = false, vol
         if (person.presence !== 'active' && !(person.presence === 'background' && person.presenceUncertain)) continue;
         // Continuing actors retain constraints without being forced to speak or act.
         const chosen = [];
-        if(person.participationEvidence==='remote')chosen.push({priority:95,mandatory:true,text:`${person.name}: Apply stored characterization through the established remote contact; do not grant physical access or information they did not receive.`});
-        else if(person.participationEvidence==='continuing')chosen.push({priority:95,mandatory:true,text:`${person.name}: Preserve established presence, constraints and unfinished intent; silence does not remove them or require a new speech or action.`});
+        if(person.participationEvidence==='remote')chosen.push({priority:95,mandatory:true,text:`${person.name}: Remote contact only; apply stored traits without granting physical access or unreceived info.`});
+        else if(person.participationEvidence==='continuing')chosen.push({priority:95,mandatory:true,text:`${person.name}: Keep prior presence, limits, and unfinished intent; silence neither removes them nor forces speech.`});
         if (!person.sourceVisibleToMain && person.kind === 'npc') {
             const excerpt = person.core.excerpts.map(item => item.text).filter(text => !/[가-힣]/u.test(text)).join(' · ');
             const recordCore = person.recordMode ? person.profileCandidates.filter(item=>!person.profileIds.includes(item.id) && ['fact','core'].includes(item.type) && (!item.when?.length || item.when.every(value=>['none','always','unconditional',''].includes(String(value).toLowerCase())))).slice(0,1).map(item=>scopedRecordLine(person.name,item)).join(' ') : '';
-            const fallbackText = `Registered person: ${person.name}. Use only established identity and current RP; do not invent missing traits or knowledge.`;
+            const fallbackText = `Registered person: ${person.name}. Use only established identity and current RP; never invent traits or knowledge.`;
             const core = person.recordMode ? (recordCore || fallbackText) : person.coreEnglish || (excerpt ? `${person.name}: ${excerpt}` : '');
             if (core) chosen.push({ priority: 100, mandatory: true, text: core, fallbackText:person.recordMode ? fallbackText : '' });
         }
         if (person.kind === 'npc' && person.antagonist && conflictActive) chosen.push({ priority: 85, mandatory: true, text: `${person.name}: Opposition follows established motives and limits.` });
-        if (person.denied.length) chosen.push({ priority: 90, mandatory: true, text: `${person.name}: Do not treat unshared scene or reference material as this person's knowledge.` });
+        if (person.denied.length) chosen.push({ priority: 90, mandatory: true, text: `${person.name}: No access to unshared scene or reference material.` });
         for (const item of person.profileItems) chosen.push({ supplemental: person.protectedCandidateIds?.includes(item.id) === true, priority:70+(person.recordScores?.[item.id]||0)*10, personIndex: person.index, ruleId: item.id, text: person.recordMode ? scopedRecordLine(person.name,item) : `${person.name}: ${item.rule}` });
         if (person.kind === 'npc') {
             const role = {ally:'ally',villain:'villain',mixed:'mixed'}[person.npcRole] || 'mixed';
-            chosen.push({priority:65,mandatory:true,text:`${person.name} · ${role} role: let established motives and limits color relevant conduct; the label supplies no new knowledge.`});
+            chosen.push({priority:65,mandatory:true,text:`${person.name} (${role} role): let established motives and limits guide conduct; label adds no knowledge.`});
         }
         for (const item of person.contextItems) {
             // Source text remains available to Jev. Do not copy non-English
             // reference prose into the English execution prompt.
             if (item.type !== 'raw_message' && /[가-힣]/u.test(item.text)) continue;
-            chosen.push({ priority: 60, text: contextLine(person, item),
+            const lineText = contextLine(person, item);
+            if (!lineText) continue;
+            chosen.push({ priority: 60, text: lineText,
                 ...(item.type === 'acquired_knowledge' && !person.presenceUncertain ? { knowledge: item } : {}) });
         }
         if (!person.recordMode && person.direction !== 'none') chosen.push({ priority: 50, text: `${person.name} · Direction: ${DIRECTIONS[person.direction]}` });
         chosen.sort((a,b)=>b.priority-a.priority);
         selections.push(...chosen.map(item => ({ ...item, personIndex: person.index,
             ...(person.presenceUncertain ? {
-                text:`If ${person.name} participates, apply the following stored constraint; this does not introduce or summon them. ${item.text}`,
-                fallbackText:item.fallbackText ? `If ${person.name} participates, apply the following stored constraint; this does not introduce or summon them. ${item.fallbackText}` : '',
+                text:`[If ${person.name} participates—do not summon] ${item.text}`,
+                fallbackText:item.fallbackText ? `[If ${person.name} participates—do not summon] ${item.fallbackText}` : '',
             } : {}) })));
     }
     const groups=new Map();

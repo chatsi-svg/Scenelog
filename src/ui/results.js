@@ -113,7 +113,12 @@ function renderAll() {
     const preview = document.getElementById('sr-prompt-preview');
     if (preview) preview.textContent = activeInjectionPayload || '현재 주입문 없음';
     const storageCaption = document.getElementById('sr-caption-storage');
-    if (storageCaption) storageCaption.textContent = activeInjectionPayload ? `통합 ${activeInjectionPayload.length.toLocaleString()}자` : '채팅방별 기록';
+    if (storageCaption) {
+        const raw = String(activeInjectionPayload || '');
+        const nonAscii = (raw.match(/[^\x00-\x7F]/g) || []).length;
+        const estTokens = raw ? Math.max(1, Math.round(nonAscii * 0.65 + (raw.length - nonAscii) * 0.25)) : 0;
+        storageCaption.textContent = raw ? `통합 ${raw.length.toLocaleString()}자 (약 ${estTokens.toLocaleString()}토큰)` : '채팅방별 기록';
+    }
 }
 
 

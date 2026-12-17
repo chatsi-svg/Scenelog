@@ -22,7 +22,7 @@ const full=buildInjection({...input,delivery});
 assert.equal(full,buildInjection(input),'requesting parts cannot alter the ordinary injection');
 assert.doesNotMatch(delivery.scenePayload,/CHARACTER_TO_USER_DIRECTION|CHARACTER_EXECUTION|CHARACTER_CONTINUITY|PERSON_STATE/);
 assert.ok(delivery.text.includes(RELATIONSHIP_PROMPTS.dynamic),'relationship direction moves even without a selected record');
-assert.match(delivery.text,/SHEET_CAST_SCOPE/);
+assert.match(delivery.text,/CHARACTER_EXECUTION/);
 assert.ok(delivery.text.includes(characterBlock)&&delivery.text.includes(sexualBlock));
 const wrapped=characterEnvelope(delivery.text);
 assert.ok(!wrapped.includes('(Meta:'),'person envelope has no second Meta');
@@ -155,6 +155,9 @@ for(const kind of ['missing','legacy','empty','scene_missing','disabled']) {
         const withoutBehavior=buildInjection(fixture).replace(characterBehaviorPrompt('glm')+'\n\n','')
             .replace(COMMON_META,compressionBefore.constants.commonMeta)
             .replace(LANGUAGE_SCOPE,compressionBefore.constants.language)
+            .replace("Ongoing scene constraints; they do not establish completed events or override named people's facts, relationships, or knowledge limits.","These ongoing settings govern the current scene. They do not establish completed events or override a named person's established facts, relationships, or knowledge boundaries.")
+            .replace('<SCENE_FOCUS>Primary: the current dialogue or action. Weave into one scene.</SCENE_FOCUS>','<SCENE_FOCUS>Primary development: the current dialogue or action. Weave these into the same scene, not separate tasks.</SCENE_FOCUS>')
+            .replace(characterBlock,`<SHEET_CAST_SCOPE>The following records constrain their named people within the selected scene. Scene directions do not overwrite these facts; the records do not cancel compatible progression.</SHEET_CAST_SCOPE>\n\n${characterBlock}`)
             .replace(META_CLOSE,"These directions govern scene developments, not writing style. Follow the main prompt's narrative voice, rhythm, imagery, and interiority, and each character's speech. Preserve its genre, setting, world logic, pacing, NSFW, and character-specific kink instructions.")
             .replace('Do not rush time or cut the interaction short.','Do not turn these directions into a checklist, rush time, or cut the interaction short.');
         assert.equal(createHash('sha256').update(withoutBehavior).digest('hex'),hashes[relationshipDirection][characters?1:0],'assembly outside the behavior and interpretation wrapper stays byte-identical');
