@@ -304,7 +304,8 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
         characterParts.set(index, character);
     };
     const personal = (...values) => values.forEach(value=>split(value, '', value));
-    personal(characterBehaviorPrompt(settings.characterBehaviorMode));
+    const behaviorText = characterBehaviorPrompt(settings.characterBehaviorMode);
+    if (behaviorText) personal(behaviorText);
     if (activeWorldReference(activeWorldName,activeWorldId)) blocks.push(activeWorldReference(activeWorldName,activeWorldId));
     const fixedParts = {};
     const fixedText = fixedSceneSettings(settings, privatePrompt, true, decisions, fixedParts);

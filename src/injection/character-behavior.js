@@ -26,7 +26,8 @@ ANSWER FIRST: Open with the reaction or answer. No lectures or structured speech
 
 VARIETY: Avoid repeating the last opening, structure or ending (rephrasing is still repetition). End inside action or dialogue, not a summary.`;
 
-export function normalizeBehaviorMode(value) { return value === 'gemini' ? 'gemini' : 'glm'; }
+export function normalizeBehaviorMode(value) { return value === 'gemini' ? 'gemini' : value === 'off' ? 'off' : 'glm'; }
 export function characterBehaviorPrompt(mode) {
-    return normalizeBehaviorMode(mode) === 'gemini' ? GEMINI_CHARACTER_BEHAVIOR : GLM_CHARACTER_BEHAVIOR;
+    const normalized = normalizeBehaviorMode(mode);
+    return normalized === 'off' ? '' : normalized === 'gemini' ? GEMINI_CHARACTER_BEHAVIOR : GLM_CHARACTER_BEHAVIOR;
 }

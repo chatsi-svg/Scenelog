@@ -1,12 +1,12 @@
 import {normalizeBehaviorMode} from '../injection/character-behavior.js';
 
 export const behaviorToggleTemplate = `<div class="sr-behavior-toggle" role="group" aria-label="캐릭터 행동 지침 선택">
-    <button id="sr-behavior-gemini" type="button" data-sr-behavior="gemini" aria-pressed="false" title="Gemini용 캐릭터 행동·표현 보정">잼</button><button id="sr-behavior-glm" type="button" data-sr-behavior="glm" aria-pressed="true" title="GLM·기타 모델용 캐릭터 행동">긂</button>
+    <button id="sr-behavior-gemini" type="button" data-sr-behavior="gemini" aria-pressed="false" title="Gemini용 캐릭터 행동·표현 보정">잼</button><button id="sr-behavior-glm" type="button" data-sr-behavior="glm" aria-pressed="true" title="GLM·기타 모델용 캐릭터 행동">긂</button><button id="sr-behavior-off" type="button" data-sr-behavior="off" aria-pressed="false" title="캐릭터 행동 보정 끄기 (주입 안 함)">끔</button>
 </div>`;
 
 export function renderBehaviorToggle(deps) {
     const mode=normalizeBehaviorMode(deps.settings.characterBehaviorMode);
-    for(const value of ['gemini','glm']) {
+    for(const value of ['gemini','glm','off']) {
         deps.document.getElementById(`sr-behavior-${value}`)?.setAttribute('aria-pressed',String(value===mode));
     }
 }
