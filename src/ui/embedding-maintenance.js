@@ -16,10 +16,7 @@ export function renderRetrievalProgress({document,updateActivity},progress) {
     if(message)updateActivity(message);
 }
 
-function renderStatusList(document, items = [], errorText = '') {
-    const box = document.getElementById('sr-embedding-status-list');
-    if (!box) return;
-    box.hidden = false;
+function populateStatusList(box, document, items = [], errorText = '') {
     box.replaceChildren();
     if (errorText) {
         const p = document.createElement('p');
@@ -35,11 +32,21 @@ function renderStatusList(document, items = [], errorText = '') {
         box.append(p);
         return;
     }
+    const doneCount = items.filter(item => item.complete).length;
+    const summary = document.createElement('div');
+    summary.className = 'sr-embedding-status-summary';
+    summary.textContent = doneCount === items.length
+        ? `총 ${items.length}개 자료 모두 임베딩 완료`
+        : `총 ${items.length}개 중 ${doneCount}개 완료 · ${items.length - doneCount}개 미완료`;
+    box.append(summary);
+
     const kindLabels = { world: '세계관', character: '캐릭터', persona: '페르소나', npc: 'NPC' };
+    const list = document.createElement('div');
+    list.className = 'sr-embedding-status-list';
     for (const item of items) {
         const row = document.createElement('div');
         row.className = `sr-embedding-status-row${item.complete ? ' is-complete' : ''}`;
-        const left = document.createElement('span');
+        const left = document.createElement('div');
         left.className = 'sr-embedding-status-name';
         const badge = document.createElement('small');
         badge.className = 'sr-embedding-status-kind';
@@ -52,26 +59,71 @@ function renderStatusList(document, items = [], errorText = '') {
         right.textContent = item.error
             ? '확인 실패'
             : item.complete
-                ? `완료 (${item.savedCount} / ${item.totalCount}개)`
+                ? `완료 · ${item.savedCount}/${item.totalCount}`
                 : item.savedCount > 0
-                    ? `일부 (${item.savedCount} / ${item.totalCount}개)`
-                    : `미완료 (0 / ${item.totalCount}개)`;
+                    ? `일부 · ${item.savedCount}/${item.totalCount}`
+                    : `미완료 · 0/${item.totalCount}`;
         row.append(left, right);
-        box.append(row);
+        list.append(row);
     }
+    box.append(list);
 }
 
 export function bindEmbeddingMaintenance(deps) {
     const el=id=>deps.document.getElementById(id);
     const button=el('sr-embedding-rebuild'),full=el('sr-embedding-full-rebuild'),cancel=el('sr-embedding-cancel'),check=el('sr-embedding-status-check');
-    const refreshStatus=async()=>{
+    let statusDialog = null;
+    let statusBody = null;
+    const closeStatusDialog = () => {
+        if (!statusDialog) return;
+        statusDialog.close?.();
+        statusDialog.remove?.();
+        statusDialog = null;
+        statusBody = null;
+    };
+    const openStatusDialog = () => {
+        closeStatusDialog();
+        const dialog = deps.document.createElement('dialog');
+        dialog.className = 'sr-story-dialog sr-embedding-dialog';
+        const title = deps.document.createElement('h3');
+        title.textContent = '현재 임베딩 현황';
+        const desc = deps.document.createElement('p');
+        desc.className = 'sr-help sr-explanation';
+        desc.textContent = '현재 선택한 세계관과 등록된 인물 파일의 임베딩 저장 상태입니다. 이미 삭제된 옛 파일은 제외됩니다.';
+        const body = deps.document.createElement('div');
+        body.className = 'sr-embedding-dialog-body';
+        const actions = deps.document.createElement('div');
+        actions.className = 'sr-action-row sr-maintenance-actions';
+        const refreshBtn = deps.document.createElement('button');
+        refreshBtn.type = 'button';
+        refreshBtn.className = 'menu_button';
+        refreshBtn.textContent = '다시 확인';
+        refreshBtn.addEventListener('click', () => deps.runUiTask(refreshStatus(true), '임베딩 현황을 확인하지 못했습니다.'));
+        const closeBtn = deps.document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'menu_button';
+        closeBtn.textContent = '닫기';
+        closeBtn.addEventListener('click', closeStatusDialog);
+        actions.append(refreshBtn, closeBtn);
+        dialog.append(title, desc, body, actions);
+        dialog.addEventListener('cancel', event => { event.preventDefault(); closeStatusDialog(); });
+        dialog.addEventListener('click', event => { if (event.target === dialog) closeStatusDialog(); });
+        deps.document.body.append(dialog);
+        dialog.showModal?.();
+        statusDialog = dialog;
+        statusBody = body;
+    };
+    const refreshStatus=async(openPopup = true)=>{
         if(!deps.embeddingMaintenance?.inspectStatus)return;
+        if(openPopup && !statusBody) openStatusDialog();
+        if(!statusBody) return;
+        populateStatusList(statusBody, deps.document, [], '현재 보유 파일의 임베딩 상태를 확인하는 중…');
         if(check){check.disabled=true;check.setAttribute('aria-busy','true');}
         try {
             const items=await deps.embeddingMaintenance.inspectStatus();
-            renderStatusList(deps.document,items);
+            if(statusBody) populateStatusList(statusBody, deps.document, items);
         } catch(error) {
-            renderStatusList(deps.document,[],error?.message||'임베딩 현황을 확인하지 못했습니다.');
+            if(statusBody) populateStatusList(statusBody, deps.document, [], error?.message||'임베딩 현황을 확인하지 못했습니다.');
         } finally {
             if(check){check.disabled=false;check.removeAttribute('aria-busy');}
         }
@@ -89,7 +141,7 @@ export function bindEmbeddingMaintenance(deps) {
             if(el('sr-embedding-progress'))el('sr-embedding-progress').textContent=message;
             if(deps.updateActivity)deps.updateActivity(message+' · 판독을 실행해 주세요.',{done:true});
             else notifySceneReaderToast(deps.window,'success',message+' · 판독을 실행해 주세요.','씬판독기');
-            if(el('sr-embedding-status-list')?.hidden===false)await refreshStatus();
+            if(statusBody)await refreshStatus(false);
         } catch(error) {
             if(error?.code==='EMBEDDING_NO_TARGETS'){
                 const message='임베딩할 인물·세계관 기록이 없습니다.';
