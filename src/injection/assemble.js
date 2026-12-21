@@ -335,7 +335,7 @@ export function buildInjection({ settings, decisions, villainProfile, npcProfile
     split(basicBlock(agency.basic), basicBlock(''), agency.basic);
     const corrections = selectExecutionCorrections(decisions, correctionDetails).lines;
 
-    if (decisions.direct_execution === 'yes') blocks.push(`<DIRECT_SCENE_EXECUTION>Answer the current interaction with IC speech, a decision, refusal, or concrete action beyond mere intent; do not invent a separate event.</DIRECT_SCENE_EXECUTION>`);
+    if (decisions.direct_execution === 'yes') blocks.push(`<DIRECT_SCENE_EXECUTION>Advance the current interaction via concrete action, meaningful nonverbal response, decision, refusal, or necessary speech beyond mere intent—do not invent a separate event. Dialogue is optional and follows active dialogue controls.</DIRECT_SCENE_EXECUTION>`);
 
     const relationshipMoves = {
         hold: 'Keep the established relationship without unearned closeness, reconciliation, distance, or rupture. This limits relationship change, not emotional expression, desire, or physical approach within character limits.',
