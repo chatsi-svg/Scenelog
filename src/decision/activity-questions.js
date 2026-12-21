@@ -3,8 +3,8 @@ export function activityQuestions(enabled) {
     return {
         world_npc_activity: {
             type:'choice',
-            instructions:"Does the place or current activity support surrounding people's own activity or participation? Consider everyday public settings and established people as well as direct interaction. They need not address the main characters. This selects scene guidance, not permission for a new arrival; do not require another question to approve it.",
-            criteria:{none:'A private or solitary scene has no relevant surrounding activity.',active:'People in this setting have natural background, practical, or directly involved roles.',unclear:'The setting or activity is not available.'},
+            instructions:"Does this specific moment genuinely benefit from visible activity or practical reaction by surrounding people? Do not choose active merely because the scene is in a public place or has background people; choose none when the focus belongs to the main characters' dialogue or story.",
+            criteria:{none:'Focus belongs to the main characters or private scene; no surrounding activity guidance needed.',active:'Surrounding people have a natural, fitting background or practical role in this specific moment.',unclear:'The setting or activity is not available.'},
         },
         world_physical_opposition: {
             type:'choice',

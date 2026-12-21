@@ -230,7 +230,7 @@ export function buildQuestions({ preferences, hasVillain, hasNpc, hasEvent = fal
             relationship: 'The active relationship question or interpersonal change should receive the main development.',
             event: 'The established primary event should receive the main action, clue, obstacle, result, or resolution.',
             conflict: 'An actual active confrontation or immediate threat requires execution.',
-            npc: 'An established or concretely entering NPC or antagonist should make the main move.',
+            npc: 'Only when an already active or event-bound NPC or antagonist directly leads the current interaction, not merely to pull a bystander into the scene.',
             ...(newEventEnabled ? { new_event: 'No stronger unfinished focus exists and one new event compatible with the selected world and progression controls can enter without disrupting the scene.' } : {}),
             transition: 'The active beat has a natural handoff into another time, place, or phase.',
         },
@@ -274,9 +274,10 @@ export function buildQuestions({ preferences, hasVillain, hasNpc, hasEvent = fal
         ...(progressionMode !== 'off' || preferences.advancedEnabled ? { create: 'A new non-villain person with a concrete function and plausible access may enter the configured appearance draw; necessity is not required.' } : {}),
         ...(hasNpc ? { retire: 'The stored NPC role is complete, OR the latest USER input clearly ends, declines, ignores, leaves, or pivots away from their interaction.', replace: 'The stored NPC role is complete and a distinct person has a plausible function now.' } : {}),
     };
+    const npcGenerationOff = preferences.newGenerationEnabled === false || Number(preferences.appearanceChance) === 0;
     questions.npc_route = {
         type: 'choice',
-        instructions: 'Choose the NPC route once, separately from registered Sheet Cast presence. A registered person being active does not prohibit another suitable NPC from entering. Reuse a fitting established person when the active exchange still involves them; when the latest USER input clearly ends, declines, or leaves that NPC interaction, choose retire or none instead of pulling them back with the same topic. A new person needs a concrete scene function, plausible access, and world compatibility, then remains subject to the configured draw. The routing style controls openness; it does not grant knowledge or change a person\'s identity. A meaningful active exchange may take priority this response without making a candidate impossible.',
+        instructions: `Choose the NPC route once, separately from registered Sheet Cast presence. When the active exchange is centered on {{user}} and {{char}} and no NPC is directly addressed or required by an active event, prefer none or background instead of pulling an NPC in. Reuse a fitting established person when the active exchange or ongoing event still involves them; when the latest USER input clearly ends, declines, or leaves that NPC interaction, choose retire or none instead of pulling them back with the same topic. A new person needs a concrete scene function, plausible access, and world compatibility, then remains subject to the configured draw.${npcGenerationOff ? ' New NPC generation is currently off/0%; unless continuing an NPC who is directly interacting now or tied to the active event, choose none or background.' : ''}`,
         criteria: npcRouteCriteria,
     };
     questions.npc_role = {

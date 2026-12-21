@@ -159,8 +159,8 @@ export function coordinateActionBudget(rec, details, decisions, stagedRec = rec,
         if (decisions.progression_move === 'turning_point') clear('progression_move', 'advance', '보조 사건 진행을 한 단계로 제한');
         if (decisions.advanced_move === 'attack' && plan.secondary?.kind === 'event' && plan.secondary.isNew) clear('advanced_move', 'seed', '새 고급 사건의 보조 진입은 첫 징후로 제한');
     }
-    const npcAbsent = ['none', 'mentioned'].includes(decisions.npc_presence);
-    if (decisions.npc_route === 'reuse' && npcAbsent && decisions.primary_focus !== 'npc') {
+    const npcAbsent = ['none', 'mentioned', 'unclear'].includes(decisions.npc_presence);
+    if (decisions.npc_route === 'reuse' && npcAbsent && (decisions.primary_focus !== 'npc' || !stagedRec.npcProfile)) {
         clear('npc_route', 'none', '현재 장면에 참여 중인 NPC가 없어 재등장 생략');
     } else if (!keeps('npc') && decisions.npc_route !== 'reuse' && decisions.npc_route !== 'background') {
         clear('npc_route', 'none', 'Primary/Secondary action budget에서 일반 NPC 모듈 제외');

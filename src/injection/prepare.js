@@ -22,7 +22,16 @@ frame.details.world_direction = deps.fixedDecision(frame.prefs.worldDirection);
         if (frame.prefs.userMisfortune) frame.details.misfortune = deps.fixedDecision('yes');
         (frame.resolvedCharacters = deps.characterStore.enabled ? deps.resolveLiveCharacterPlan(frame.liveCharacters, frame.decisions, frame.details) : []);
         if (frame.prefs.socialEnabled) {
-            const npcActive = frame.resolvedCharacters.some(person=>person.kind==='npc'&&person.presence==='active') || ['present', 'entering', 'multiple'].includes(frame.decisions.npc_presence) || ['create', 'replace', 'reuse'].includes(frame.decisions.npc_route) || ['create', 'continue', 'replace'].includes(frame.decisions.villain_route);
+            const conflictContext = ['tension', 'active'].includes(frame.decisions.conflict_state)
+                || frame.decisions.fight_sustain === 'yes'
+                || ['create', 'continue', 'replace'].includes(frame.decisions.villain_route)
+                || ['opposition', 'exploiter', 'gatekeeper', 'authority'].includes(frame.decisions.npc_role);
+            const npcActing = frame.decisions.npc_weight !== 'background' && (
+                frame.resolvedCharacters.some(person=>person.kind==='npc'&&person.presence==='active')
+                || ['create', 'replace', 'reuse'].includes(frame.decisions.npc_route)
+                || ['create', 'continue', 'replace'].includes(frame.decisions.villain_route)
+            );
+            const npcActive = conflictContext && npcActing;
             frame.details.npc_autonomy = { selected: npcActive ? 'yes' : 'no', effective: npcActive ? 'yes' : 'no', certainty: 1, threshold: 1, adjusted: false, conditional: true };
             frame.decisions.npc_autonomy = frame.details.npc_autonomy.effective;
         }

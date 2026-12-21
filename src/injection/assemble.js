@@ -13,7 +13,7 @@ import {conflictExecutionEnabled} from './conflict-routing.js';
 import {npcDeliveryTarget,scopeNpcExecution,npcTargetMatches} from './npc-routing.js';
 import {worldPromptName} from '../world/prompt-name.js';
 
-const TURN_END = `Let non-user characters act on their intent before returning the turn. No generic menu, permission request, or invented deadline; end naturally on action, silence, or unresolved tension, using an IC question only when {{user}}'s reply is truly needed. Follow active dialogue controls.`;
+const TURN_END = `Let characters already engaged in the current exchange act on their intent before returning the turn. No generic menu, permission request, or invented deadline; end naturally on action, silence, or unresolved tension, using an IC question only when {{user}}'s reply is truly needed. Follow active dialogue controls.`;
 
 export const COMMON_META = `(Meta: Apply silently; output only the IC continuation—never quote, explain, or let directive tone leak into prose. Do not recap input. Keep one main development with natural dialogue, reactions, and atmosphere; never rush or cut short. Preserve established facts, access, and {{user}}'s agency.
 

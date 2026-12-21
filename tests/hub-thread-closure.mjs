@@ -51,4 +51,26 @@ test('absent NPC reuse is blocked when NPC module is outside action budget', () 
     };
     coordinateActionBudget(rec, details, decisions, { npcProfile: { role: 'neighbor', status: 'active' } });
     assert.equal(decisions.npc_route, 'none', 'absent NPC must not bypass action budget via reuse');
+
+    const ghostDecisions = {
+        primary_focus: 'npc',
+        npc_presence: 'unclear',
+        npc_route: 'reuse',
+        event_route: 'none',
+        advanced_route: 'none',
+        villain_route: 'none',
+    };
+    coordinateActionBudget(rec, { ...details, npc_presence: { effective: 'unclear' }, primary_focus: { effective: 'npc' } }, ghostDecisions, {});
+    assert.equal(ghostDecisions.npc_route, 'none', 'absent NPC without stored profile cannot force reuse via primary_focus=npc');
+
+    const activeDecisions = {
+        primary_focus: 'npc',
+        npc_presence: 'present',
+        npc_route: 'reuse',
+        event_route: 'none',
+        advanced_route: 'none',
+        villain_route: 'none',
+    };
+    coordinateActionBudget(rec, { ...details, npc_presence: { effective: 'present' }, primary_focus: { effective: 'npc' } }, activeDecisions, { npcProfile: { role: 'neighbor', status: 'active' } });
+    assert.equal(activeDecisions.npc_route, 'reuse', 'present NPC with stored profile keeps reuse');
 });

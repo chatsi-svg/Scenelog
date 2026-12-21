@@ -48,7 +48,7 @@ assert.match(decisionEngineSource, /allowedChoices\.includes\(candidate\)/);
 assert.match(source, /sr-development-style/);
 assert.doesNotMatch(source, /sr-world-(?:export|import)/);
 assert.match(library, /If a new-event route fails, an existing event, relationship pressure, current interaction, or prior action may still move/);
-assert.match(library, /A registered person being active does not prohibit another suitable NPC from entering/);
+assert.match(library, /prefer none or background instead of pulling an NPC in/);
 assert.equal(pkg.main, 'index.js');
 assert.equal(pluginPkg.main, 'index.cjs');
 assert.equal(pluginPkg.version, '1.1.17', 'shared storage plugin includes route diagnostics, direct room deletion, vector cleanup, Jev 1.16, TypeSafe live model list, and reliable non-Windows auto-restart');
