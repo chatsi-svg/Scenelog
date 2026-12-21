@@ -86,8 +86,13 @@ function register(router, {pathsFor, load, save, storageHandler}) {
             const response = await fetch('https://api.typesafe.ai/v1/models', { headers, signal: controller.signal, redirect: 'error' });
             if (!response.ok) return res.json({ ok: true, provider, models: DEFAULT_OFFICIAL_MODELS, live: false });
             const data = await response.json().catch(() => ({}));
-            const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-            const found = [...new Set(list.map(item => String(item?.id || item || '').trim()).filter(id => /^jev-[a-z0-9._-]{1,40}$/i.test(id)))];
+            const list = Array.isArray(data?.models) ? data.models : Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+            const found = [...new Set(list.flatMap(item => [
+                item?.name,
+                item?.id,
+                ...(Array.isArray(item?.aliases) ? item.aliases : []),
+                typeof item === 'string' ? item : '',
+            ]).map(id => String(id || '').trim()).filter(id => /^jev-[a-z0-9._-]{1,40}$/i.test(id)))];
             const merged = [...new Set(['jev-latest', ...found])].sort(compareJevVersion);
             return res.json({ ok: true, provider, models: found.length ? merged : DEFAULT_OFFICIAL_MODELS, live: found.length > 0 });
         } catch {
