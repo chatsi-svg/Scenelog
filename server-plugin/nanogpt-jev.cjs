@@ -3,8 +3,11 @@ const isAllowedNanoModel = model => typeof model === 'string' && /^typesafe\/jev
 const DEFAULT_NANO_MODELS = ['typesafe/jev-1.16', 'typesafe/jev-1.15', 'typesafe/jev-1.14', 'typesafe/jev-1.13'];
 const DEFAULT_OFFICIAL_MODELS = ['jev-latest', 'jev-1.16.0', 'jev-1.15.0', 'jev-1.14.0', 'jev-1.13.0'];
 const compareJevVersion = (a, b) => {
+    if (a === b) return 0;
     if (a === 'jev-latest') return -1;
     if (b === 'jev-latest') return 1;
+    if (a === 'jev-preview') return -1;
+    if (b === 'jev-preview') return 1;
     const nums = s => (String(s).match(/\d+/g) || []).map(Number);
     const av = nums(a), bv = nums(b);
     for (let i = 0; i < Math.max(av.length, bv.length); i++) {
@@ -93,7 +96,7 @@ function register(router, {pathsFor, load, save, storageHandler}) {
                 ...(Array.isArray(item?.aliases) ? item.aliases : []),
                 typeof item === 'string' ? item : '',
             ]).map(id => String(id || '').trim()).filter(id => /^jev-[a-z0-9._-]{1,40}$/i.test(id)))];
-            const merged = [...new Set(['jev-latest', ...found])].sort(compareJevVersion);
+            const merged = [...new Set(['jev-latest', ...found, ...DEFAULT_OFFICIAL_MODELS])].sort(compareJevVersion);
             return res.json({ ok: true, provider, models: found.length ? merged : DEFAULT_OFFICIAL_MODELS, live: found.length > 0 });
         } catch {
             return res.json({ ok: true, provider, models: provider === 'nanogpt' ? DEFAULT_NANO_MODELS : DEFAULT_OFFICIAL_MODELS, live: false });

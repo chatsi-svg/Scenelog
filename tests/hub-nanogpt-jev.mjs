@@ -115,15 +115,15 @@ try {
     const response={on(){},off(){},status(value){status=value;return this;},json(value){delivered=value;}};
     await brokenRoutes['/nanogpt/systemone']({body,get:()=>''},response);
     assert.equal(status,502);assert.equal(delivered.code,'NANO_CONNECTION_FAILED');assert.doesNotMatch(JSON.stringify(delivered),/private|ENOENT/);
-    // TypeSafe official /v1/models returns { models: [{ name, aliases }] }.
+    // TypeSafe official /v1/models returns { models: [{ name, aliases }] }, sometimes only aliases.
     globalThis.fetch=async(url,options)=>{
         assert.equal(url,'https://api.typesafe.ai/v1/models');
         assert.equal(options.headers.Authorization,'Bearer official');
-        return {ok:true,json:async()=>({models:[{name:'jev-1.16.0',aliases:['jev-latest']},{name:'jev-1.15.0'},{name:'other-model'}]})};
+        return {ok:true,json:async()=>({models:[{name:'jev-latest'},{name:'jev-preview'},{name:'other-model'}]})};
     };
     let officialModels;
     await routes['/storage/jev/models']({body:{provider:'typesafe'}},{json(value){officialModels=value;}});
     assert.equal(officialModels.live,true);
-    assert.deepEqual(officialModels.models,['jev-latest','jev-1.16.0','jev-1.15.0']);
+    assert.deepEqual(officialModels.models,['jev-latest','jev-preview','jev-1.16.0','jev-1.15.0','jev-1.14.0','jev-1.13.0']);
 } finally {globalThis.fetch=originalFetch;}
 console.log('NanoGPT Jev passed: typed requests, no subscription preflight, Jev-only allowlist, no model fallback, model selection, separate credentials, cancellation and response normalization.');

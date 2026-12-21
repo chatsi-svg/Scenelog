@@ -1,6 +1,7 @@
 import {notifySceneReaderToast} from './toasts.js';
 function formatJevLabel(id) {
     if (id === 'jev-latest') return '최신 자동';
+    if (id === 'jev-preview') return 'Jev 프리뷰';
     const clean = String(id || '').replace(/^typesafe\//i, '').replace(/^jev-/i, 'Jev ').replace(/\.0$/, '');
     return clean || id;
 }

@@ -1,8 +1,8 @@
 {
-  "version": "1.1.17",
+  "version": "1.1.18",
   "files": {
     "index.cjs": "c390b7392b5f70805ad0b611a841202b7ca904231f5c581604262059f6d75ac2",
-    "package.json": "70fad694c6352fb13f230eaaca6205db3320c8e42408510457dc33a910d51c74",
+    "package.json": "8195f7a863d66d3b32a0083d93910d4f718c81eee7cfb4101796c8e9ff92475a",
     "100log-store.cjs": "31a0a60959b84b3f30510a77de96b6c18851ff2606d2eeab66ba68b343b1ebfd",
     "100log-connections.cjs": "7be4a63419698f8eeca7b94447d26daafaad480189d4a2e4c1c85b27f4b93f8a",
     "turn-routes.cjs": "41f15d82869f6872199265e12cddbf86fc50c3d7a622fcd75f743906fffcc075",

@@ -1,6 +1,6 @@
 {
   "name": "scenelog-server-plugin",
-  "version": "1.1.17",
+  "version": "1.1.18",
   "files": [
     {
       "path": "100log-connections.cjs",
@@ -25,7 +25,7 @@
     {
       "path": "diagnostic-build.json",
       "bytes": 687,
-      "sha256": "85cdbc162de2abbb3f5692e7f1fb5d95325966428c50be6dcc20f43598f3d369"
+      "sha256": "9d2725d88eb9c4fc285e470bd68e6b6ca6dbc6e00eed91058c7b1909371c80a9"
     },
     {
       "path": "execution.cjs",
@@ -44,8 +44,8 @@
     },
     {
       "path": "nanogpt-jev.cjs",
-      "bytes": 8949,
-      "sha256": "a46617d76eff703524c651b56a2a2f8356a1ca93be798572f72c51608e976ffc"
+      "bytes": 9083,
+      "sha256": "4cc5d8980a02824318fa2cd896efbee58b27add8e7fea2997370629eec671ac3"
     },
     {
       "path": "native-config.cjs",
@@ -100,7 +100,7 @@
     {
       "path": "package.json",
       "bytes": 157,
-      "sha256": "70fad694c6352fb13f230eaaca6205db3320c8e42408510457dc33a910d51c74"
+      "sha256": "8195f7a863d66d3b32a0083d93910d4f718c81eee7cfb4101796c8e9ff92475a"
     },
     {
       "path": "plugin-update.cjs",

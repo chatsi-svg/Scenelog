@@ -51,7 +51,7 @@ assert.match(library, /If a new-event route fails, an existing event, relationsh
 assert.match(library, /prefer none or background instead of pulling an NPC in/);
 assert.equal(pkg.main, 'index.js');
 assert.equal(pluginPkg.main, 'index.cjs');
-assert.equal(pluginPkg.version, '1.1.17', 'shared storage plugin includes route diagnostics, direct room deletion, vector cleanup, Jev 1.16, TypeSafe live model list, and reliable non-Windows auto-restart');
+assert.equal(pluginPkg.version, '1.1.18', 'shared storage plugin includes route diagnostics, direct room deletion, vector cleanup, Jev 1.16, TypeSafe live model list, and reliable non-Windows auto-restart');
 assert.match(source, /GENERATION_AFTER_COMMANDS/);
 assert.match(source, /extensionsMenu/);
 assert.match(source, /id = 'scene-reader-quick-button'/);
