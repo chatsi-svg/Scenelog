@@ -44,8 +44,8 @@
     },
     {
       "path": "nanogpt-jev.cjs",
-      "bytes": 8709,
-      "sha256": "dc987ba195ad54bb08fb865ec8e263329880e33827759cad04d28d26e26aa062"
+      "bytes": 8718,
+      "sha256": "15830c3fd821c6de21b2329795053d50488f71c7b3a044e51b962ce530336ff7"
     },
     {
       "path": "native-config.cjs",
