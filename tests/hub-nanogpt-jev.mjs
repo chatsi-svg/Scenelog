@@ -113,6 +113,16 @@ try {
     assert.equal(modelRequest.url,'https://api.nano-gpt.com/api/v1/decision-models');
     assert.equal(modelRequest.options.redirect,'error');
     assert.deepEqual(modelList,{ok:true,provider:'nanogpt',models:['typesafe/jev-1.16','typesafe/jev-1.15'],live:true});
+    globalThis.fetch=async (url, options)=>{
+        modelRequest={url,options};
+        return {ok:true,json:async()=>({models:[
+            {name:'jev-latest'}, {name:'jev-preview'}, {name:'other'}
+        ]})};
+    };
+    await routes['/storage/jev/models']({body:{provider:'typesafe'}},{json(value){modelList=value;}});
+    assert.equal(modelRequest.url,'https://api.typesafe.ai/v1/models');
+    assert.equal(modelRequest.options.headers.Authorization,'Bearer official');
+    assert.deepEqual(modelList,{ok:true,provider:'typesafe',models:['jev-latest','jev-preview'],live:true});
     for(const direct of [true,false]){
         globalThis.fetch=async url=>({ok:true,json:async()=>url.endsWith('/usage')?usage:{choices:[{message:{content:JSON.stringify(direct?answers:{answers})}}]}});
         let delivered,status=200;
