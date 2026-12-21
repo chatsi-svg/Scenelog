@@ -102,6 +102,17 @@ await routes['/storage/nanogpt/key']({body:{key:''}},res);assert.deepEqual(secre
 // must reach the client; internal and upstream failures must remain distinct.
 const originalFetch=globalThis.fetch;
 try {
+    let modelRequest, modelList;
+    globalThis.fetch=async (url, options)=>{
+        modelRequest={url,options};
+        return {ok:true,json:async()=>({data:[
+            {id:'typesafe/jev-1.16'}, {id:'text-only'}, {id:'typesafe/jev-1.15'}
+        ]})};
+    };
+    await routes['/storage/jev/models']({body:{provider:'nanogpt'}},{json(value){modelList=value;}});
+    assert.equal(modelRequest.url,'https://api.nano-gpt.com/api/v1/decision-models');
+    assert.equal(modelRequest.options.redirect,'error');
+    assert.deepEqual(modelList,{ok:true,provider:'nanogpt',models:['typesafe/jev-1.16','typesafe/jev-1.15'],live:true});
     for(const direct of [true,false]){
         globalThis.fetch=async url=>({ok:true,json:async()=>url.endsWith('/usage')?usage:{choices:[{message:{content:JSON.stringify(direct?answers:{answers})}}]}});
         let delivered,status=200;

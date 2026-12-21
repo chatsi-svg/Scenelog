@@ -74,7 +74,7 @@ function register(router, {pathsFor, load, save, storageHandler}) {
             if (provider === 'nanogpt') {
                 const headers = { Accept: 'application/json' };
                 if (saved.nanoJevKey) headers.Authorization = `Bearer ${saved.nanoJevKey}`;
-                const response = await fetch(`${BASE}/models`, { headers, signal: controller.signal, redirect: 'error' });
+                const response = await fetch(`${BASE}/decision-models`, { headers, signal: controller.signal, redirect: 'error' });
                 if (!response.ok) return res.json({ ok: true, provider, models: DEFAULT_NANO_MODELS, live: false });
                 const data = await response.json().catch(() => ({}));
                 const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
