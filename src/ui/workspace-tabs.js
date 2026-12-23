@@ -3,7 +3,6 @@ export function bindWorkspaceTabs({ document, dialog }) {
     const workspaceNav = dialog.querySelector('.sr-workspace-tabs');
     const sceneMenu = dialog.querySelector('.sr-tabs');
     const scenePanel = document.getElementById('sr-workspace-scene-panel');
-    const sceneDescription = document.getElementById('sr-scene-description');
     const settingsButton = document.getElementById('sr-settings-button');
     let sceneTab = 'results';
     let currentWorkspace = 'scene';
@@ -13,7 +12,6 @@ export function bindWorkspaceTabs({ document, dialog }) {
         if (workspaceNav) workspaceNav.hidden = false;
         sceneMenu.hidden = backlog;
         scenePanel.hidden = backlog;
-        sceneDescription.hidden = backlog;
         settingsButton?.classList.remove('active');
         settingsButton?.setAttribute('aria-pressed', 'false');
         for (const tab of tabs) {
@@ -50,7 +48,6 @@ export function bindWorkspaceTabs({ document, dialog }) {
     settingsButton?.addEventListener('click', () => {
         if (workspaceNav) workspaceNav.hidden = true;
         sceneMenu.hidden = true;
-        sceneDescription.hidden = true;
         // Settings is a sibling of the scene workspace; release its flex height.
         scenePanel.hidden = true;
         settingsButton.classList.add('active');

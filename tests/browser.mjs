@@ -520,7 +520,7 @@ try{
         assert.ok(heading.x+heading.width<=layout.buttons[0].left,'title and buttons do not overlap');
         if(width===390){
             assert.equal(await page.locator('.sr-header p').count(),0,'descriptions belong to workspace content');
-            assert.equal(await page.locator('#sr-scene-description').isVisible(),true);
+            assert.equal(await page.locator('#sr-scene-description').count(),0);
             assert.equal(await page.locator('#sr-embedding-rebuild span').isVisible(),true);
             assert.equal(await page.locator('#sr-tab-flow .sr-explanation').first().evaluate(node=>parseFloat(getComputedStyle(node).fontSize)),10);
             assert.equal(await page.locator('.sr-injection-credit').count(),0,'native placement has no Card Inject UI credit');

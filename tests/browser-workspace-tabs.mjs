@@ -31,7 +31,7 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     assert.equal(await page.locator('#scene-reader-quick-button').getAttribute('aria-label'), '씬로그');
     assert.deepEqual(await page.locator('[data-sr-workspace]').allTextContents(), ['씬판독기', '100로그']);
     assert.equal(await page.locator('.sr-header p').count(), 0);
-    assert.equal(await page.locator('#sr-scene-description').isVisible(), true);
+    assert.equal(await page.locator('#sr-scene-description').count(), 0);
     assert.deepEqual(await page.locator('[data-sr-tab]').allTextContents(), ['판독 결과', '전개 설정', '갈등용 진행', '인물 판정']);
     assert.equal(await page.locator('#sr-turn-summary').isVisible(), true);
     assert.ok(await page.locator('#sr-tab-results > :first-child #sr-run').isVisible());
@@ -61,7 +61,6 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
     await page.waitForFunction(() => document.querySelector('#sr-advanced-settings-content').hidden);
     await page.locator('#sr-workspace-backlog').click();
     assert.equal(await page.locator('.sr-tabs').isVisible(), false);
-    assert.equal(await page.locator('#sr-scene-description').isVisible(), false);
     assert.equal(await page.locator('#sr-backlog-description').count(), 0);
     assert.equal(await page.locator('#sr-backlog-screen-status').isVisible(), true);
     await page.locator('#sr-workspace-backlog').press('ArrowLeft');
@@ -125,7 +124,6 @@ export async function checkWorkspaceTabs(page, setViewportSize, root) {
 
     await page.locator('#sr-settings-button').click();
     assert.equal(await page.locator('#sr-tab-settings').isVisible(), true);
-    assert.equal(await page.locator('#sr-scene-description').isVisible(), false);
     assert.equal(await page.locator('#sr-master-enabled').isVisible(), true);
     assert.equal(await page.locator('#hundredlog-auto-memory').isVisible(), false);
     await page.locator('#sr-settings-tab-backlog').click();

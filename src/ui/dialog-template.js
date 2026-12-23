@@ -20,7 +20,6 @@ export function dialogTemplate({optionsHtml, escapeHtml, WORLD_DIRECTIONS, RELAT
             <main class="sr-main">
                 <section id="sr-current-status-panel" class="sr-current-status-panel" aria-label="현재 상태 상세" tabindex="0" hidden></section><p id="sr-failure-stop" class="sr-help" role="alert" hidden></p>
                 <section id="sr-workspace-scene-panel" class="sr-workspace-scene-panel" role="tabpanel" aria-labelledby="sr-workspace-scene">
-                <div id="sr-scene-description" class="sr-workspace-description sr-workspace-overview"><strong>인물의 성격을 분석해 주입하고 현재 장면을 보조, 주입</strong></div>
                 <div id="sr-tab-results" class="sr-tab-panel active">
                     <div class="sr-run-row"><div id="sr-live-status">판독 대기</div><button id="sr-run" class="menu_button"><i class="fa-solid fa-bolt"></i> 지금 판독</button></div>
                     <section class="sr-summary-card"><h3>이번 턴 인물 판정</h3><p class="sr-help sr-explanation">이번 대화에서 읽은 인물별 감정 상태입니다.</p><div id="sr-character-emotion-results"><div class="sr-empty-small">아직 감정 결과가 없습니다.</div></div></section>
