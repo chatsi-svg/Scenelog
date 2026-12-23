@@ -1,3 +1,5 @@
+import {HUB_VERSION} from '../version.js';
+
 const BASE='/api/plugins/scene-reader-jev';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const HELP='https://github.com/chatsi-svg/Scenelog#%EC%84%9C%EB%B2%84-%ED%94%8C%EB%9F%AC%EA%B7%B8%EC%9D%B8';
@@ -5,6 +7,9 @@ const HELP='https://github.com/chatsi-svg/Scenelog#%EC%84%9C%EB%B2%84-%ED%94%8C%
 export function bindPluginUpdate(deps){
     const button=deps.document.getElementById('sr-plugin-update-button');
     const panel=deps.document.getElementById('sr-plugin-update-progress');
+    const extVersion=deps.document.getElementById('sr-extension-version');
+    const pluginVersion=deps.document.getElementById('sr-plugin-version');
+    if(extVersion)extVersion.textContent=`v${HUB_VERSION}`;
     if(!button||!panel)return;
     const show=(message,help=false)=>{
         panel.hidden=false;panel.replaceChildren();
@@ -17,6 +22,19 @@ export function bindPluginUpdate(deps){
         if(!response.ok)throw Object.assign(new Error('request'),{status:response.status,code:data?.code});
         return data;
     };
+    const refreshVersions=async()=>{
+        if(!pluginVersion)return;
+        try{
+            const health=await request('/health');
+            const ver=String(health?.pluginVersion||health?.version||'').trim();
+            pluginVersion.textContent=ver?`v${ver}`:'미확인';
+        }catch{
+            pluginVersion.textContent='미연결';
+        }
+    };
+    void refreshVersions();
+    deps.document.getElementById('sr-settings-button')?.addEventListener('click',()=>void refreshVersions());
+    deps.document.getElementById('sr-settings-tab-shared')?.addEventListener('click',()=>void refreshVersions());
     button.addEventListener('click',async()=>{
         button.disabled=true;show('플러그인 업데이트를 시작합니다…');
         try{

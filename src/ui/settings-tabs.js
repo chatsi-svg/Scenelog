@@ -25,11 +25,6 @@ export function bindSettingsTabs({ document, dialog }) {
             selectTab(tabs[next].dataset.srSettingsTab, true);
         });
     }
-    dialog.querySelectorAll('[data-sr-open-feature]').forEach(button => {
-        button.addEventListener('click', () => {
-            dialog.querySelector(`[data-sr-tab="${button.dataset.srOpenFeature}"]`)?.click();
-        });
-    });
 
     const slot = document.getElementById('sr-backlog-settings-slot');
     const connections = document.getElementById('sr-translation-profile-slot');
